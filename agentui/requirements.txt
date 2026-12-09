@@ -1,19 +1,33 @@
-fastapi
+# fastapi 0.137+ eagerly imports fastapi.telemetry, which requires
+# opentelemetry >=1.46 — incompatible with google-adk 2.6.0's otel cap
+# (<=1.42.1). Pin to the last version that works with the ADK runtime.
+fastapi==0.136.1
 uvicorn[standard]
 openai
 
-# LangGraph / LangChain orchestration + tracing (Braintrust and/or Langfuse)
-langgraph
+# Google ADK drives the agent tree (SequentialAgent + LoopAgent + Runner)
+google-adk==2.6.0
+
+# A2UI (Agent-to-User Interface): the pipeline emits A2UI v0.9 messages
+# (a2ui-core validates them) and the browser renders them with @a2ui/react.
+# a2ui-agent-sdk / a2ui-adk provide the agent-side SDK + the ADK bridge.
+a2ui-core
+a2ui-agent-sdk
+a2ui-adk
+
+# Brain LLM calls + tracing (Braintrust and/or Langfuse)
 langchain-openai
 braintrust
 braintrust-langchain
 langfuse
 httpx
 
-# CoreWeave Agent Lens / W&B OTLP tracing (protobuf over HTTP)
-opentelemetry-api
-opentelemetry-sdk
-opentelemetry-exporter-otlp-proto-http
+# CoreWeave Agent Lens / W&B OTLP tracing (protobuf over HTTP).
+# Pinned to the range google-adk 2.6.0 supports (>=1.39,<=1.42.1); newer otel
+# removed the `instrumenting_module_name` kwarg that ADK's tracer relies on.
+opentelemetry-api>=1.39,<=1.42.1
+opentelemetry-sdk>=1.39,<=1.42.1
+opentelemetry-exporter-otlp-proto-http>=1.39,<=1.42.1
 
 # Optional integrations (the app degrades gracefully without them)
 e2b-code-interpreter

@@ -1,0 +1,23 @@
+{
+  "name": "agent-gym-a2ui-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "React + A2UI renderer bundle for the Nine-Brain Agent Gym console. Builds the generative-UI surface that both the Python and Node runtimes serve.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@a2ui/markdown-it": "^0.2.5",
+    "@a2ui/react": "^0.17.0",
+    "@a2ui/web_core": "^0.17.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.3"
+  }
+}

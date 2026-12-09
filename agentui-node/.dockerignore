@@ -1,0 +1,11 @@
+# Node dependencies are installed inside the image
+node_modules/
+
+# Local configuration & runtime state (never bake keys or run history in)
+.env
+runs.json
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

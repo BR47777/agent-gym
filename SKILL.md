@@ -26,10 +26,22 @@ to use.
 | `execution_brain` | Brain | reasoning + E2B key | `{status, result, risks[], remediation, sandbox_stdout, sandbox_id}` | Runs the sandbox, then synthesizes the grounded answer |
 | `critic_brain` | Brain | conclusion + evidence | `{objections[], passed}` | Strict: `passed` is false if any objection exists |
 | `judge_brain` | Brain | execution + critic | `{score, passed, criteria_checked, rubric[]}` | Graded 0–1 per criterion |
-| `evolution_brain` | Brain | critic + evaluation | `{next_tasks[], failures[], prev_score, improved}` | Builds next tasks from real objections |
+| `evolution_brain` | Brain | critic + evaluation | `{next_tasks[], failures[], prev_score, improved, verification{}, revalidate[], memory{}, status}` | Builds next tasks from real objections; runs the pre-stop verification gate (§1.1) |
 
 All LLM-backed skills request **JSON mode** (`response_format = json_object`) and parse a single
 JSON object from the reply.
+
+### 1.1 Loop optimizations (all nine brains kept intact)
+
+| Layer | What it does |
+|---|---|
+| **Dependency graph + upstream revalidation** | `BRAIN_DEPS` declares each brain's upstream inputs and is surfaced on every `node` SSE frame as `deps`. When a deterministic check fails, the failure is attributed (via `_CHECK_OWNER`) to the owning brain and that brain is re-scheduled next round (`verification.revalidate`). |
+| **Layered memory compaction** | The last `MEMORY_WINDOW` (3) rounds are kept verbatim; older rounds fold into a one-line `digest`, so the Reasoning Brain's context stays bounded however long the loop runs. |
+| **Pre-stop verification** | A run only stops as `passed` when the Judge's verdict **and** the deterministic checks (`result_present`, `citation_present`, `no_fabricated_ids`, `critic_passed`) agree. An unverified pass is downgraded to `failed`; each reason becomes an explicit `{"type":"verify"}` next-round task. |
+
+Helpers: Python `_verify` / `_root_cause` / `_compact_memory` / `_memory_lines`; Node `verify` /
+`rootCause` / `compactMemory` / `memoryLines` — both pinned by the `test_adk_pipeline.py` and
+`parity.test.ts` suites.
 
 ---
 
@@ -188,3 +200,14 @@ regression. `GET /api/runs` exposes the history + baseline, and `GET /api/leader
 the history **per model** (runs, promote rate, average/best score). The UI shows a model-leaderboard
 panel and a recent-runs table with an `ALL / PROMOTE / BLOCK` filter, a JSON export, and a
 downloadable Markdown report, so decisions are auditable.
+
+---
+
+## 8. UI skills
+
+| Skill | Where | What it does |
+|---|---|---|
+| **Landing / marketplace** | `static/landing.html` (`GET /`) | The **BAZAI PARADISE** entry page — an Agent Marketplace + management console. All 21 platform features render as clickable tiles (Agent Builder, Marketplace, Swarms, LangGraph Studio, RAG, Knowledge Base, Model Hub, MCP, Voice/Image/Video, Code/Browser/Data agents, Memory, Evaluation, Monitoring, Security, Quarantine, Wallet, Deployment Center) plus capability chips, enterprise capabilities and the discover→activate journey. Clicking a tile opens the *feature configurator*: it asks only for that feature's credentials, validates the OpenAI key live (`POST /api/keys/check`), and on activation stores `{openai_api_key, model, goal}` in `sessionStorage` (`agentgym.autostart`) then goes to `/console`. Credentials are kept per feature in `sessionStorage` (`bazai.creds.<id>`, session-only). Also hosts a **mic button** in the goal box: it captures the microphone, resamples to 16 kHz mono PCM in an `AudioWorklet`, and streams it to AssemblyAI streaming STT (`POST /api/stt/token` mints the short-lived token server-side), dropping interim + final `Turn` transcripts into the goal box. |
+| **Run console** | `static/index.html` (`GET /console`) | The app itself. On load it reads `agentgym.autostart`, prefills the key + model + goal, runs `/api/keys/check`, and auto-starts the run once the key verifies. Also hosts the node cards, evaluation, governance, leaderboard and recent-runs panels. |
+| **Generative UI (A2UI)** | `a2ui_ui.py` / `src/a2ui.ts` → `static/a2ui-surface.{js,css}` | Describes the run as A2UI **v0.9** data (`createSurface` / `updateComponents` / `updateDataModel`, surface `agent-run`) and streams it as `a2ui` SSE frames. A React bundle (`agentui/web/`, `@a2ui/react`) renders it; components bind with plain `{"path": "/…"}` pointers. Both runtimes emit byte-identical JSON, pinned by `tests/fixtures/a2ui_golden.json`. |
+

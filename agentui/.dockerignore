@@ -1,0 +1,17 @@
+# Python caches / build artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local configuration & runtime state (never bake keys or run history in)
+.env
+runs.json
+
+# Front-end build context is built separately
+web/node_modules/
+web/dist/
+
+# Docs / editors
+.vscode/
+.idea/
+.DS_Store

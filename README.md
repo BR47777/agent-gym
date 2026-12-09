@@ -6,7 +6,7 @@ targeted task for the next round.
 
 Two complete, interchangeable implementations ship in this repo:
 
-- **`agentui/`** — Python · FastAPI + LangGraph + LangChain
+- **`agentui/`** — Python · FastAPI + Google ADK + LangChain
 - **`agentui-node/`** — Node/TypeScript · `node:http` + `openai` SDK
 
 Both run the **same** nine brains, carry the **same** state, and expose the **same** web API.
@@ -38,7 +38,7 @@ one opaque step. Splitting cognition into nine layers makes every step **inspect
 | **Judgement** | Score the result against explicit criteria |
 | **Evolution** | Convert failures into targeted next-round tasks |
 
-LangGraph (Python) / the async generator (Node) orchestrates these layers — it is the conductor,
+Google ADK (Python) / the async generator (Node) orchestrates these layers — it is the conductor,
 not a tenth brain.
 
 ---
@@ -75,24 +75,28 @@ Agent Gym/
 ├── .env.example            ← optional runtime config (PORT, AGENT_GYM_RUNS_FILE)
 ├── .gitignore              ← ignores caches, node_modules, .env, runs.json
 ├── tests/
-│   └── fixtures/golden.json ← shared golden fixtures (Python ⇄ Node parity)
+│   └── fixtures/           ← shared golden fixtures (Python ⇄ Node parity):
+│       golden.json         #     pipeline parity · a2ui_golden.json # A2UI parity
 ├── agentui/                ← Python implementation
-│   ├── agent_gym.py        #   nine brains + LangGraph pipeline
+│   ├── agent_gym.py        #   nine brains + Google ADK agent tree
 │   ├── agent_telemetry.py  #   Bazai ⇄ CoreWeave Agent Lens + promotion gate
 │   ├── run_history.py      #   run history + regression baseline + leaderboard
 │   ├── envfile.py          #   minimal .env loader (no dependency)
+│   ├── a2ui_ui.py          #   A2UI v0.9 generative-UI emission (Python twin)
 │   ├── app.py              #   FastAPI server (:8000) + SSE + access log
-│   ├── tests/test_parity.py#   pytest suite (reads tests/fixtures/golden.json)
+│   ├── web/                #   React A2UI renderer (esbuild bundle → static/a2ui-surface.js)
+│   ├── tests/              #   pytest suites (parity, ADK pipeline, A2UI)
 │   ├── requirements.txt
-│   └── static/index.html   #   web UI
+│   └── static/             #   landing.html (BAZAI PARADISE marketplace) · index.html (run console) · a2ui-surface.*
 └── agentui-node/           ← Node/TypeScript implementation
     ├── src/gym.ts          #   nine brains + pipeline
     ├── src/telemetry.ts    #   Bazai ⇄ CoreWeave Agent Lens + promotion gate
     ├── src/run_history.ts  #   run history + regression baseline + leaderboard
     ├── src/envfile.ts      #   minimal .env loader (no dependency)
+    ├── src/a2ui.ts         #   A2UI v0.9 generative-UI emission (Node twin)
     ├── src/server.ts       #   node:http server (:8787) + SSE + access log
     ├── test/parity.test.ts #   node:test suite (same golden fixtures)
-    ├── static/index.html   #   web UI
+    ├── static/             #   landing.html + index.html + bundled a2ui-surface.*
     ├── package.json
     └── tsconfig.json
 ```
@@ -131,19 +135,28 @@ A004     | Zen      | 640    |
 ```powershell
 cd agentui
 py -m pip install -r requirements.txt
-py app.py                        # → http://127.0.0.1:8000/
+py app.py                        # → http://127.0.0.1:8000/  (landing · run console at /console)
 py -m pytest tests -q            # optional: run the parity/gate test suite
 ```
 
-The Python app runs on **port 8000** (Uvicorn). It is **not** in reload mode, so restart it after
-any code change.
+The Python app runs on **port 8000** (Uvicorn). `/` is the **BAZAI PARADISE landing page** — an
+*Agent Marketplace + management console* that lays the platform's features out as clickable tiles
+(AI Agent Builder, Agent Marketplace, Multi-Agent Swarms, LangGraph Studio, RAG Engine, Knowledge
+Base, Model Hub, MCP Marketplace, Voice Agents, Image/Video Generation, Code/Browser/Data Agents,
+Agent Memory/Evaluation/Monitoring/Security/Quarantine/Wallet, Deployment Center). Clicking a tile
+opens a configuration panel that requests **only** the credentials that feature needs, validates them
+live where possible (`POST /api/keys/check`), and — for LLM-driven features — hands the
+`{openai_api_key, model, goal}` to the console via `sessionStorage["agentgym.autostart"]`. The **run
+console** is `/console`. The landing page also supports **voice input** — a mic button streams your
+speech to AssemblyAI speech-to-text via `POST /api/stt/token` and drops the transcript into the goal
+box. It is **not** in reload mode, so restart it after any code change.
 
 ### Node (`agentui-node/`)
 
 ```powershell
 cd agentui-node
 pnpm install
-pnpm start                       # → http://127.0.0.1:8787/
+pnpm start                       # → http://127.0.0.1:8787/  (landing · run console at /console)
 pnpm typecheck                   # optional: tsc --noEmit
 pnpm test                        # optional: node:test parity/gate suite
 ```
@@ -212,19 +225,26 @@ Both apps expose the same surface:
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/` | Web UI |
+| `GET` | `/` | **Landing page** — BAZAI PARADISE feature tiles; click a tile to configure its provider + credentials |
+| `GET` | `/console` | **Run console** — the app itself (trace, evaluation, governance, A2UI, leaderboard) |
 | `GET` | `/api/health` | Liveness probe: `status`, `service`, `runtime`, `version`, `uptime_s`, `runs`, `baseline_score` |
 | `GET` | `/api/benchmark` | Goal, success criteria, sample data |
 | `GET` | `/api/runs` | Run history (newest first) + regression baseline + window/tolerance |
 | `GET` | `/api/leaderboard` | Per-model aggregation over the run history (runs, promote rate, avg/best score) |
 | `POST` | `/api/keys/check` | Live key validation |
+| `POST` | `/api/stt/token` | Mint a short-lived AssemblyAI streaming token for landing-page voice input |
 | `POST` | `/api/run` | Run the pipeline, stream results as SSE |
 
-`/api/run` streams `data:` frames: `info`, `node`, `round`, `final`, `evaluation`, `governance`,
-`error`, and a terminating `done`. The UI renders one card per brain plus a summary with the final
-answer and evolution history, an evaluation panel with the LLM-as-a-judge scores and the
-deterministic code evaluators, a promotion-gate panel, a **model leaderboard**, and a **recent
-runs** table with a decision filter, JSON export, and a downloadable Markdown run report.
+`/api/run` streams `data:` frames: `info`, `node`, `round`, `final`, `a2ui`, `evaluation`,
+`governance`, `error`, and a terminating `done`. Each `node` frame also carries `deps` (its declared
+upstream brains from the dependency graph). The `a2ui` frame carries A2UI v0.9 messages
+(`createSurface` / `updateComponents` / `updateDataModel`) that the browser draws as **generative
+UI** with the official `@a2ui/react` renderer; the `governance` frame is followed by a second
+`a2ui` update that fills the judge + promotion-gate cards. The console renders one card per brain
+plus a summary with the final answer and evolution history, an evaluation panel with the
+LLM-as-a-judge scores and the deterministic code evaluators, a promotion-gate panel, the live
+generative-UI surface, a **model leaderboard**, and a **recent runs** table with a decision
+filter, JSON export, and a downloadable Markdown run report.
 See [ARCHITECTURE.md §7](ARCHITECTURE.md) for the full event schema.
 
 ---
@@ -304,13 +324,15 @@ Both runtimes are covered by a small suite that reads the **same** golden fixtur
 evaluators, governance signals, and promotion gate can't silently drift apart.
 
 ```powershell
-cd agentui        ; py -m pytest tests -q     # 15 tests
-cd agentui-node   ; pnpm test                 # 14 tests (node:test)
+cd agentui        ; py -m pytest tests -q     # 31 tests
+cd agentui-node   ; pnpm test                 # 23 tests (node:test)
 ```
 
 Coverage: `code_evaluate` on clean/fabricated/partial states, `governance_signals` for promote,
 low-score, high-risk, regression, and code-failure cases, the corresponding promotion-gate decisions,
-and the run-history store (roundtrip + corrupt-file handling).
+the run-history store (roundtrip + corrupt-file handling), and the ADK loop's termination
+behaviour (pass escalates after one round, plateau after two, round ceiling after three, and a
+brain failure surfaces).
 
 ---
 

@@ -1,0 +1,41 @@
+# Nine-Brain Agent Gym - both runtimes (Python + Node parity twin).
+#
+#   docker compose up --build
+#
+# Python runtime: http://localhost:8000/   (landing page) -> /console
+# Node runtime:   http://localhost:8787/   (landing page) -> /console
+#
+# Keys are entered in the browser per run and are never stored in the image;
+# run history is persisted in a named volume so the regression baseline
+# survives container restarts.
+services:
+  agentui:
+    build:
+      context: ./agentui
+    image: agentgym-agentui:latest
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8000"
+      AGENT_GYM_RUNS_FILE: /data/runs.json
+    ports:
+      - "8000:8000"
+    volumes:
+      - agentgym-runs:/data
+    restart: unless-stopped
+
+  agentui-node:
+    build:
+      context: ./agentui-node
+    image: agentgym-agentui-node:latest
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8787"
+      AGENT_GYM_RUNS_FILE: /data/runs.json
+    ports:
+      - "8787:8787"
+    volumes:
+      - agentgym-runs:/data
+    restart: unless-stopped
+
+volumes:
+  agentgym-runs:

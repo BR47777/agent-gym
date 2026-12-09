@@ -47,6 +47,13 @@ flowchart LR
 Two brains run **once** (Intent, Planning). The other seven run **per round** and form the
 self-improving loop.
 
+In Python the conductor is **Google ADK**: Intent and Planning, plus a `LoopAgent`, are combined in
+a `SequentialAgent` (`_build_tree`), and each brain is an ADK agent (`_BrainAgent`) that runs the
+original brain function and emits its partial state as an `EventActions(state_delta=…)`. The
+`LoopAgent` (`max_iterations = rounds`) runs the seven per-round brains and its Evolution agent
+**escalates** to exit early on pass or plateau. The tree is executed by ADK's `Runner` over an
+`InMemorySessionService`; each brain's `Event` is mapped back to an SSE `node`/`round` frame.
+
 ```mermaid
 flowchart TD
     S([Goal + Success criteria]) --> I(Intent Brain)
@@ -76,8 +83,8 @@ flowchart TD
 | 8 | **Judge** | per round | `execution`, `critic` | `evaluation`, `status` | Grade each criterion 0–1 and derive the overall score |
 | 9 | **Evolution** | per round | `critic`, `evaluation` | `next_tasks`, `failures`, `prev_score`, `improved` | Turn objections into concrete next tasks; decide whether to loop |
 
-> Note: node names carry a `_brain` suffix (e.g. `reasoning_brain`). In LangGraph a node name
-> may not equal a state key, so the suffix also keeps the graph and the state unambiguous.
+> Note: node names carry a `_brain` suffix (e.g. `reasoning_brain`). An ADK agent name may not
+> equal a state key, so the suffix keeps the agent tree and the state unambiguous.
 
 ---
 
@@ -190,9 +197,9 @@ The same logical state is carried through every node. In Python it is a `TypedDi
 
 | Concern | Python (`agentui/`) | Node (`agentui-node/`) |
 |---|---|---|
-| Orchestration | LangGraph `StateGraph` + conditional edge (`_should_continue`) | Custom async generator (`runPipeline`) |
+| Orchestration | Google ADK agent tree — `SequentialAgent` + `LoopAgent` + `Runner` (`_build_tree`, `_BrainAgent`) | Custom async generator (`runPipeline`) |
 | LLM calls | `langchain-openai` `ChatOpenAI` bound to `response_format=json_object` | `openai` SDK `chat.completions` with `response_format: {type:"json_object"}` |
-| Streaming | `graph.stream(..., stream_mode="updates")` | `for await (const ev of runPipeline(...))` |
+| Streaming | `runner.run(...)` → map each brain `Event` to an SSE frame | `for await (const ev of runPipeline(...))` |
 | Sandbox | `e2b_code_interpreter.Sandbox` | `@e2b/code-interpreter` `Sandbox` |
 | Braintrust tracing | `braintrust` logger + `BraintrustCallbackHandler` | `braintrust` `initLogger` + `braintrust/hook.mjs` preload (auto-instruments the OpenAI SDK) |
 | Langfuse tracing | `langfuse` SDK + `LangfuseCallbackHandler`, `start_as_current_observation`, `propagate_attributes` | `@langfuse/tracing` `startActiveObservation` + `@langfuse/otel` `LangfuseSpanProcessor` |
@@ -202,7 +209,10 @@ The same logical state is carried through every node. In Python it is a `TypedDi
 | Runtime config | `envfile.py` — dependency-free `.env` loader, called before `app.py` imports the app | `envfile.ts` — same loader, imported for its side effect first in `server.ts` |
 | Tests | `agentui/tests/test_parity.py` (pytest) | `agentui-node/test/parity.test.ts` (node:test) — both read `tests/fixtures/golden.json` |
 | Server | FastAPI + Uvicorn (`app.py`, port 8000) | `node:http` (`server.ts`, port 8787) |
-| Static UI | `agentui/static/index.html` | `agentui-node/static/index.html` |
+| Static UI | `agentui/static/landing.html` (BAZAI PARADISE marketplace) + `agentui/static/index.html` (run console) | `agentui-node/static/landing.html` + `agentui-node/static/index.html` |
+| Generative UI | `agentui/a2ui_ui.py` — A2UI v0.9 messages (`createSurface`/`updateComponents`/`updateDataModel`) | `agentui-node/src/a2ui.ts` — byte-identical A2UI messages |
+| A2UI renderer | `agentui/web/` — React source; `build.mjs` (esbuild) → `static/a2ui-surface.js` + `.css` | identical bundle output in `agentui-node/static/a2ui-surface.js` + `.css` |
+| A2UI tests | `agentui/tests/test_a2ui.py` | `agentui-node/test/parity.test.ts` — both read `tests/fixtures/a2ui_golden.json` |
 
 Both expose the identical HTTP surface (see §7) so the two front-ends are interchangeable.
 
@@ -212,13 +222,15 @@ Both expose the identical HTTP surface (see §7) so the two front-ends are inter
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/` | Serve `index.html` |
+| `GET` | `/` | Serve `landing.html` — the BAZAI PARADISE feature-tile marketplace; clicking a tile opens a configurator that requests only that feature's credentials |
+| `GET` | `/console` | Serve `index.html` — the run console (the app itself), reached after a model is chosen |
 | `GET` | `/api/health` | Liveness probe: `{status, service, runtime, version, uptime_s, runs, baseline_score}` |
 | `GET` | `/api/benchmark` | Return `goal`, `success_criteria`, `sample_data` |
 | `GET` | `/api/runs` | Return the newest-first run history + the regression baseline (`baseline_score`, `regression_window`, `regression_tolerance`) |
 | `GET` | `/api/leaderboard` | Return the run history aggregated **per model** (`runs`, `promoted`, `blocked`, `avg_score`, `best_score`, `promote_rate`), best score first |
 | `POST` | `/api/keys/check` | Validate keys live (OpenAI always; E2B by creating a sandbox; Braintrust by flushing a test span; Langfuse by `auth_check`; Agent Lens by presence; Tavily by a one-result search; PageIndex by listing documents; You.com by presence) |
 | `POST` | `/api/pageindex/upload` | Upload a PDF to PageIndex Cloud (`POST /doc`) and return its document id |
+| `POST` | `/api/stt/token` | Mint a short-lived AssemblyAI streaming token (`GET https://streaming.assemblyai.com/v3/token`) so the voice key never rides in a client WebSocket URL |
 | `POST` | `/api/run` | Run the pipeline and stream results as Server-Sent Events |
 
 Every response is also written to the server console as a one-line access log
@@ -229,11 +241,13 @@ Python side and as a `res.on("finish")` hook in `createServer` on the Node side.
 
 ```jsonc
 {"type":"info",  "message":"Braintrust / Langfuse tracing enabled …"}
-{"type":"node",  "round":1, "node":"reasoning_brain", "name":"Reasoning Brain", "summary":{…}}
+{"type":"node",  "round":1, "node":"reasoning_brain", "name":"Reasoning Brain", "summary":{…}, "deps":["planning_brain"]}
 {"type":"round", "round":1, "history":{"round":1,"status":"passed","score":0.9,"next_task":"…"}}
 {"type":"final", "status":"passed", "score":0.9, "critic":{…}, "execution":{…}, "history":[…], "state":{…}}
+{"type":"a2ui", "surface_id":"agent-run", "messages":[{"version":"v0.9","createSurface":…},{"version":"v0.9","updateComponents":…},{"version":"v0.9","updateDataModel":…}]}
 {"type":"evaluation", "code":{"citation_present":1.0,…}, "judge":{…}, "overall":4, "failure_type":"none"}
 {"type":"governance", "runtime":"python|node", "gate":{"decision":"PROMOTE|BLOCK","reasons":[…],"release":"…"}, "risk_score":0.1, "evaluation_score":0.8, "code_passed":true, "regression_passed":true, "score_regressed":false, "baseline_score":0.9, "delta":-0.1, "failure_type":"none", "regression_reason":null, "quarantine_status":"active|quarantined"}
+{"type":"a2ui", "surface_id":"agent-run", "messages":[{"version":"v0.9","updateDataModel":…}]}   // fills the judge + gate cards
 {"type":"error", "message":"…"}     // only if the run throws
 {"type":"done"}                     // always last
 ```
@@ -248,6 +262,65 @@ event. A **model leaderboard** panel (from `GET /api/leaderboard`) ranks models 
 frame now fires on **every** run — the regression baseline and run history update whether or not a
 tracer is configured; the Agent Lens span enrichment and failure signal are still produced only when
 Agent Lens is enabled.
+
+### Generative UI (A2UI)
+
+Alongside the hand-written console panels, the run is described as **data** and drawn by the official
+A2UI renderer. Each `a2ui` frame carries `messages` — A2UI **v0.9** protocol objects (`createSurface`,
+`updateComponents`, `updateDataModel`) — for the surface id `agent-run`. The first frame arrives right
+after `final` and builds the whole surface (header, answer, findings, history, judge, gate cards);
+the second arrives with the `governance` frame and only `updateDataModel`s the judge + gate cards
+once the evaluation and promotion-gate results exist. Components bind to the data model with
+`{"path": "/…"}` pointers — the v0.9 basic catalog's `Text.text` schema is
+`string | {path: string} | FunctionCall`, so the key is plain `path` (a `@path` form is rejected).
+
+Both runtimes emit **byte-identical** A2UI JSON; the parity fixture `tests/fixtures/a2ui_golden.json`
+is asserted by both `agentui/tests/test_a2ui.py` and `agentui-node/test/parity.test.ts`. The renderer
+is a React bundle (`agentui/web/`, `@a2ui/react` over `@a2ui/web_core` + `@a2ui/markdown-it`) built
+by `build.mjs` to `static/a2ui-surface.{js,css}` and served to both front-ends.
+
+### Landing page
+
+`GET /` serves `landing.html` — the **BAZAI PARADISE** entry page, an *Agent Marketplace + management
+console*. It presents the platform's 21 features as clickable tiles (AI Agent Builder, Agent
+Marketplace, Multi-Agent Swarms, LangGraph Studio, RAG Engine, Knowledge Base, Model Hub, MCP
+Marketplace, Voice Agents, Image/Video Generation, Code/Browser/Data Agents, Agent Memory,
+Evaluation, Monitoring, Security, Quarantine, Wallet, and the Deployment Center), alongside
+capability chips, platform-wide enterprise capabilities (Credential Vault, Zero Trust Gateway,
+Quarantine, Wallet, multi-tenancy, Observability, Deployment Engine) and the discover→activate
+journey.
+
+Clicking a tile opens a **feature configurator** (`Bazai Paradise – Feature Configuration`) that
+requests only the credentials *that* feature needs — never every key up front. For LLM-driven
+features it asks for the OpenAI key and validates it live via `POST /api/keys/check`; on activation it
+writes `{openai_api_key, model, goal}` to `sessionStorage` under `agentgym.autostart` and navigates to
+`GET /console` (`index.html`). The console reads that payload, prefills key + model + goal, runs the
+`/api/keys/check` verification, and auto-starts the run once the key verifies — so a click leads
+straight into working. Credentials entered in the configurator are kept per feature in `sessionStorage`
+(`bazai.creds.<id>`) for the browser session only.
+
+The landing page also accepts **voice input**: a mic button captures the microphone, resamples to
+mono 16-bit PCM @ 16 kHz in an `AudioWorklet`, and streams it over a WebSocket to **AssemblyAI
+streaming STT v3** (`wss://streaming.assemblyai.com/v3/ws`). The AssemblyAI key is exchanged for a
+short-lived token via `POST /api/stt/token` (server-side) so it never appears in the client WebSocket
+URL; interim `Turn` transcripts fill the goal textarea and `end_of_turn` commits them.
+
+### Pipeline optimizations
+
+Three low-risk layers strengthen the self-improving loop while keeping all nine brains intact (both
+runtimes implement them identically):
+
+1. **Explicit dependency graph + upstream revalidation** — `BRAIN_DEPS` declares each brain's
+   upstream inputs (surfaced on every `node` frame as `deps`). When a deterministic check fails, the
+   failure is attributed to the earliest brain that owns the bad artifact and that brain is scheduled
+   for re-work next round (`verification.revalidate`).
+2. **Layered memory compaction** — the last `MEMORY_WINDOW` (3) rounds are kept verbatim and older
+   rounds are folded into a one-line digest, so the context the Reasoning Brain reads stays bounded
+   however long the loop runs.
+3. **Pre-stop verification** — the loop only stops as `passed` when the Judge's verdict **and** the
+   deterministic checks (`result_present`, `citation_present`, `no_fabricated_ids`, `critic_passed`)
+   agree. An unverified pass is downgraded to `failed` and its reasons become explicit next-round
+   tasks.
 
 ---
 
@@ -313,8 +386,8 @@ to trust the model.**
 
 ## 10. Where to extend
 
-- **Add a brain skill** → add a function/node and wire it into `LOOP_BRAINS` (Node) or the graph
-  edges (Python). Keep the `_brain` suffix.
+- **Add a brain skill** → add a function/node and wire it into `LOOP_BRAINS` (Node) or the ADK
+  tree (`_build_tree`, Python). Keep the `_brain` suffix.
 - **Add a tool** → register it in `READ_TOOLS`/`WRITE_TOOLS`, declare it in the Tool/Action Brain,
   and add a `SecurityPolicy` rule; it is denied until a rule exists.
 - **Swap the model provider** → the Reasoning/Execution brains read the model from the request, so

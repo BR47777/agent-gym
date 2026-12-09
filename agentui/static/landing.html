@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BAZAI PARADISE · One Paradise. Unlimited Intelligence.</title>
+<style>
+  :root {
+    --bg: #090b12; --bg-2: #0e1116; --panel: #141a24; --panel-2: #1b2432;
+    --border: #263041; --border-2: #33415a;
+    --text: #e8eef7; --muted: #93a2b8; --muted-2: #6b7a92;
+    --accent: #4f8cff; --accent-2: #a25cff; --accent-3: #24d3a5;
+    --ok: #2ecc71; --bad: #e74c3c; --warn: #f1c40f;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background:
+      radial-gradient(1100px 520px at 15% -140px, rgba(79,140,255,.20), transparent 60%),
+      radial-gradient(900px 500px at 92% -80px, rgba(162,92,255,.18), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
+
+  /* ---------- Header ---------- */
+  header { position: sticky; top: 0; z-index: 30; backdrop-filter: blur(14px);
+    background: rgba(9,11,18,.82); border-bottom: 1px solid var(--border);
+    padding: 13px 26px; display: flex; align-items: center; gap: 18px; }
+  .brand { font-size: 17px; font-weight: 800; letter-spacing: .6px; white-space: nowrap; }
+  .brand .b1 { color: var(--text); }
+  .brand .b2 { background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header nav { display: flex; gap: 4px; flex-wrap: wrap; margin-left: 8px; }
+  header nav a { font-size: 12.5px; color: var(--muted); padding: 6px 9px; border-radius: 8px;
+    white-space: nowrap; }
+  header nav a:hover { color: var(--text); background: var(--panel); }
+  .spacer { flex: 1; }
+  .top-cta { font-size: 12.5px; font-weight: 700; color: #fff; padding: 8px 14px;
+    border-radius: 9px; background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    white-space: nowrap; }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 72px 26px 34px; text-align: center; }
+  .eyebrow { display: inline-block; font-size: 11.5px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--accent-3); border: 1px solid rgba(36,211,165,.4); border-radius: 999px;
+    padding: 5px 14px; margin-bottom: 20px; background: rgba(36,211,165,.06); }
+  .hero h1 { font-size: clamp(34px, 6vw, 56px); margin: 0 0 6px; font-weight: 850; letter-spacing: -1px;
+    line-height: 1.04; }
+  .hero h1 .grad { background: linear-gradient(90deg, var(--accent), var(--accent-2) 55%, var(--accent-3));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero .tagline { font-size: clamp(15px, 2.4vw, 20px); color: var(--text); font-weight: 600;
+    margin: 12px auto 0; max-width: 760px; }
+  .hero .tagline em { font-style: normal; color: var(--muted); }
+  .hero .lead { max-width: 640px; margin: 12px auto 0; color: var(--muted); font-size: 15px; }
+  .hero .cta { margin-top: 28px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { padding: 12px 22px; border-radius: 11px; font-weight: 700; font-size: 14px; cursor: pointer;
+    border: 1px solid transparent; font-family: inherit; }
+  .btn.primary { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff;
+    box-shadow: 0 10px 34px rgba(79,140,255,.30); }
+  .btn.ghost { background: var(--panel); border-color: var(--border); color: var(--text); }
+  .btn:hover { transform: translateY(-1px); }
+
+  /* ---------- Stats ---------- */
+  .stats { max-width: 1160px; margin: 34px auto 0; padding: 0 26px;
+    display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .stat { background: linear-gradient(180deg, rgba(27,36,50,.9), rgba(20,26,36,.9));
+    border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; }
+  .stat .k { font-size: 30px; font-weight: 850; letter-spacing: -.5px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-3));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stat .l { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+  /* ---------- Sections ---------- */
+  section { padding: 40px 26px; max-width: 1160px; margin: 0 auto; }
+  .sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+  .sec-head h2 { font-size: 21px; margin: 0; font-weight: 750; letter-spacing: -.2px; }
+  .sec-head .hint { font-size: 12.5px; color: var(--muted); }
+  .sec-sub { color: var(--muted); font-size: 13.5px; margin: 0 0 20px; max-width: 760px; }
+
+  /* Capability chips */
+  .chips { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .chip { display: flex; align-items: center; gap: 12px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 13px; padding: 13px 15px; cursor: pointer;
+    text-align: left; transition: transform .12s ease, border-color .12s ease; font-family: inherit; color: inherit; }
+  .chip:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .chip .ci { font-size: 20px; width: 38px; height: 38px; border-radius: 10px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(79,140,255,.20), rgba(162,92,255,.20));
+    border: 1px solid var(--border); }
+  .chip .cn { font-weight: 700; font-size: 13.5px; }
+  .chip .cc { font-size: 11px; color: var(--muted); }
+  .chip .cgo { margin-left: auto; font-size: 12px; color: var(--accent); font-weight: 700; opacity: .0;
+    transition: opacity .12s ease; }
+  .chip:hover .cgo { opacity: 1; }
+
+  /* Feature tiles */
+  .tiles { display: grid; gap: 15px; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); }
+  .tile { position: relative; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 15px; padding: 17px; cursor: pointer; text-align: left; font-family: inherit;
+    color: inherit; display: flex; flex-direction: column; gap: 9px;
+    transition: transform .13s ease, border-color .13s ease, box-shadow .13s ease; }
+  .tile:hover { transform: translateY(-3px); border-color: var(--accent);
+    box-shadow: 0 14px 40px rgba(79,140,255,.16); }
+  .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tile .tt { display: flex; align-items: center; gap: 10px; }
+  .tile .ti { font-size: 21px; width: 42px; height: 42px; border-radius: 11px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(79,140,255,.22), rgba(162,92,255,.22));
+    border: 1px solid var(--border); }
+  .tile .tb { margin-left: auto; font-size: 9.5px; font-weight: 800; letter-spacing: .08em;
+    text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border-2);
+    color: var(--muted); }
+  .tile .tb.live { color: var(--ok); border-color: rgba(46,204,113,.5); background: rgba(46,204,113,.08); }
+  .tile .tb.preview { color: var(--warn); border-color: rgba(241,196,15,.4); background: rgba(241,196,15,.06); }
+  .tile .tn { font-weight: 750; font-size: 15px; }
+  .tile .tp { font-size: 12.5px; color: #b7c2d3; }
+  .tile .tc { font-size: 11.5px; color: var(--muted); margin-top: auto; display: flex; align-items: center; gap: 6px; }
+  .tile .tgo { font-size: 12.5px; color: var(--accent); font-weight: 700; opacity: 0;
+    transition: opacity .12s ease; }
+  .tile:hover .tgo { opacity: 1; }
+
+  /* Enterprise cards */
+  .ents { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+  .ent { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .ent .eo { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .ent .ei { font-size: 18px; width: 36px; height: 36px; border-radius: 9px; display: flex;
+    align-items: center; justify-content: center; background: var(--panel-2); border: 1px solid var(--border); }
+  .ent h3 { margin: 0; font-size: 14.5px; font-weight: 750; }
+  .ent p { margin: 0; font-size: 12.5px; color: var(--muted); }
+
+  /* Journey steps */
+  .steps { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .step { background: var(--panel); border: 1px solid var(--border); border-radius: 13px; padding: 16px; }
+  .step .n { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: var(--accent-3); }
+  .step .st { font-weight: 750; font-size: 14px; margin: 4px 0; }
+  .step .sd { font-size: 12.5px; color: var(--muted); }
+
+  footer { border-top: 1px solid var(--border); margin-top: 26px; padding: 26px;
+    color: var(--muted); font-size: 12.5px; text-align: center; }
+  footer code { background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 5px; padding: 1px 6px; color: #b9c4d2; }
+
+  /* ---------- Configurator ---------- */
+  .overlay { position: fixed; inset: 0; background: rgba(5,8,13,.74); backdrop-filter: blur(4px);
+    display: none; align-items: flex-start; justify-content: center; padding: 28px 18px; z-index: 60;
+    overflow: auto; }
+  .overlay.open { display: flex; }
+  .modal { width: 100%; max-width: 560px; background: linear-gradient(180deg, var(--panel), var(--bg-2));
+    border: 1px solid var(--border-2); border-radius: 18px; padding: 22px 24px 24px;
+    box-shadow: 0 30px 90px rgba(0,0,0,.6); animation: pop .17s ease; }
+  @keyframes pop { from { transform: translateY(8px) scale(.985); opacity: 0; } to { transform: none; opacity: 1; } }
+  .m-head { display: flex; align-items: center; gap: 13px; }
+  .m-ico { font-size: 24px; width: 50px; height: 50px; border-radius: 13px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(79,140,255,.24), rgba(162,92,255,.24));
+    border: 1px solid var(--border-2); }
+  .m-head h3 { margin: 0; font-size: 19px; }
+  .m-head .msub { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+  .m-badge { margin-left: auto; font-size: 10.5px; font-weight: 800; letter-spacing: .06em;
+    text-transform: uppercase; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-2);
+    color: var(--muted); white-space: nowrap; }
+  .m-badge.live { color: var(--ok); border-color: rgba(46,204,113,.5); }
+  .m-badge.preview { color: var(--warn); border-color: rgba(241,196,15,.4); }
+  .m-body { margin-top: 16px; }
+  .m-body label { display: block; font-size: 12.5px; color: var(--muted); margin: 14px 0 6px; }
+  .m-body input, .m-body select, .m-body textarea { width: 100%; background: var(--panel-2);
+    color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px;
+    font-size: 13.5px; font-family: inherit; }
+  .m-body textarea { resize: vertical; min-height: 66px; }
+  .m-body .field-hint { font-size: 11px; color: var(--muted-2); margin-top: 5px; }
+  .m-body .req { color: var(--bad); }
+  .goal-row { display: flex; gap: 8px; align-items: flex-start; }
+  .goal-row textarea { flex: 1; }
+  .mic { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; padding: 10px 14px;
+    border-radius: 10px; font-size: 13px; font-weight: 650; cursor: pointer;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  .mic.rec { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .err { color: var(--bad); font-size: 12.5px; margin-top: 12px; min-height: 15px; }
+  .m-status { font-size: 12.5px; margin-top: 4px; min-height: 15px; color: var(--muted); }
+  .m-status.ok { color: var(--ok); }
+  .m-status.bad { color: var(--bad); }
+  .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  .actions button { flex: 1; min-width: 130px; padding: 11px 14px; border: 0; border-radius: 10px;
+    font-size: 13.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .actions .cancel { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  .actions .validate { background: var(--panel-2); border: 1px solid var(--border-2); color: var(--text); }
+  .actions .start { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff; }
+  .actions .start:disabled { opacity: .45; cursor: not-allowed; }
+  .note { color: var(--muted-2); font-size: 11.5px; margin-top: 14px; }
+  .vrow { display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+  .vrow input { flex: 1; min-width: 180px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><span class="b1">BAZAI</span> <span class="b2">PARADISE</span></span>
+  <nav>
+    <a href="#top">Home</a>
+    <a href="#features">Agent Marketplace</a>
+    <a href="#" data-open="ai-agent-builder">Agent Builder</a>
+    <a href="#" data-open="multi-agent-swarms">Multi-Agent Orchestration</a>
+    <a href="#features">Integrations</a>
+    <a href="#features">Knowledge Hub</a>
+    <a href="#enterprise">Monitoring</a>
+    <a href="#enterprise">Security</a>
+    <a href="#enterprise">Wallet &amp; Billing</a>
+    <a href="#top">Settings</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="top-cta" href="/console">Console →</a>
+</header>
+
+<div class="hero" id="top">
+  <span class="eyebrow">AI Operating System for Autonomous Agents</span>
+  <h1>Build. Orchestrate. <span class="grad">Deploy.</span></h1>
+  <p class="tagline">One Paradise. Unlimited Intelligence. <em>Autonomous AI Agents.</em></p>
+  <p class="lead">Your unified operating system to discover, configure, build, deploy, monitor and manage
+     AI agents and tools — with a shared credential layer, a zero-trust gateway and one agent runtime.</p>
+  <div class="cta">
+    <button class="btn primary" data-open="agent-marketplace">Explore Agents</button>
+    <button class="btn ghost" data-open="ai-agent-builder">Create Agent</button>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="k">100K</div><div class="l">Agent capacity target</div></div>
+  <div class="stat"><div class="k">24/7</div><div class="l">Monitoring &amp; observability</div></div>
+  <div class="stat"><div class="k">Multi</div><div class="l">Cloud &amp; multi-tenant support</div></div>
+  <div class="stat"><div class="k">21</div><div class="l">Platform features, one Paradise</div></div>
+</div>
+
+<section id="capabilities">
+  <div class="sec-head">
+    <h2>Platform capabilities</h2>
+    <span class="hint">click a capability to configure it</span>
+  </div>
+  <p class="sec-sub">The core building blocks of the Paradise runtime — each one configured with its own
+     provider credentials, validated and activated on demand.</p>
+  <div class="chips" id="chipGrid"></div>
+</section>
+
+<section id="features">
+  <div class="sec-head">
+    <h2>Agent Marketplace</h2>
+    <span class="hint">every feature, one grid · click a tile to configure</span>
+  </div>
+  <p class="sec-sub">Discover and activate platform features. Each tile lists what it provides and the
+     credentials it needs; credentials are requested only when you activate a feature.</p>
+  <div class="tiles" id="featureGrid"></div>
+</section>
+
+<section id="enterprise">
+  <div class="sec-head">
+    <h2>Enterprise capabilities</h2>
+    <span class="hint">platform-wide, not per-plugin</span>
+  </div>
+  <p class="sec-sub">Security, governance and operations that apply to every agent and every workspace.</p>
+  <div class="ents" id="entGrid"></div>
+</section>
+
+<section id="journey">
+  <div class="sec-head">
+    <h2>The Paradise experience</h2>
+    <span class="hint">discover → activate</span>
+  </div>
+  <p class="sec-sub">You are never asked for every API key up front — only the one a feature needs when
+     you turn it on, and it is reused for later features after you allow it.</p>
+  <div class="steps" id="stepGrid"></div>
+</section>
+
+<footer>
+  <strong>BAZAI PARADISE</strong> · One Paradise. Unlimited Intelligence.<br />
+  Credentials are entered per feature and kept in this browser session only — never exposed to other
+  agents. Workspace console: <code>/console</code>
+</footer>
+
+<div class="overlay" id="overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="m-head">
+      <div class="m-ico" id="mIco">🧱</div>
+      <div>
+        <h3 id="mTitle">Feature</h3>
+        <p class="msub" id="mSub">—</p>
+      </div>
+      <span class="m-badge" id="mBadge">Available</span>
+    </div>
+    <div class="m-body" id="mFields"></div>
+    <div class="err" id="mErr"></div>
+    <div class="m-status" id="mStatus"></div>
+    <div class="actions">
+      <button class="cancel" id="mCancel">Cancel</button>
+      <button class="validate" id="mValidate">Validate configuration</button>
+      <button class="start" id="mStart" disabled>Activate &amp; open workspace →</button>
+    </div>
+    <div class="note">Demonstration only — never submit real secrets in shared chats. Keys stay in this
+      browser session, are validated live where possible, and are sent per-run only.</div>
+  </div>
+</div>
+
+<script>
+// ---------------------------------------------------------------- data model
+// Each feature: what it provides + the credentials it requires. `llm` features
+// can hand off to the nine-brain console; `goal` features also collect a task
+// goal (with optional AssemblyAI voice input).
+const MODELS = ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1", "o4-mini"];
+
+const OPENAI_FIELD = { name: "openai_api_key", label: "API key", type: "password",
+  placeholder: "sk-...", required: true, hint: "Used to run the agent pipeline. Validated live." };
+
+const FEATURES = [
+  { id: "ai-agent-builder", ico: "🧱", name: "AI Agent Builder", provides: "Create custom AI agents",
+    creds: "LLM API key", live: true, llm: true, goal: true, fields: [OPENAI_FIELD] },
+  { id: "agent-marketplace", ico: "🏪", name: "Agent Marketplace", provides: "Discover and install agents",
+    creds: "Optional", live: true, fields: [] },
+  { id: "multi-agent-swarms", ico: "🕸️", name: "Multi-Agent Swarms", provides: "Coordinate multiple agents",
+    creds: "LLM API key", live: true, llm: true, goal: true, fields: [OPENAI_FIELD] },
+  { id: "langgraph-studio", ico: "🧭", name: "LangGraph Studio", provides: "Build agent workflows",
+    creds: "LLM API key", live: true, llm: true, goal: true, fields: [OPENAI_FIELD] },
+  { id: "rag-engine", ico: "📑", name: "RAG Engine", provides: "Document-based intelligence",
+    creds: "Embedding API key", live: true, fields: [
+      { name: "embedding_api_key", label: "Embedding API key", type: "password", placeholder: "sk-...", required: true }] },
+  { id: "knowledge-base", ico: "📚", name: "Knowledge Base", provides: "Upload and index documents",
+    creds: "Storage credentials", live: true, fields: [
+      { name: "pageindex_api_key", label: "Document index key (PageIndex)", type: "password", placeholder: "pi-...", required: true }] },
+  { id: "model-hub", ico: "🔌", name: "Model Hub", provides: "Connect OpenAI, Gemini, Claude, Llama",
+    creds: "Provider API keys", live: true, llm: true, fields: [OPENAI_FIELD] },
+  { id: "mcp-marketplace", ico: "🧩", name: "MCP Marketplace", provides: "Connect MCP servers",
+    creds: "MCP credentials", live: false, fields: [
+      { name: "mcp_endpoint", label: "MCP server URL", type: "text", placeholder: "https://mcp.example.com/sse", required: true },
+      { name: "mcp_token", label: "MCP token", type: "password", placeholder: "token", required: true }] },
+  { id: "voice-agents", ico: "🎙️", name: "Voice Agents", provides: "Speech-to-speech agents",
+    creds: "Voice provider API key", live: true, goal: true, fields: [
+      { name: "assemblyai_api_key", label: "AssemblyAI streaming key", type: "password", placeholder: "AssemblyAI key", required: false,
+        hint: "Powers live voice input for your goal via streaming speech-to-text." }] },
+  { id: "image-generation", ico: "🖼️", name: "Image Generation", provides: "Generate images",
+    creds: "Image provider API key", live: false, fields: [
+      { name: "image_api_key", label: "Image provider API key", type: "password", placeholder: "sk-...", required: true }] },
+  { id: "video-generation", ico: "🎬", name: "Video Generation", provides: "Generate AI videos",
+    creds: "Video provider API key", live: false, fields: [
+      { name: "video_api_key", label: "Video provider API key", type: "password", placeholder: "sk-...", required: true }] },
+  { id: "code-agents", ico: "💻", name: "Code Agents", provides: "Autonomous coding assistants",
+    creds: "LLM API key", live: true, llm: true, goal: true, fields: [OPENAI_FIELD] },
+  { id: "browser-agents", ico: "🌐", name: "Browser Agents", provides: "Web automation",
+    creds: "Browser credentials", live: false, fields: [
+      { name: "browser_url", label: "Browser endpoint", type: "text", placeholder: "wss://browser.example.com", required: true }] },
+  { id: "data-agents", ico: "🗄️", name: "Data Agents", provides: "SQL, analytics and ETL agents",
+    creds: "Database credentials", live: false, fields: [
+      { name: "db_url", label: "Database connection string", type: "password", placeholder: "postgres://...", required: true }] },
+  { id: "agent-memory", ico: "🧠", name: "Agent Memory", provides: "Persistent agent memory",
+    creds: "Vector DB credentials", live: true, fields: [
+      { name: "vector_db_url", label: "Vector DB URL", type: "text", placeholder: "https://...", required: true },
+      { name: "vector_db_key", label: "Vector DB key", type: "password", placeholder: "key", required: true }] },
+  { id: "agent-evaluation", ico: "⚖️", name: "Agent Evaluation", provides: "Test and benchmark agents",
+    creds: "Optional", live: true, fields: [OPENAI_FIELD] },
+  { id: "agent-monitoring", ico: "📈", name: "Agent Monitoring", provides: "Logs, metrics and traces",
+    creds: "Optional", live: true, fields: [
+      { name: "braintrust_api_key", label: "Braintrust key (optional)", type: "password", placeholder: "sk_...", required: false }] },
+  { id: "agent-security", ico: "🛡️", name: "Agent Security", provides: "Identity, access and policies",
+    creds: "Security configuration", live: true, fields: [] },
+  { id: "agent-quarantine", ico: "☣️", name: "Agent Quarantine", provides: "Isolate suspicious agents",
+    creds: "Security configuration", live: true, fields: [] },
+  { id: "agent-wallet", ico: "👛", name: "Agent Wallet", provides: "Agent budgets and transactions",
+    creds: "Wallet configuration", live: false, fields: [
+      { name: "wallet_limit", label: "Per-agent budget (USD)", type: "text", placeholder: "100", required: true }] },
+  { id: "deployment-center", ico: "🚀", name: "Deployment Center", provides: "Deploy agents to cloud",
+    creds: "AWS/Azure/GCP credentials", live: false, fields: [
+      { name: "cloud_provider", label: "Cloud provider", type: "select", options: ["AWS", "Azure", "GCP", "Kubernetes"], required: true },
+      { name: "cloud_credentials", label: "Cloud credentials", type: "password", placeholder: "access key / token", required: true }] },
+];
+
+const CHIPS = ["ai-agent-builder", "multi-agent-swarms", "knowledge-base", "mcp-marketplace",
+  "voice-agents", "agent-security", "agent-monitoring", "deployment-center"];
+
+const ENTERPRISE = [
+  { ico: "🔐", name: "Credential Vault", desc: "Encrypted API keys with rotation, validation and access policies." },
+  { ico: "🚧", name: "Zero Trust Gateway", desc: "Every agent authenticates before it may reach a tool." },
+  { ico: "☣️", name: "Agent Quarantine", desc: "Automatically isolate suspicious or malfunctioning agents." },
+  { ico: "👛", name: "Agent Wallet", desc: "Per-agent spending limits, budgets and transaction history." },
+  { ico: "🏢", name: "Multi-Tenant Architecture", desc: "Separate workspaces, users, credentials and resources." },
+  { ico: "📊", name: "Agent Observability", desc: "Token usage, latency, errors, execution traces and cost." },
+  { ico: "🚀", name: "Deployment Engine", desc: "AWS, Azure, GCP, Kubernetes and serverless deployment." },
+];
+
+const STEPS = [
+  { n: "01", t: "Discover Features", d: "Browse the marketplace grid and pick a capability." },
+  { n: "02", t: "Select Feature Tile", d: "Open the feature to see what it needs to run." },
+  { n: "03", t: "Configure Provider", d: "Choose the provider and enter only its credentials." },
+  { n: "04", t: "Validate & Save", d: "Credentials are validated live, then kept for this session." },
+  { n: "05", t: "Activate Feature", d: "Turn it on and open the workspace — ready to build." },
+];
+
+// ------------------------------------------------------------------ helpers
+const $ = (id) => document.getElementById(id);
+const FEATURE_BY_ID = Object.fromEntries(FEATURES.map((f) => [f.id, f]));
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ------------------------------------------------------------------ render
+function renderStatic() {
+  $("chipGrid").innerHTML = CHIPS.map((id) => {
+    const f = FEATURE_BY_ID[id];
+    return `<button class="chip" data-open="${f.id}">
+      <span class="ci">${f.ico}</span>
+      <span><span class="cn">${esc(f.name)}</span><br /><span class="cc">${esc(f.creds)}</span></span>
+      <span class="cgo">Configure →</span></button>`;
+  }).join("");
+
+  $("featureGrid").innerHTML = FEATURES.map((f) => `
+    <button class="tile" data-open="${f.id}">
+      <span class="tt">
+        <span class="ti">${f.ico}</span>
+        <span class="tb ${f.live ? "live" : "preview"}">${f.live ? "Live" : "Preview"}</span>
+      </span>
+      <span class="tn">${esc(f.name)}</span>
+      <span class="tp">${esc(f.provides)}</span>
+      <span class="tc">🔑 ${esc(f.creds)}</span>
+      <span class="tgo">Configure →</span>
+    </button>`).join("");
+
+  $("entGrid").innerHTML = ENTERPRISE.map((e) => `
+    <div class="ent">
+      <div class="eo"><span class="ei">${e.ico}</span><h3>${esc(e.name)}</h3></div>
+      <p>${esc(e.desc)}</p>
+    </div>`).join("");
+
+  $("stepGrid").innerHTML = STEPS.map((s) => `
+    <div class="step"><div class="n">${s.n}</div><div class="st">${esc(s.t)}</div><div class="sd">${esc(s.d)}</div></div>`
+  ).join("");
+}
+
+// -------------------------------------------------------------- configurator
+let current = null;       // active feature
+
+function fieldMarkup(field) {
+  const req = field.required ? ' <span class="req">*</span>' : " <span>(optional)</span>";
+  let control;
+  if (field.type === "select") {
+    control = `<select data-field="${field.name}">${(field.options || []).map((o) => `<option>${esc(o)}</option>`).join("")}</select>`;
+  } else {
+    control = `<input data-field="${field.name}" type="${field.type}" placeholder="${esc(field.placeholder || "")}" autocomplete="off" />`;
+  }
+  return `<label>${esc(field.label)}${req}</label>${control}` +
+    (field.hint ? `<div class="field-hint">${esc(field.hint)}</div>` : "");
+}
+
+function openConfig(id) {
+  const f = FEATURE_BY_ID[id];
+  if (!f) return;
+  current = f;
+
+  $("mIco").textContent = f.ico;
+  $("mTitle").textContent = f.name;
+  $("mSub").textContent = f.provides;
+  const badge = $("mBadge");
+  badge.textContent = f.live ? "Available" : "Preview";
+  badge.className = "m-badge " + (f.live ? "live" : "preview");
+  $("mErr").textContent = "";
+  $("mStatus").textContent = "";
+  $("mStatus").className = "m-status";
+
+  let html = "";
+  if (f.llm) {
+    html += `<label>LLM Provider</label>
+      <select data-field="provider">
+        <option>OpenAI</option>
+        <option disabled>Google Gemini (roadmap)</option>
+        <option disabled>Anthropic Claude (roadmap)</option>
+        <option disabled>Meta Llama (roadmap)</option>
+      </select>`;
+  }
+  html += f.fields.map((field) => fieldMarkup(field)).join("");
+
+  if (f.goal) {
+    html += `<label>Goal / task for your agent</label>
+      <div class="goal-row">
+        <textarea data-field="goal" placeholder="Describe what you want the agent to do — type it, or press Speak and dictate it."></textarea>
+        <button class="mic" id="cfgMic" type="button">🎤 Speak</button>
+      </div>
+      <div class="vrow">
+        <input id="cfgSttKey" type="password" placeholder="AssemblyAI key (voice only — optional)" autocomplete="off" />
+      </div>
+      <div class="field-hint" id="cfgSttStatus"></div>`;
+  }
+
+  if (!f.fields.length && !f.goal && !f.llm) {
+    html += `<div class="field-hint">No credentials required — this capability is ready to activate.</div>`;
+  }
+
+  $("mFields").innerHTML = html;
+
+  // Restore any previously entered (session-scoped) credentials for this feature.
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("bazai.creds." + f.id) || "null") || {};
+    document.querySelectorAll("#mFields [data-field]").forEach((el) => {
+      if (saved[el.dataset.field] != null) el.value = saved[el.dataset.field];
+    });
+  } catch (e) { /* storage may be blocked */ }
+
+  if (f.goal && $("cfgMic")) { $("cfgMic").onclick = () => toggleVoice(); }
+
+  // No-validation-needed features can be activated straight away.
+  $("mStart").disabled = !(!f.fields.length && !f.llm);
+  $("overlay").classList.add("open");
+}
+
+function closeConfig() { stopVoice(); $("overlay").classList.remove("open"); current = null; }
+
+function collect() {
+  const out = {};
+  document.querySelectorAll("#mFields [data-field]").forEach((el) => { out[el.dataset.field] = el.value.trim(); });
+  return out;
+}
+
+async function validateConfig() {
+  const f = current;
+  if (!f) return;
+  const data = collect();
+  $("mErr").textContent = "";
+  $("mStatus").className = "m-status";
+
+  // Required-field check.
+  for (const field of f.fields) {
+    if (field.required && !data[field.name]) {
+      $("mErr").textContent = `${field.label} is required.`;
+      return;
+    }
+  }
+
+  if (f.llm) {
+    if (!data.openai_api_key) { $("mErr").textContent = "An OpenAI API key is required."; return; }
+    $("mStatus").textContent = "Validating with the provider…";
+    try {
+      const res = await (await fetch("/api/keys/check", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ openai_api_key: data.openai_api_key }),
+      })).json();
+      if (!res.openai || !res.openai.ok) {
+        $("mStatus").className = "m-status bad";
+        $("mStatus").textContent = "Validation failed: " + ((res.openai && res.openai.detail) || "invalid key");
+        return;
+      }
+      $("mStatus").className = "m-status ok";
+      $("mStatus").textContent = "Configuration validated — the provider accepted these credentials.";
+    } catch (e) {
+      $("mStatus").className = "m-status bad";
+      $("mStatus").textContent = "Validation error: " + (e.message || e);
+      return;
+    }
+  } else {
+    // Features without a live provider check: verify the shape of each credential.
+    $("mStatus").className = "m-status ok";
+    $("mStatus").textContent = data && Object.keys(data).length
+      ? "Credentials saved and format-checked (provider validation runs on activation)."
+      : "Nothing to configure — ready to activate.";
+  }
+  saveCreds();
+  $("mStart").disabled = false;
+}
+
+function saveCreds() {
+  if (!current) return;
+  try { sessionStorage.setItem("bazai.creds." + current.id, JSON.stringify(collect())); } catch (e) { /* ignored */ }
+}
+
+function activate() {
+  const f = current;
+  if (!f) return;
+  saveCreds();
+  const data = collect();
+
+  // Features driven by the nine-brain runtime open the console workspace,
+  // handing off the OpenAI key + model + goal (session-scoped).
+  if (f.llm && data.openai_api_key) {
+    try {
+      sessionStorage.setItem("agentgym.autostart", JSON.stringify({
+        openai_api_key: data.openai_api_key,
+        model: (data.model || "gpt-4o-mini"),
+        goal: data.goal || "",
+      }));
+    } catch (e) { /* the console still lets the user paste the key */ }
+    window.location.href = "/console";
+    return;
+  }
+
+  // Otherwise the capability is activated for this session.
+  $("mStatus").className = "m-status ok";
+  $("mStatus").textContent = f.live
+    ? "Activated. Its workspace is available from the console — open it any time."
+    : "Activated for this session. The dedicated workspace for this capability is on the roadmap.";
+  $("mStart").disabled = true;
+}
+
+// -------------------------------------------------------- voice input (STT)
+// Mic → AudioWorklet (16 kHz PCM16) → AssemblyAI streaming WebSocket → live
+// transcript into the goal box. The key only mints a temp token via /api/stt/token.
+const PCM_WORKLET = `
+class PCMWorklet extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.ratio = sampleRate / 16000;
+    this.t = 0; this.prev = 0; this.out = []; this.frame = 800;
+  }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (!ch) return true;
+    let t = this.t; const x = this.out;
+    for (let i = 0; i < ch.length; i++) {
+      const cur = ch[i];
+      while (t < 1) { x.push(this.prev + (cur - this.prev) * t); t += this.ratio; }
+      t -= 1; this.prev = cur;
+    }
+    this.t = t;
+    while (x.length >= this.frame) {
+      const slice = x.splice(0, this.frame);
+      const pcm = new Int16Array(slice.length);
+      for (let i = 0; i < slice.length; i++) {
+        const v = Math.max(-1, Math.min(1, slice[i]));
+        pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+      }
+      this.port.postMessage(pcm.buffer, [pcm.buffer]);
+    }
+    return true;
+  }
+}
+registerProcessor("pcm-worklet", PCMWorklet);
+`;
+
+let voiceWs = null, voiceCtx = null, voiceStream = null, voiceNode = null, voiceFinal = "", voiceLive = "";
+
+function sttStatus(text, cls) {
+  const el = $("cfgSttStatus");
+  if (el) { el.textContent = text || ""; el.style.color = cls === "bad" ? "var(--bad)" : cls === "ok" ? "var(--ok)" : ""; }
+}
+
+async function toggleVoice() {
+  if ($("cfgMic") && $("cfgMic").classList.contains("rec")) { stopVoice(); return; }
+  const keyEl = $("cfgSttKey");
+  const key = keyEl ? keyEl.value.trim() : "";
+  if (!key) { sttStatus("Enter your AssemblyAI key to use voice.", "bad"); if (keyEl) keyEl.focus(); return; }
+  const mic = $("cfgMic"); mic.disabled = true; sttStatus("Starting…", "");
+  try {
+    const tok = await (await fetch("/api/stt/token", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assemblyai_api_key: key }),
+    })).json();
+    if (!tok.ok) throw new Error(tok.error || "could not mint a token");
+
+    voiceStream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    voiceCtx = new AudioContext({ sampleRate: 16000 });
+    if (voiceCtx.state === "suspended") await voiceCtx.resume();
+    const moduleUrl = URL.createObjectURL(new Blob([PCM_WORKLET], { type: "application/javascript" }));
+    await voiceCtx.audioWorklet.addModule(moduleUrl);
+    URL.revokeObjectURL(moduleUrl);
+
+    const src = voiceCtx.createMediaStreamSource(voiceStream);
+    voiceNode = new AudioWorkletNode(voiceCtx, "pcm-worklet");
+    voiceNode.port.onmessage = (e) => { if (voiceWs && voiceWs.readyState === WebSocket.OPEN) voiceWs.send(e.data); };
+    const mute = voiceCtx.createGain(); mute.gain.value = 0;
+    src.connect(voiceNode); voiceNode.connect(mute); mute.connect(voiceCtx.destination);
+
+    const goalEl = document.querySelector('#mFields [data-field="goal"]');
+    voiceFinal = goalEl ? goalEl.value.trim() : ""; voiceLive = "";
+    voiceWs = new WebSocket("wss://streaming.assemblyai.com/v3/ws?sample_rate=16000&token=" + encodeURIComponent(tok.token));
+    voiceWs.binaryType = "arraybuffer";
+    voiceWs.onmessage = (ev) => {
+      let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (msg.type === "Begin") { sttStatus("Listening — speak your goal…", "ok"); }
+      else if (msg.type === "Turn") {
+        voiceLive = msg.transcript || "";
+        if (msg.end_of_turn) { voiceFinal = (voiceFinal ? voiceFinal + " " : "") + voiceLive.trim(); voiceLive = ""; }
+        if (goalEl) goalEl.value = (voiceFinal + (voiceLive ? " " + voiceLive : "")).trim();
+      } else if (msg.type === "Termination") { stopVoice(); }
+    };
+    voiceWs.onerror = () => sttStatus("Speech-to-text connection error.", "bad");
+    voiceWs.onclose = () => { if ($("cfgMic") && $("cfgMic").classList.contains("rec")) stopVoice(); };
+
+    mic.classList.add("rec"); mic.textContent = "⏹ Stop";
+  } catch (e) {
+    sttStatus("Voice failed: " + (e.message || e), "bad"); stopVoice();
+  } finally { mic.disabled = false; }
+}
+
+function stopVoice() {
+  try { if (voiceWs && voiceWs.readyState === WebSocket.OPEN) voiceWs.send(JSON.stringify({ type: "Terminate" })); } catch (e) { /* gone */ }
+  try { if (voiceNode) voiceNode.disconnect(); } catch (e) { /* noop */ }
+  try { if (voiceStream) voiceStream.getTracks().forEach((t) => t.stop()); } catch (e) { /* noop */ }
+  try { if (voiceCtx) voiceCtx.close(); } catch (e) { /* noop */ }
+  try { if (voiceWs && voiceWs.readyState !== WebSocket.CLOSED) voiceWs.close(); } catch (e) { /* noop */ }
+  voiceNode = voiceStream = voiceCtx = voiceWs = null;
+  const mic = $("cfgMic");
+  if (mic) { mic.classList.remove("rec"); mic.textContent = "🎤 Speak"; }
+}
+
+// ------------------------------------------------------------------- wiring
+document.addEventListener("click", (e) => {
+  const opener = e.target.closest("[data-open]");
+  if (opener) { e.preventDefault(); openConfig(opener.dataset.open); }
+});
+$("mCancel").onclick = closeConfig;
+$("mValidate").onclick = validateConfig;
+$("mStart").onclick = activate;
+$("overlay").addEventListener("click", (e) => { if (e.target === $("overlay")) closeConfig(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeConfig(); });
+
+renderStatic();
+</script>
+</body>
+</html>

@@ -56,6 +56,21 @@ def baseline_score(path: str = RUNS_FILE, window: int = REGRESSION_WINDOW) -> Op
     return round(max(scores), 3) if scores else None
 
 
+def metrics(path: str = RUNS_FILE) -> Dict[str, Any]:
+    """Aggregate counters for the Prometheus `/api/metrics` endpoint."""
+    runs = load_runs(path)
+    scores = [float(r["evaluation_score"]) for r in runs
+              if isinstance(r.get("evaluation_score"), (int, float))]
+    blocked = sum(1 for r in runs if r.get("decision") == "BLOCK")
+    return {
+        "runs": len(runs),
+        "promoted": len(runs) - blocked,
+        "blocked": blocked,
+        "avg_score": round(sum(scores) / len(scores), 3) if scores else None,
+        "baseline_score": baseline_score(path),
+    }
+
+
 def leaderboard(path: str = RUNS_FILE) -> List[Dict[str, Any]]:
     """Aggregate the run history by model, best `evaluation_score` first."""
     groups: Dict[str, Dict[str, Any]] = {}

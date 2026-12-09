@@ -60,7 +60,11 @@
   .spin { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.35);
     border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -2px; }
   @keyframes sp { to { transform: rotate(360deg); } }
+  /* A2UI generative-UI panel blends into the console's dark theme. */
+  #a2ui { min-height: 40px; }
+  .agym-a2ui-empty { color: var(--muted); font-size: 13px; padding: 28px 0; text-align: center; }
 </style>
+<link rel="stylesheet" href="/static/a2ui-surface.css" />
 </head>
 <body>
 <header>
@@ -143,6 +147,10 @@
   </div>
 
   <div>
+    <div class="panel" style="border-color:var(--accent)">
+      <h2>Generative UI · A2UI</h2>
+      <div id="a2ui"></div>
+    </div>
     <div class="panel">
       <h2>Execution trace</h2>
       <div id="trace"><div class="empty">Check your keys, then run the Agent Gym to see each brain execute live.</div></div>
@@ -155,9 +163,19 @@
   </div>
 </div>
 
+<script src="/static/a2ui-surface.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let keysOk = false;
+
+// A2UI generative UI: mount the React renderer once and feed it the pipeline's
+// `a2ui` frames; it draws the official A2UI surfaces live.
+let a2ui = null;
+function ensureA2ui() {
+  if (!a2ui && window.AgentGymA2UI) a2ui = window.AgentGymA2UI.mount($("a2ui"));
+  return a2ui;
+}
+ensureA2ui();
 
 function payload() {
   return {
@@ -416,6 +434,7 @@ $("runBtn").onclick = async () => {
   $("summary").innerHTML = "";
   $("evaluation").innerHTML = "";
   $("governance").innerHTML = "";
+  ensureA2ui()?.reset();
   try {
     const r = await fetch("/api/run", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -436,6 +455,7 @@ $("runBtn").onclick = async () => {
         const ev = JSON.parse(line.slice(5).trim());
         if (ev.type === "node") addCard(ev);
         else if (ev.type === "final") renderFinal(ev);
+        else if (ev.type === "a2ui") ensureA2ui()?.push(ev.messages);
         else if (ev.type === "evaluation") renderEvaluation(ev);
         else if (ev.type === "governance") renderGovernance(ev);
         else if (ev.type === "error") {
@@ -457,6 +477,26 @@ $("runBtn").onclick = async () => {
     loadRuns();
   }
 };
+
+// Landing hand-off: when the user chose a model/brain on the landing page we
+// stored the key here, so prefill it, verify the keys, then start working.
+(function autostart() {
+  let cfg = null;
+  try { cfg = JSON.parse(sessionStorage.getItem("agentgym.autostart") || "null"); } catch (e) { /* ignore */ }
+  if (!cfg || !cfg.openai_api_key) return;
+  sessionStorage.removeItem("agentgym.autostart");
+  $("openai").value = cfg.openai_api_key;
+  if (cfg.model) $("model").value = cfg.model;
+  if (cfg.goal) $("goal").value = cfg.goal;
+  $("checkBtn").click();
+  // Poll until the key check enables the run button, then kick off the run.
+  let waited = 0;
+  const t = setInterval(() => {
+    waited += 400;
+    if (!$("runBtn").disabled) { clearInterval(t); $("runBtn").click(); }
+    else if (waited > 30000) clearInterval(t);
+  }, 400);
+})();
 </script>
 </body>
 </html>

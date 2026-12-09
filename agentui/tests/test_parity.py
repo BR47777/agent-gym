@@ -69,3 +69,15 @@ def test_run_history_ignores_corrupt_file(tmp_path):
     path.write_text("{ not json", encoding="utf-8")
     assert run_history.load_runs(str(path)) == []
     assert run_history.baseline_score(str(path)) is None
+
+
+def test_run_history_metrics(tmp_path):
+    path = str(tmp_path / "runs.json")
+    assert run_history.metrics(path) == {"runs": 0, "promoted": 0, "blocked": 0,
+                                         "avg_score": None, "baseline_score": None}
+
+    run_history.record_run({"evaluation_score": 0.8, "decision": "BLOCK"}, path)
+    run_history.record_run({"evaluation_score": 1.0, "decision": "PROMOTE"}, path)
+
+    assert run_history.metrics(path) == {"runs": 2, "promoted": 1, "blocked": 1,
+                                         "avg_score": 0.9, "baseline_score": 1.0}

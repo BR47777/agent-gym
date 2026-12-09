@@ -1,0 +1,24 @@
+/*
+ * Container styling for the A2UI generative-UI surface inside the Agent Gym
+ * console. The A2UI basic catalog injects its own component + theme styles at
+ * runtime (`injectStyles` / `injectBasicCatalogStyles`); this file only styles
+ * the host and blends the A2UI palette with the console's dark theme.
+ */
+.agym-a2ui-surface {
+  display: block;
+}
+
+.agym-a2ui-surface .a2ui-surface {
+  display: block;
+}
+
+.agym-a2ui-surface .a2ui-surface > * + * {
+  margin-top: 12px;
+}
+
+.agym-a2ui-empty {
+  color: var(--muted, #8b98a9);
+  font-size: 13px;
+  padding: 28px 0;
+  text-align: center;
+}

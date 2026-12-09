@@ -6,10 +6,12 @@ of each evaluation, used as the regression baseline).
 """
 import json
 import time
+import uuid
+from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from openai import OpenAI
@@ -19,24 +21,36 @@ import envfile
 envfile.load_env()  # load .env before run_history reads AGENT_GYM_RUNS_FILE
 
 import agent_gym  # noqa: E402
+import a2ui_ui  # noqa: E402
 import run_history  # noqa: E402
 
 SERVICE_NAME = "bazai-agent-paradise"
-SERVICE_VERSION = "1.1.0"
+SERVICE_VERSION = "1.2.0"
 _START = time.time()
 
-app = FastAPI(title="AgentUI")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Log startup, then a graceful shutdown when the process stops."""
+    print(f"[agentui] {SERVICE_NAME} v{SERVICE_VERSION} (python) listening", flush=True)
+    yield
+    print("[agentui] graceful shutdown complete", flush=True)
+
+
+app = FastAPI(title="AgentUI", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 @app.middleware("http")
 async def access_log(request: Request, call_next):
-    """Log one line per request (method, path, status, latency)."""
+    """Tag each request with an id and log method, path, status, latency."""
+    request_id = uuid.uuid4().hex[:12]
     started = time.perf_counter()
     response = await call_next(request)
     elapsed_ms = (time.perf_counter() - started) * 1000
-    print(f"[agentui] {request.method} {request.url.path} -> {response.status_code} "
-          f"({elapsed_ms:.0f} ms)", flush=True)
+    response.headers["X-Request-Id"] = request_id
+    print(f"[agentui] {request_id} {request.method} {request.url.path} -> "
+          f"{response.status_code} ({elapsed_ms:.0f} ms)", flush=True)
     return response
 
 
@@ -87,8 +101,19 @@ class PageIndexUpload(BaseModel):
     file_base64: str = ""
 
 
+class SttToken(BaseModel):
+    assemblyai_api_key: str = ""
+
+
 @app.get("/")
 def index():
+    """The landing page: explains each brain and model, then connects a key."""
+    return FileResponse("static/landing.html")
+
+
+@app.get("/console")
+def console():
+    """The run console (the app itself) reached after a model is chosen."""
     return FileResponse("static/index.html")
 
 
@@ -129,6 +154,37 @@ def health():
         "runs": len(run_history.load_runs()),
         "baseline_score": run_history.baseline_score(),
     }
+
+
+@app.get("/api/metrics")
+def metrics():
+    """Prometheus text exposition of process + run-history metrics."""
+    m = run_history.metrics()
+    lines = [
+        "# HELP agentgym_up_seconds Process uptime in seconds.",
+        "# TYPE agentgym_up_seconds gauge",
+        f"agentgym_up_seconds {round(time.time() - _START, 1)}",
+        "# HELP agentgym_runs_total Total recorded runs.",
+        "# TYPE agentgym_runs_total counter",
+        f"agentgym_runs_total {m['runs']}",
+        "# HELP agentgym_promoted_total Runs whose promotion gate returned PROMOTE.",
+        "# TYPE agentgym_promoted_total counter",
+        f"agentgym_promoted_total {m['promoted']}",
+        "# HELP agentgym_blocked_total Runs whose promotion gate returned BLOCK.",
+        "# TYPE agentgym_blocked_total counter",
+        f"agentgym_blocked_total {m['blocked']}",
+        "# HELP agentgym_avg_evaluation_score Average evaluation score over all runs.",
+        "# TYPE agentgym_avg_evaluation_score gauge",
+        f"agentgym_avg_evaluation_score {m['avg_score'] if m['avg_score'] is not None else 'NaN'}",
+        "# HELP agentgym_baseline_score Regression baseline (best of the recent window).",
+        "# TYPE agentgym_baseline_score gauge",
+        f"agentgym_baseline_score {m['baseline_score'] if m['baseline_score'] is not None else 'NaN'}",
+        "# HELP agentgym_build_info Build information (always 1).",
+        "# TYPE agentgym_build_info gauge",
+        f'agentgym_build_info{{runtime="python",version="{SERVICE_VERSION}"}} 1',
+    ]
+    return Response("\n".join(lines) + "\n",
+                    media_type="text/plain; version=0.0.4; charset=utf-8")
 
 
 @app.post("/api/keys/check")
@@ -285,6 +341,35 @@ def pageindex_upload(req: PageIndexUpload):
         obj = r.json()
         return {"ok": True, "doc_id": obj.get("doc_id") or obj.get("id"),
                 "name": obj.get("name"), "status": obj.get("status")}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e)[:300]}
+
+
+@app.post("/api/stt/token")
+def stt_token(req: SttToken):
+    """Mint a short-lived AssemblyAI streaming token.
+
+    The browser captures mic audio, but the AssemblyAI API key stays with this
+    server: it exchanges the user's key for a 60-second token which the browser
+    then uses to open the streaming WebSocket directly. The key never appears in
+    a client-side WebSocket URL.
+    """
+    key = (req.assemblyai_api_key or "").strip()
+    if not key:
+        return {"ok": False, "error": "AssemblyAI API key is required"}
+    try:
+        import httpx
+
+        r = httpx.get(
+            "https://streaming.assemblyai.com/v3/token",
+            params={"expires_in_seconds": 60},
+            headers={"Authorization": key},  # no "Bearer" prefix for streaming
+            timeout=15.0,
+        )
+        r.raise_for_status()
+        obj = r.json()
+        return {"ok": True, "token": obj.get("token"),
+                "expires_in_seconds": obj.get("expires_in_seconds")}
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)[:300]}
 
@@ -468,6 +553,14 @@ def run(keys: Keys):
             })
             return {"type": "governance", "runtime": "python", "gate": gate, **gov}
 
+        def governance_frames(frame):
+            """The governance decision, plus the A2UI update that fills the gate card."""
+            yield sse(frame)
+            yield sse({"type": "a2ui", "surface_id": a2ui_ui.SURFACE_ID,
+                       "messages": a2ui_ui.build_governance_messages(
+                           sink.get("code") or {}, sink.get("judge") or {},
+                           frame.get("gate") or {})})
+
         try:
             if lf is not None:
                 from langfuse import propagate_attributes
@@ -493,20 +586,20 @@ def run(keys: Keys):
                             yield sse(ev)
                     frame = governance_event(root_span)
                     if frame is not None:
-                        yield sse(frame)
+                        yield from governance_frames(frame)
             elif lens is not None:
                 with agent_telemetry.bazai_span("invoke_agent", **root_attrs) as root_span:
                     for ev in pipeline_events(None, sink):
                         yield sse(ev)
                     frame = governance_event(root_span)
                     if frame is not None:
-                        yield sse(frame)
+                        yield from governance_frames(frame)
             else:
                 for ev in pipeline_events(None, sink):
                     yield sse(ev)
                 frame = governance_event(None)
                 if frame is not None:
-                    yield sse(frame)
+                    yield from governance_frames(frame)
         except Exception as e:  # noqa: BLE001
             yield sse({"type": "error", "message": str(e)})
 
@@ -543,4 +636,6 @@ if __name__ == "__main__":
     import os
 
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", "8000")))
+    uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"),
+                port=int(os.environ.get("PORT", "8000")),
+                timeout_graceful_shutdown=10)

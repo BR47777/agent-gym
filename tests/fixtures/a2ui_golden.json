@@ -1,0 +1,288 @@
+{
+  "_comment": "Shared A2UI golden fixture. Both the Python (pytest) and Node (node:test) suites build the A2UI messages for this state/history and assert identical JSON, guarding runtime parity for the generative-UI contract.",
+  "state": {
+    "goal": "Inspect a small customer-order dataset and identify the most important data-quality risk.",
+    "status": "passed",
+    "evaluation": {
+      "score": 0.9,
+      "passed": true
+    },
+    "execution": {
+      "result": "Order A004 is a duplicated order_id; order A003 has a missing amount."
+    },
+    "critic": {
+      "objections": [
+        "A004 is a duplicate order_id",
+        "A003 has a missing amount"
+      ],
+      "passed": true
+    },
+    "reasoning": {
+      "candidate_findings": [
+        "A004 duplicate"
+      ]
+    }
+  },
+  "history": [
+    {
+      "round": 1,
+      "status": "passed",
+      "score": 0.9,
+      "next_task": "de-duplicate A004"
+    }
+  ],
+  "messages": [
+    {
+      "version": "v0.9",
+      "createSurface": {
+        "surfaceId": "agent-run",
+        "catalogId": "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json"
+      }
+    },
+    {
+      "version": "v0.9",
+      "updateComponents": {
+        "surfaceId": "agent-run",
+        "components": [
+          {
+            "id": "title",
+            "component": "Text",
+            "text": "Nine-Brain Agent Gym · Agentic Paradise",
+            "variant": "h2"
+          },
+          {
+            "id": "goal",
+            "component": "Text",
+            "text": {
+              "path": "/goal"
+            },
+            "variant": "caption"
+          },
+          {
+            "id": "statusText",
+            "component": "Text",
+            "text": {
+              "path": "/statusText"
+            },
+            "variant": "body"
+          },
+          {
+            "id": "scoreText",
+            "component": "Text",
+            "text": {
+              "path": "/scoreText"
+            },
+            "variant": "body"
+          },
+          {
+            "id": "statusRow",
+            "component": "Row",
+            "children": [
+              "statusText",
+              "scoreText"
+            ]
+          },
+          {
+            "id": "headerCol",
+            "component": "Column",
+            "children": [
+              "title",
+              "goal",
+              "statusRow"
+            ]
+          },
+          {
+            "id": "header",
+            "component": "Card",
+            "child": "headerCol"
+          },
+          {
+            "id": "answerTitle",
+            "component": "Text",
+            "text": "Execution-grounded answer",
+            "variant": "h3"
+          },
+          {
+            "id": "answerBody",
+            "component": "Text",
+            "text": {
+              "path": "/answer"
+            },
+            "variant": "body"
+          },
+          {
+            "id": "answerCol",
+            "component": "Column",
+            "children": [
+              "answerTitle",
+              "answerBody"
+            ]
+          },
+          {
+            "id": "answer",
+            "component": "Card",
+            "child": "answerCol"
+          },
+          {
+            "id": "findingsTitle",
+            "component": "Text",
+            "text": "Findings",
+            "variant": "h3"
+          },
+          {
+            "id": "finding0",
+            "component": "Text",
+            "text": "A004 is a duplicate order_id",
+            "variant": "body"
+          },
+          {
+            "id": "finding1",
+            "component": "Text",
+            "text": "A003 has a missing amount",
+            "variant": "body"
+          },
+          {
+            "id": "findingsCol",
+            "component": "Column",
+            "children": [
+              "findingsTitle",
+              "finding0",
+              "finding1"
+            ]
+          },
+          {
+            "id": "findings",
+            "component": "Card",
+            "child": "findingsCol"
+          },
+          {
+            "id": "historyTitle",
+            "component": "Text",
+            "text": "Evolution history",
+            "variant": "h3"
+          },
+          {
+            "id": "history0",
+            "component": "Text",
+            "text": "Round 1: passed · score 0.9 · next: de-duplicate A004",
+            "variant": "body"
+          },
+          {
+            "id": "historyCol",
+            "component": "Column",
+            "children": [
+              "historyTitle",
+              "history0"
+            ]
+          },
+          {
+            "id": "history",
+            "component": "Card",
+            "child": "historyCol"
+          },
+          {
+            "id": "judgeTitle",
+            "component": "Text",
+            "text": "Judge verdict",
+            "variant": "h3"
+          },
+          {
+            "id": "judgeScoreText",
+            "component": "Text",
+            "text": {
+              "path": "/judgeScoreText"
+            },
+            "variant": "body"
+          },
+          {
+            "id": "judgeReason",
+            "component": "Text",
+            "text": {
+              "path": "/judgeReason"
+            },
+            "variant": "body"
+          },
+          {
+            "id": "judgeCol",
+            "component": "Column",
+            "children": [
+              "judgeTitle",
+              "judgeScoreText",
+              "judgeReason"
+            ]
+          },
+          {
+            "id": "judge",
+            "component": "Card",
+            "child": "judgeCol"
+          },
+          {
+            "id": "govTitle",
+            "component": "Text",
+            "text": "Promotion gate",
+            "variant": "h3"
+          },
+          {
+            "id": "govDecision",
+            "component": "Text",
+            "text": {
+              "path": "/govDecision"
+            },
+            "variant": "body"
+          },
+          {
+            "id": "govReasons",
+            "component": "Text",
+            "text": {
+              "path": "/govReasons"
+            },
+            "variant": "body"
+          },
+          {
+            "id": "govCol",
+            "component": "Column",
+            "children": [
+              "govTitle",
+              "govDecision",
+              "govReasons"
+            ]
+          },
+          {
+            "id": "governance",
+            "component": "Card",
+            "child": "govCol"
+          },
+          {
+            "id": "root",
+            "component": "Column",
+            "children": [
+              "header",
+              "answer",
+              "findings",
+              "history",
+              "judge",
+              "governance"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "version": "v0.9",
+      "updateDataModel": {
+        "surfaceId": "agent-run",
+        "path": "/",
+        "value": {
+          "goal": "Inspect a small customer-order dataset and identify the most important data-quality risk.",
+          "statusText": "Status: passed",
+          "scoreText": "Score: 0.9",
+          "answer": "Order A004 is a duplicated order_id; order A003 has a missing amount.",
+          "judgeScoreText": "Awaiting evaluation…",
+          "judgeReason": "",
+          "govDecision": "Awaiting promotion gate…",
+          "govReasons": ""
+        }
+      }
+    }
+  ]
+}

@@ -11,6 +11,7 @@
  */
 import OpenAI from "openai";
 import { startActiveObservation } from "@langfuse/tracing";
+import { SURFACE_ID, buildRunMessages } from "./a2ui.js";
 
 export interface Keys {
   openaiApiKey: string;
@@ -130,6 +131,96 @@ async function trackTool<T>(ctx: Ctx, name: string, input: any, fn: () => Promis
   );
 }
 
+// --- multi-agent optimizations ---------------------------------------------
+// The nine brains stay intact; these three layers make the self-improving loop
+// cheaper, safer and more diagnosable as the round count grows.
+
+// (1) Explicit dependency graph: declare each brain's upstream inputs so a
+//     failed check can be traced back to the earliest brain that produced the
+//     bad artifact (root-cause attribution / upstream revalidation).
+export const BRAIN_DEPS: Record<string, string[]> = {
+  intent_brain: [],
+  planning_brain: ["intent_brain"],
+  reasoning_brain: ["planning_brain"],
+  knowledge_brain: ["reasoning_brain"],
+  tool_action_brain: ["knowledge_brain"],
+  execution_brain: ["reasoning_brain", "knowledge_brain", "tool_action_brain"],
+  critic_brain: ["execution_brain"],
+  judge_brain: ["execution_brain", "critic_brain"],
+  evolution_brain: ["judge_brain"],
+};
+
+// (2) Layered memory: keep the last few rounds verbatim (the "hot" window) and
+//     fold everything older into a one-line digest.
+export const MEMORY_WINDOW = 3;
+
+// (3) Pre-stop verification: map each deterministic check to the brain that owns
+//     the artifact it inspects (used for root-cause revalidation).
+const CHECK_OWNER: Record<string, string> = {
+  result_present: "execution_brain",
+  citation_present: "execution_brain",
+  no_fabricated_ids: "reasoning_brain",
+  critic_passed: "execution_brain",
+};
+
+export function verify(state: any): { passed: boolean; checks: Record<string, boolean>; reasons: string[] } {
+  const execution = state?.execution ?? {};
+  const result = String(execution.result ?? "");
+  const text = JSON.stringify(execution).toLowerCase();
+  const known = new Set(SAMPLE_DATA.map((r) => r.order_id.toLowerCase()));
+  const found = new Set(text.match(/\ba\d{3}\b/g) ?? []);
+  const checks: Record<string, boolean> = {
+    result_present: result.trim().length >= 20,
+    citation_present: [...found].some((id) => known.has(id)),
+    no_fabricated_ids: [...found].every((id) => known.has(id)),
+    critic_passed: Boolean(state?.critic?.passed),
+  };
+  const reasons = Object.keys(checks).filter((k) => !checks[k]);
+  return { passed: reasons.length === 0, checks, reasons };
+}
+
+export function rootCause(verification: { reasons: string[] }): string[] {
+  const nodes: string[] = [];
+  for (const reason of verification.reasons) {
+    const owner = CHECK_OWNER[reason];
+    if (owner && !nodes.includes(owner)) nodes.push(owner);
+  }
+  return nodes;
+}
+
+export function compactMemory(state: any, score: number, passed: boolean): { records: any[]; digest: string } {
+  const prior = state?.memory?.records ?? [];
+  const iteration = Number(state?.iteration ?? 0) + 1;
+  const record = {
+    round: iteration,
+    status: passed ? "passed" : "failed",
+    score: Math.round(Number(score || 0) * 1000) / 1000,
+    objections: (state?.critic?.objections ?? []).slice(0, 3).map((o: any) => String(o).slice(0, 120)),
+    next: (state?.next_tasks ?? []).slice(0, 2).map((t: any) => String(t?.task ?? "").slice(0, 120)),
+  };
+  let records = [...prior, record];
+  let digest: string = state?.memory?.digest ?? "";
+  if (records.length > MEMORY_WINDOW) {
+    const overflow = records.slice(0, records.length - MEMORY_WINDOW);
+    records = records.slice(-MEMORY_WINDOW);
+    const folded = overflow.map((m) => `r${m.round}:${m.status}@${m.score}`).join(" | ");
+    digest = digest ? `${folded} | ${digest}` : folded;
+  }
+  return { records, digest };
+}
+
+function memoryLines(state: any): string[] {
+  const memory = state?.memory ?? {};
+  const lines: string[] = [];
+  if (memory.digest) lines.push("earlier (compacted): " + memory.digest);
+  for (const m of memory.records ?? []) {
+    let line = `round ${m.round}: ${m.status} score=${m.score}`;
+    if (m.objections?.length) line += `; objections=${JSON.stringify(m.objections)}`;
+    lines.push(line);
+  }
+  return lines;
+}
+
 // --- the nine brains -------------------------------------------------------
 
 const intentBrain: NodeFn = async (ctx, state) => {
@@ -163,11 +254,15 @@ const reasoningBrain: NodeFn = async (ctx, state) => {
       failures.join("\n- ") +
       "\nYour selected_hypothesis MUST cite the exact order_id (e.g. A004).";
   }
+  const mem = memoryLines(state);
+  const memoryBlock = mem.length
+    ? "\n\nCompacted memory from prior rounds (oldest first):\n- " + mem.join("\n- ")
+    : "";
   const data = await askJson(
     ctx,
     "You are the Reasoning Brain. Analyse the dataset table and identify data-quality issues. " +
       'Respond ONLY with JSON: {"candidate_findings": [string], "selected_hypothesis": string}.',
-    `Plan:\n- ${(state.plan ?? []).join("\n- ")}\n\nDataset:\n${dataText()}${extra}`,
+    `Plan:\n- ${(state.plan ?? []).join("\n- ")}\n\nDataset:\n${dataText()}${extra}${memoryBlock}`,
     "reasoning-brain",
   );
   return { reasoning: data };
@@ -570,13 +665,18 @@ const judgeBrain: NodeFn = async (ctx, state) => {
 };
 
 const evolutionBrain: NodeFn = async (_ctx, state) => {
-  const passed = Boolean(state.evaluation?.passed);
+  // Pre-stop verification: a "passed" verdict only stops the loop when the
+  // deterministic checks agree. An unverified pass is downgraded to failed and
+  // the failed checks become explicit revalidation tasks for the next round.
+  const verification = verify(state);
+  const evalPassed = Boolean(state.evaluation?.passed);
+  const passed = evalPassed && verification.passed;
   const objections: string[] = state.critic?.objections ?? [];
   const score = Number(state.evaluation?.score ?? 0);
   const prevScore = state.prev_score;
   const improved = prevScore === undefined || prevScore === null || score > prevScore;
 
-  let nextTasks;
+  let nextTasks: any[];
   let failures: string[];
   if (passed) {
     nextTasks = [
@@ -602,7 +702,30 @@ const evolutionBrain: NodeFn = async (_ctx, state) => {
     ];
     failures = state.failures ?? [];
   }
-  return { next_tasks: nextTasks, iteration: (state.iteration ?? 0) + 1, failures, prev_score: score, improved };
+
+  // Upstream revalidation: attribute failed checks to owning brains via the
+  // dependency graph and schedule them for re-work on the next round.
+  let revalidate: string[] = [];
+  if (evalPassed && !verification.passed) {
+    revalidate = rootCause(verification);
+    nextTasks = [
+      ...verification.reasons.map((r) => ({ type: "verify", task: `Verification failed: ${r}` })),
+      ...nextTasks,
+    ];
+    failures = [...failures, ...verification.reasons];
+  }
+
+  return {
+    next_tasks: nextTasks,
+    iteration: (state.iteration ?? 0) + 1,
+    failures,
+    prev_score: score,
+    improved,
+    verification,
+    revalidate,
+    memory: compactMemory(state, score, passed),
+    status: passed ? "passed" : "failed",
+  };
 };
 
 const LOOP_BRAINS: Array<[string, NodeFn]> = [
@@ -638,7 +761,13 @@ function summary(node: string, state: any): any {
     case "judge_brain":
       return { evaluation: state.evaluation ?? {}, status: state.status };
     case "evolution_brain":
-      return { next_tasks: state.next_tasks ?? [], iteration: state.iteration };
+      return {
+        next_tasks: state.next_tasks ?? [],
+        iteration: state.iteration,
+        verification: state.verification ?? {},
+        revalidate: state.revalidate ?? [],
+        memory: state.memory ?? {},
+      };
     default:
       return {};
   }
@@ -677,7 +806,14 @@ export async function* runPipeline(opts: RunOptions): AsyncGenerator<any> {
     Object.assign(state, update);
     const out: any[] = [];
     for (const ev of drain()) out.push(ev);
-    out.push({ type: "node", round, node, name: NODE_NAMES[node] ?? node, summary: summary(node, state) });
+    out.push({
+      type: "node",
+      round,
+      node,
+      name: NODE_NAMES[node] ?? node,
+      summary: summary(node, state),
+      deps: BRAIN_DEPS[node] ?? [],
+    });
     return out;
   }
 
@@ -715,6 +851,11 @@ export async function* runPipeline(opts: RunOptions): AsyncGenerator<any> {
     history,
     state,
   };
+
+  // A2UI: describe the run as generative UI. The app streams these messages to
+  // the browser, where the official A2UI renderer draws them; the evaluation +
+  // promotion-gate frames later fill in the judge / governance data model.
+  yield { type: "a2ui", surface_id: SURFACE_ID, messages: buildRunMessages(state, history) };
 }
 
 // --- evaluation: deterministic code evaluators + LLM-as-a-judge -------------

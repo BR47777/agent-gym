@@ -19,7 +19,7 @@
     "@opentelemetry/resources": "^2.12.1",
     "@opentelemetry/sdk-node": "^0.223.2",
     "@opentelemetry/sdk-trace-base": "^2.12.1",
-    "braintrust": "^4.0.0",
+    "braintrust": "^4.1.0",
     "e2b": "^2.67.1",
     "openai": "^7.71.0",
     "tsx": "^4.23.15"

@@ -73,6 +73,29 @@ export function baselineScore(path: string = RUNS_FILE, window: number = REGRESS
   return scores.length ? Math.round(Math.max(...scores) * 1000) / 1000 : null;
 }
 
+export interface RunMetrics {
+  runs: number;
+  promoted: number;
+  blocked: number;
+  avg_score: number | null;
+  baseline_score: number | null;
+}
+
+/** Aggregate counters for the Prometheus `/api/metrics` endpoint. */
+export function metrics(path: string = RUNS_FILE): RunMetrics {
+  const runs = loadRuns(path);
+  const scores = runs.map((r) => r.evaluation_score).filter((v): v is number => typeof v === "number");
+  const blocked = runs.filter((r) => r.decision === "BLOCK").length;
+  const round3 = (v: number) => Math.round(v * 1000) / 1000;
+  return {
+    runs: runs.length,
+    promoted: runs.length - blocked,
+    blocked,
+    avg_score: scores.length ? round3(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
+    baseline_score: baselineScore(path),
+  };
+}
+
 export interface LeaderboardRow {
   model: string;
   runs: number;

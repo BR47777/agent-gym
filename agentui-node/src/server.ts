@@ -36,6 +36,7 @@ import {
   type Keys,
   type LangfuseObservation,
 } from "./gym.js";
+import { SURFACE_ID, buildGovernanceMessages } from "./a2ui.js";
 import {
   SERVICE_NAME,
   SERVICE_VERSION,
@@ -52,6 +53,7 @@ import {
   recentRuns,
   loadRuns,
   leaderboard,
+  metrics,
   REGRESSION_WINDOW,
   REGRESSION_TOLERANCE,
 } from "./run_history.js";
@@ -59,6 +61,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = path.resolve(__dirname, "..", "static");
 const PORT = Number(process.env.PORT || 8787);
+const HOST = process.env.HOST || "127.0.0.1";
 const STARTED = Date.now();
 
 // --- Telemetry wiring ------------------------------------------------------
@@ -363,6 +366,24 @@ async function pageindexUpload(body: any): Promise<any> {
   }
 }
 
+async function sttToken(body: any): Promise<any> {
+  // Mint a short-lived AssemblyAI streaming token. The user's key is exchanged
+  // server-side, so it never appears in a client-side WebSocket URL.
+  const key = (body.assemblyai_api_key || "").trim();
+  if (!key) return { ok: false, error: "AssemblyAI API key is required" };
+  try {
+    const resp = await fetch(
+      "https://streaming.assemblyai.com/v3/token?expires_in_seconds=60",
+      { headers: { Authorization: key } }, // no "Bearer" prefix for streaming
+    );
+    const json: any = await resp.json();
+    if (!resp.ok) throw new Error(json?.error || `HTTP ${resp.status}`);
+    return { ok: true, token: json.token, expires_in_seconds: json.expires_in_seconds };
+  } catch (e) {
+    return { ok: false, error: errText(e) };
+  }
+}
+
 async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, body: any): Promise<void> {
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
@@ -545,6 +566,19 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, bo
     return { type: "governance", runtime: "node", gate, ...signals, quarantine_status: quarantine };
   };
 
+  // The governance decision, plus the A2UI update that fills the gate card.
+  const governanceFrames = (outcome: any, gov: any): any[] => {
+    if (!gov) return [];
+    return [
+      gov,
+      {
+        type: "a2ui",
+        surface_id: SURFACE_ID,
+        messages: buildGovernanceMessages(outcome?.code ?? {}, outcome?.judge ?? {}, gov.gate ?? {}),
+      },
+    ];
+  };
+
   try {
     if (langfuseEnabled && TELEMETRY && TELEMETRY.client) {
       const lf = TELEMETRY;
@@ -571,7 +605,7 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, bo
             async () => runAndEvaluate(obs),
           );
           const gov = governanceFrame(root.otelSpan as unknown as Span, outcome);
-          if (gov) sse(gov);
+          for (const frame of governanceFrames(outcome, gov)) sse(frame);
           root.update({
             output: outcome?.judge ?? null,
             metadata: {
@@ -596,7 +630,7 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, bo
         applyAttributes(span, rootAttrs);
         const outcome = await runAndEvaluate(undefined);
         const gov = governanceFrame(span, outcome);
-        if (gov) sse(gov);
+        for (const frame of governanceFrames(outcome, gov)) sse(frame);
         span.end();
       });
     } else {
@@ -604,7 +638,7 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, bo
       // regression baseline / run history keeps updating.
       const outcome = await runAndEvaluate(undefined);
       const gov = governanceFrame(undefined, outcome);
-      if (gov) sse(gov);
+      for (const frame of governanceFrames(outcome, gov)) sse(frame);
     }
   } catch (e) {
     sse({ type: "error", message: errText(e) });
@@ -646,14 +680,22 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host}`);
   const p = url.pathname;
 
-  // One access log line per request (method, path, status, latency).
+  // Tag each request with an id, and log method, path, status, latency.
+  const requestId = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+  res.setHeader("X-Request-Id", requestId);
   const startedAt = process.hrtime.bigint();
   res.on("finish", () => {
     const ms = Number(process.hrtime.bigint() - startedAt) / 1e6;
-    console.log(`[agentui] ${req.method} ${p} -> ${res.statusCode} (${ms.toFixed(0)} ms)`);
+    console.log(`[agentui] ${requestId} ${req.method} ${p} -> ${res.statusCode} (${ms.toFixed(0)} ms)`);
   });
 
-  if (req.method === "GET" && (p === "/" || p === "/index.html")) {
+  if (req.method === "GET" && (p === "/" || p === "/landing.html")) {
+    // The landing page: explains each brain and model, then connects a key.
+    serveStatic(res, "landing.html");
+    return;
+  }
+  if (req.method === "GET" && (p === "/console" || p === "/index.html")) {
+    // The run console (the app itself) reached after a model is chosen.
     serveStatic(res, "index.html");
     return;
   }
@@ -691,6 +733,38 @@ const server = http.createServer(async (req, res) => {
     });
     return;
   }
+  if (req.method === "GET" && p === "/api/metrics") {
+    // Prometheus text exposition of process + run-history metrics.
+    const m = metrics();
+    const uptime = Math.round((Date.now() - STARTED) / 100) / 10;
+    const num = (v: number | null) => (v === null ? "NaN" : String(v));
+    const body = [
+      "# HELP agentgym_up_seconds Process uptime in seconds.",
+      "# TYPE agentgym_up_seconds gauge",
+      `agentgym_up_seconds ${uptime}`,
+      "# HELP agentgym_runs_total Total recorded runs.",
+      "# TYPE agentgym_runs_total counter",
+      `agentgym_runs_total ${m.runs}`,
+      "# HELP agentgym_promoted_total Runs whose promotion gate returned PROMOTE.",
+      "# TYPE agentgym_promoted_total counter",
+      `agentgym_promoted_total ${m.promoted}`,
+      "# HELP agentgym_blocked_total Runs whose promotion gate returned BLOCK.",
+      "# TYPE agentgym_blocked_total counter",
+      `agentgym_blocked_total ${m.blocked}`,
+      "# HELP agentgym_avg_evaluation_score Average evaluation score over all runs.",
+      "# TYPE agentgym_avg_evaluation_score gauge",
+      `agentgym_avg_evaluation_score ${num(m.avg_score)}`,
+      "# HELP agentgym_baseline_score Regression baseline (best of the recent window).",
+      "# TYPE agentgym_baseline_score gauge",
+      `agentgym_baseline_score ${num(m.baseline_score)}`,
+      "# HELP agentgym_build_info Build information (always 1).",
+      "# TYPE agentgym_build_info gauge",
+      `agentgym_build_info{runtime="node",version="${SERVICE_VERSION}"} 1`,
+    ].join("\n") + "\n";
+    res.writeHead(200, { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" });
+    res.end(body);
+    return;
+  }
   if (req.method === "POST" && p === "/api/keys/check") {
     sendJson(res, await checkKeys(await readBody(req)));
     return;
@@ -703,11 +777,30 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, await pageindexUpload(await readBody(req)));
     return;
   }
+  if (req.method === "POST" && p === "/api/stt/token") {
+    sendJson(res, await sttToken(await readBody(req)));
+    return;
+  }
 
   res.writeHead(404);
   res.end("not found");
 });
 
-server.listen(PORT, "127.0.0.1", () => {
-  console.log(`AgentUI (Node) running at http://127.0.0.1:${PORT}/`);
+server.listen(PORT, HOST, () => {
+  console.log(`AgentUI (Node) v${SERVICE_VERSION} running at http://${HOST}:${PORT}/`);
 });
+
+// Graceful shutdown: stop accepting new connections, flush telemetry, then exit.
+function shutdown(signal: string): void {
+  console.log(`[agentui] ${signal} received — shutting down (graceful)`);
+  server.close(() => {
+    const done = () => process.exit(0);
+    if (TELEMETRY) TELEMETRY.sdk.shutdown().catch(() => {}).finally(done);
+    else done();
+  });
+  server.closeIdleConnections?.();
+  // Safety net: never hang forever on a stuck connection.
+  setTimeout(() => process.exit(0), 10_000).unref();
+}
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));

@@ -1,20 +1,54 @@
-"""Nine-Brain Agent Gym pipeline built on LangGraph + LangChain (OpenAI).
+"""Nine-Brain Agent Gym pipeline built on Google ADK (Agent Development Kit).
 
-Tracing is provided by LangChain callback handlers: every node and every LLM
-call inside them is captured as a span when a handler is attached. Braintrust
-and Langfuse both plug in here; the Langfuse handler additionally nests the whole
-run under a single agent observation (see app.py).
+The conductor is **Google ADK**. The nine brains are unchanged — each keeps its
+original system prompt, JSON contract, and LLM call — but they now run as ADK
+agents: the two once-brains (Intent, Planning) and the seven per-round brains
+are composed with `SequentialAgent` + `LoopAgent` and driven by the ADK `Runner`
+over an `InMemorySessionService`. The self-improving loop (passed / plateau /
+max-rounds) is a `LoopAgent` whose Evolution agent escalates to exit early.
+
+Each brain still performs its own LLM call through LangChain `ChatOpenAI`, so
+the Braintrust / Langfuse callback handlers keep attaching (ADK supplies the
+agent tree, sessions, events, and loop; the brains keep the cognition).
 
 This module also ships the evaluation used after each run: deterministic code
 evaluators plus an LLM-as-a-judge, both reportable to Langfuse as scores.
 """
+import asyncio
 import json
-from typing import Any, Dict, List, TypedDict
+import os
+import sys
+from typing import Any, Callable, Dict, List, Optional, TypedDict
 
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.runnables import RunnableConfig
-from langchain_openai import ChatOpenAI
-from langgraph.graph import END, START, StateGraph
+
+def _unshadow_modules(names: tuple = ("mcp",)) -> None:
+    """Drop `sys.path` entries that shadow a real package with a loose module.
+
+    Some editable installs on this machine inject another project's `src` folder
+    (e.g. one containing a stray `mcp.py`) ahead of the real `mcp` package that
+    ADK imports. This only edits *this process's* `sys.path`; it never touches
+    other projects or anything on disk.
+    """
+    for entry in list(sys.path):
+        if not entry or not os.path.isdir(entry):
+            continue
+        if any(os.path.isfile(os.path.join(entry, f"{name}.py")) for name in names):
+            sys.path.remove(entry)
+
+
+_unshadow_modules()
+
+from google.adk.agents import BaseAgent, LoopAgent, SequentialAgent  # noqa: E402
+from google.adk.events import Event, EventActions  # noqa: E402
+from google.adk.runners import Runner  # noqa: E402
+from google.adk.sessions import InMemorySessionService  # noqa: E402
+from google.genai import types as genai_types  # noqa: E402
+from langchain_core.messages import HumanMessage, SystemMessage  # noqa: E402
+from langchain_core.runnables import RunnableConfig  # noqa: E402
+from langchain_openai import ChatOpenAI  # noqa: E402
+from pydantic import PrivateAttr  # noqa: E402
+
+import a2ui_ui  # noqa: E402
 
 BENCHMARK = {
     "goal": "Inspect a small customer-order dataset and identify the most important data-quality risk.",
@@ -67,6 +101,9 @@ class AgentState(TypedDict, total=False):
     prev_score: float
     improved: bool
     status: str
+    verification: Dict[str, Any]
+    revalidate: List[str]
+    memory: Dict[str, Any]
 
 
 # --- helpers ---------------------------------------------------------------
@@ -107,6 +144,103 @@ def _parse_sandbox_findings(sandbox_stdout: Any) -> Any:
         return json.loads(m.group(0))
     except Exception:  # noqa: BLE001
         return None
+
+
+# --- multi-agent optimizations ---------------------------------------------
+# The nine brains stay intact; these three layers make the self-improving loop
+# cheaper, safer and more diagnosable as the round count grows.
+
+# (1) Explicit dependency graph: declare each brain's upstream inputs so a
+#     failed check can be traced back to the earliest brain that produced the
+#     bad artifact (root-cause attribution / upstream revalidation).
+BRAIN_DEPS: Dict[str, List[str]] = {
+    "intent_brain": [],
+    "planning_brain": ["intent_brain"],
+    "reasoning_brain": ["planning_brain"],
+    "knowledge_brain": ["reasoning_brain"],
+    "tool_action_brain": ["knowledge_brain"],
+    "execution_brain": ["reasoning_brain", "knowledge_brain", "tool_action_brain"],
+    "critic_brain": ["execution_brain"],
+    "judge_brain": ["execution_brain", "critic_brain"],
+    "evolution_brain": ["judge_brain"],
+}
+
+# (2) Layered memory: keep the last few rounds verbatim (the "hot" window) and
+#     fold everything older into a one-line digest, so the context the Reasoning
+#     Brain reads stays bounded no matter how long the loop runs.
+MEMORY_WINDOW = 3
+
+# (3) Pre-stop verification: map each deterministic check to the brain that owns
+#     the artifact it inspects (used for root-cause revalidation).
+_CHECK_OWNER = {
+    "result_present": "execution_brain",
+    "citation_present": "execution_brain",
+    "no_fabricated_ids": "reasoning_brain",
+    "critic_passed": "execution_brain",
+}
+
+
+def _verify(state: AgentState) -> Dict[str, Any]:
+    """Deterministic pre-stop gate: an unverified run never stops as 'passed'."""
+    import re
+
+    execution = state.get("execution") or {}
+    result = execution.get("result") or ""
+    text = json.dumps(execution, ensure_ascii=False).lower()
+    known = {r["order_id"].lower() for r in SAMPLE_DATA}
+    found = set(re.findall(r"\ba\d{3}\b", text))
+    checks = {
+        "result_present": len(str(result).strip()) >= 20,
+        "citation_present": bool(found & known),
+        "no_fabricated_ids": not (found - known),
+        "critic_passed": bool(state.get("critic", {}).get("passed")),
+    }
+    reasons = [name for name, ok in checks.items() if not ok]
+    return {"passed": all(checks.values()), "checks": checks, "reasons": reasons}
+
+
+def _root_cause(verification: Dict[str, Any]) -> List[str]:
+    """Attribute failed verification checks to owning brains via the graph."""
+    nodes: List[str] = []
+    for reason in verification.get("reasons", []):
+        owner = _CHECK_OWNER.get(reason)
+        if owner and owner not in nodes:
+            nodes.append(owner)
+    return nodes
+
+
+def _compact_memory(state: AgentState, score: float, passed: bool) -> Dict[str, Any]:
+    """Append this round to the layered memory and fold overflow into a digest."""
+    prior = (state.get("memory") or {}).get("records") or []
+    iteration = int(state.get("iteration", 0) or 0) + 1
+    record = {
+        "round": iteration,
+        "status": "passed" if passed else "failed",
+        "score": round(float(score or 0), 3),
+        "objections": [str(o)[:120] for o in (state.get("critic", {}).get("objections") or [])][:3],
+        "next": [str(t.get("task") or "")[:120] for t in (state.get("next_tasks") or [])][:2],
+    }
+    records = list(prior) + [record]
+    digest = (state.get("memory") or {}).get("digest") or ""
+    if len(records) > MEMORY_WINDOW:
+        overflow, records = records[:-MEMORY_WINDOW], records[-MEMORY_WINDOW:]
+        folded = " | ".join(f"r{m['round']}:{m['status']}@{m['score']}" for m in overflow)
+        digest = f"{folded} | {digest}" if digest else folded
+    return {"records": records, "digest": digest}
+
+
+def _memory_lines(state: AgentState) -> List[str]:
+    """Render the layered memory as compact lines for the Reasoning Brain."""
+    memory = state.get("memory") or {}
+    lines: List[str] = []
+    if memory.get("digest"):
+        lines.append("earlier (compacted): " + memory["digest"])
+    for m in memory.get("records") or []:
+        line = f"round {m.get('round')}: {m.get('status')} score={m.get('score')}"
+        if m.get("objections"):
+            line += f"; objections={m['objections']}"
+        lines.append(line)
+    return lines
 
 
 # --- Zero-Trust security layer ---------------------------------------------
@@ -206,12 +340,15 @@ def reasoning_brain(state: AgentState, config: RunnableConfig):
             + "\n- ".join(failures)
             + "\nYour selected_hypothesis MUST cite the exact order_id (e.g. A004)."
         )
+    mem = _memory_lines(state)
+    memory_block = ("\n\nCompacted memory from prior rounds (oldest first):\n- "
+                    + "\n- ".join(mem)) if mem else ""
     data = _ask_json(
         config,
         "You are the Reasoning Brain. Analyse the dataset table and identify data-quality "
         'issues. Respond ONLY with JSON: {"candidate_findings": [string], "selected_hypothesis": string}.',
         "Plan:\n- " + "\n- ".join(state.get("plan", []))
-        + f"\n\nDataset:\n{_data_text()}" + extra,
+        + f"\n\nDataset:\n{_data_text()}" + extra + memory_block,
     )
     return {"reasoning": data}
 
@@ -531,7 +668,12 @@ def judge_brain(state: AgentState, config: RunnableConfig):
 
 
 def evolution_brain(state: AgentState, config: RunnableConfig):
-    passed = bool(state.get("evaluation", {}).get("passed"))
+    # Pre-stop verification: a "passed" verdict only stops the loop when the
+    # deterministic checks agree. An unverified pass is downgraded to failed and
+    # the failed checks become explicit revalidation tasks for the next round.
+    verification = _verify(state)
+    eval_passed = bool(state.get("evaluation", {}).get("passed"))
+    passed = eval_passed and verification["passed"]
     objections = list(state.get("critic", {}).get("objections", []))
     score = float(state.get("evaluation", {}).get("score", 0) or 0)
     prev_score = state.get("prev_score")
@@ -555,47 +697,114 @@ def evolution_brain(state: AgentState, config: RunnableConfig):
                     "every finding.",
         }]
         failures = state.get("failures") or []
+
+    # Upstream revalidation: attribute failed checks to owning brains via the
+    # dependency graph and schedule them for re-work on the next round.
+    revalidate: List[str] = []
+    if eval_passed and not verification["passed"]:
+        revalidate = _root_cause(verification)
+        next_tasks = ([{"type": "verify", "task": f"Verification failed: {r}"}
+                       for r in verification["reasons"]] + next_tasks)
+        failures = list(failures) + verification["reasons"]
+
     return {"next_tasks": next_tasks, "iteration": state.get("iteration", 0) + 1,
-            "failures": failures, "prev_score": score, "improved": improved}
+            "failures": failures, "prev_score": score, "improved": improved,
+            "verification": verification, "revalidate": revalidate,
+            "memory": _compact_memory(state, score, passed),
+            "status": "passed" if passed else "failed"}
 
 
-def _should_continue(state: AgentState) -> str:
+def _should_stop(state: AgentState) -> bool:
+    """Loop-termination rule, evaluated after the Evolution Brain.
+
+    The loop ends on a pass, on a plateau (the score did not improve vs. the
+    previous round), or once the round ceiling is reached.
+    """
     if state.get("status") == "passed":
-        return END
+        return True
     if state.get("iteration", 0) >= state.get("max_rounds", 3):
-        return END
+        return True
     if state.get("prev_score") is not None and not state.get("improved", True):
-        return END
-    return "reasoning_brain"
+        return True
+    return False
 
 
-def _build_graph():
-    g = StateGraph(AgentState)
-    g.add_node("intent_brain", intent_brain)
-    g.add_node("planning_brain", planning_brain)
-    g.add_node("reasoning_brain", reasoning_brain)
-    g.add_node("knowledge_brain", knowledge_brain)
-    g.add_node("tool_action_brain", tool_action_brain)
-    g.add_node("execution_brain", execution_brain)
-    g.add_node("critic_brain", critic_brain)
-    g.add_node("judge_brain", judge_brain)
-    g.add_node("evolution_brain", evolution_brain)
+class _BrainAgent(BaseAgent):
+    """An ADK agent that runs one of the nine brains (kept as a plain function).
 
-    g.add_edge(START, "intent_brain")
-    g.add_edge("intent_brain", "planning_brain")
-    g.add_edge("planning_brain", "reasoning_brain")
-    g.add_edge("reasoning_brain", "knowledge_brain")
-    g.add_edge("knowledge_brain", "tool_action_brain")
-    g.add_edge("tool_action_brain", "execution_brain")
-    g.add_edge("execution_brain", "critic_brain")
-    g.add_edge("critic_brain", "judge_brain")
-    g.add_edge("judge_brain", "evolution_brain")
-    g.add_conditional_edges("evolution_brain", _should_continue,
-                            {"reasoning_brain": "reasoning_brain", END: END})
-    return g.compile()
+    The brain mutates nothing; it returns a partial-state update which is merged
+    into the ADK session state through an `EventActions.state_delta`. The
+    Evolution Brain additionally escalates the enclosing `LoopAgent` when the
+    loop should end early (pass or plateau).
+    """
+
+    node: str = ""
+    _brain: Callable = PrivateAttr()
+    _runtime: Dict[str, Any] = PrivateAttr()
+    _stop: Optional[Callable] = PrivateAttr(default=None)
+
+    def __init__(self, node: str, brain: Callable, runtime: Dict[str, Any],
+                 stop: Optional[Callable] = None, **kwargs: Any) -> None:
+        super().__init__(name=node, **kwargs)
+        self.node = node
+        self._brain = brain
+        self._runtime = runtime
+        self._stop = stop
+
+    async def _run_async_impl(self, ctx):
+        state = dict(ctx.session.state)
+        try:
+            update = self._brain(state, self._runtime) or {}
+        except Exception as e:  # noqa: BLE001
+            # ADK runs the tree on a worker thread and swallows exceptions at
+            # that boundary, so record the failure and let `run_pipeline` raise
+            # it back to the caller (the app turns it into an `error` frame).
+            self._runtime.setdefault("errors", []).append(
+                f"{NODE_NAMES.get(self.node, self.node)}: {e}")
+            update = {"status": "error", "error": str(e)}
+        # Merge immediately so the next agent in the same loop iteration sees it
+        # even before the session service applies the event's state_delta.
+        ctx.session.state.update(update)
+        escalate = update.get("status") == "error" or bool(
+            self._stop and self._stop({**state, **update}))
+        yield Event(
+            invocation_id=ctx.invocation_id,
+            author=self.node,
+            content=genai_types.Content(
+                role="model",
+                parts=[genai_types.Part(text=json.dumps(update, default=str)[:2000])],
+            ),
+            actions=EventActions(state_delta=update, escalate=escalate),
+        )
 
 
-GRAPH = _build_graph()
+def _build_tree(rounds: int, runtime: Dict[str, Any]) -> SequentialAgent:
+    """Compose the nine brains into an ADK agent tree.
+
+    Intent → Planning run once; the remaining seven brains run inside a
+    `LoopAgent` (bounded by `rounds`) that self-terminates on a pass or plateau.
+    """
+    improvement_loop = LoopAgent(
+        name="improvement_loop",
+        max_iterations=max(1, int(rounds)),
+        sub_agents=[
+            _BrainAgent("reasoning_brain", reasoning_brain, runtime),
+            _BrainAgent("knowledge_brain", knowledge_brain, runtime),
+            _BrainAgent("tool_action_brain", tool_action_brain, runtime),
+            _BrainAgent("execution_brain", execution_brain, runtime),
+            _BrainAgent("critic_brain", critic_brain, runtime),
+            _BrainAgent("judge_brain", judge_brain, runtime),
+            _BrainAgent("evolution_brain", evolution_brain, runtime, stop=_should_stop),
+        ],
+    )
+    return SequentialAgent(
+        name="nine_brain_gym",
+        sub_agents=[
+            _BrainAgent("intent_brain", intent_brain, runtime),
+            _BrainAgent("planning_brain", planning_brain, runtime),
+            improvement_loop,
+        ],
+    )
 
 
 def _summary(node: str, state: Dict[str, Any]) -> Dict[str, Any]:
@@ -618,7 +827,10 @@ def _summary(node: str, state: Dict[str, Any]) -> Dict[str, Any]:
     if node == "judge_brain":
         return {"evaluation": state.get("evaluation", {}), "status": state.get("status")}
     if node == "evolution_brain":
-        return {"next_tasks": state.get("next_tasks", []), "iteration": state.get("iteration")}
+        return {"next_tasks": state.get("next_tasks", []), "iteration": state.get("iteration"),
+                "verification": state.get("verification", {}),
+                "revalidate": state.get("revalidate", []),
+                "memory": state.get("memory", {})}
     return {}
 
 
@@ -743,48 +955,85 @@ def run_evaluation(keys: Dict[str, str], model: str, state: Dict[str, Any],
 
 def run_pipeline(keys: Dict[str, str], model: str = "gpt-4o-mini", rounds: int = 3,
                  goal: str = "", braintrust_handler=None, langfuse_handler=None):
-    """Generator yielding one event dict per LangGraph node execution."""
+    """Run the nine-brain pipeline on Google ADK, yielding one event per brain.
+
+    The agent tree is built fresh per run (so the per-run runtime — model, keys,
+    and the event sink — is bound to each agent), then executed with the ADK
+    `Runner` over an in-memory session. Every ADK event raised by a brain is
+    mapped back to the app's `node` / `round` / `final` SSE frames.
+    """
     llm = ChatOpenAI(model=model, api_key=keys["openai_api_key"])
     events: List[str] = []
-    config: RunnableConfig = {
+    errors: List[str] = []
+    runtime: RunnableConfig = {
         "configurable": {"model": llm, "keys": keys, "events": events},
         "recursion_limit": 100,
+        "errors": errors,
     }
     callbacks = [h for h in (braintrust_handler, langfuse_handler) if h is not None]
     if callbacks:
-        config["callbacks"] = callbacks
+        runtime["callbacks"] = callbacks
 
+    rounds = max(1, int(rounds))
     initial: Dict[str, Any] = {
         "goal": goal or BENCHMARK["goal"],
         "success_criteria": BENCHMARK["success_criteria"],
         "iteration": 0,
-        "max_rounds": max(1, int(rounds)),
+        "max_rounds": rounds,
         "failures": [],
     }
+
+    app_name = "nine-brain-agent-gym"
+    user_id = "agent-gym-user"
+    tree = _build_tree(rounds, runtime)
+    session_service = InMemorySessionService()
+    runner = Runner(app_name=app_name, agent=tree, session_service=session_service)
+    # `create_session` is a coroutine; the pipeline runs in a sync worker thread
+    # (no event loop), so drive it here. The sync `Runner.run` below then spins
+    # up its own thread/loop, exactly as ADK intends.
+    session = asyncio.run(session_service.create_session(
+        app_name=app_name, user_id=user_id, state=dict(initial)))
+
     current: Dict[str, Any] = dict(initial)
     history: List[Dict[str, Any]] = []
+    message = genai_types.Content(
+        role="user", parts=[genai_types.Part(text=goal or BENCHMARK["goal"])])
 
-    for chunk in GRAPH.stream(initial, config=config, stream_mode="updates"):
-        for node, update in chunk.items():
-            if node.startswith("__"):
-                continue
-            round_val = current.get("iteration", 0) + 1
-            if isinstance(update, dict):
-                current.update(update)
-            while events:
-                yield {"type": "info", "message": events.pop(0)}
-            yield {"type": "node", "round": round_val, "node": node,
-                   "name": NODE_NAMES.get(node, node), "summary": _summary(node, current)}
-            if node == "evolution_brain":
-                history.append({
-                    "round": round_val,
-                    "status": current.get("status"),
-                    "score": current.get("evaluation", {}).get("score"),
-                    "next_task": (current.get("next_tasks") or [{}])[0].get("task"),
-                })
-                yield {"type": "round", "round": round_val, "history": history[-1]}
+    for event in runner.run(user_id=user_id, session_id=session.id, new_message=message):
+        node = getattr(event, "author", None)
+        if node not in NODE_NAMES:
+            continue  # container (SequentialAgent / LoopAgent / root) events
+        delta = getattr(event.actions, "state_delta", None) if event.actions else None
+        round_val = current.get("iteration", 0) + 1
+        if isinstance(delta, dict):
+            current.update(delta)
+        while events:
+            yield {"type": "info", "message": events.pop(0)}
+        yield {"type": "node", "round": round_val, "node": node,
+               "name": NODE_NAMES.get(node, node), "summary": _summary(node, current),
+               "deps": BRAIN_DEPS.get(node, [])}
+        if node == "evolution_brain":
+            history.append({
+                "round": round_val,
+                "status": current.get("status"),
+                "score": current.get("evaluation", {}).get("score"),
+                "next_task": (current.get("next_tasks") or [{}])[0].get("task"),
+            })
+            yield {"type": "round", "round": round_val, "history": history[-1]}
+
+    while events:
+        yield {"type": "info", "message": events.pop(0)}
+    if errors:
+        # Surface a brain failure the same way the previous pipeline did: raise
+        # so the caller (app.py) emits its `error` SSE frame.
+        raise RuntimeError(errors[0])
 
     yield {"type": "final", "status": current.get("status"),
            "score": current.get("evaluation", {}).get("score"),
            "critic": current.get("critic"), "execution": current.get("execution"),
            "history": history, "state": current}
+    # A2UI: describe the run as generative UI. The app streams these messages to
+    # the browser, where the official A2UI renderer draws them; the evaluation +
+    # promotion-gate frames later fill in the judge / governance data model.
+    yield {"type": "a2ui", "surface_id": a2ui_ui.SURFACE_ID,
+           "messages": a2ui_ui.build_run_messages(current, history)}
