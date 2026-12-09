@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AgentUI · Nine-Brain Agent Gym (Node)</title>
+<style>
+  :root {
+    --bg: #0e1116; --panel: #161b22; --panel-2: #1c2330; --border: #2a3341;
+    --text: #e6edf3; --muted: #8b98a9; --accent: #4f8cff; --ok: #2ecc71;
+    --bad: #e74c3c; --warn: #f1c40f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { padding: 20px 28px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 14px; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  header .tag { font-size: 12px; color: var(--muted); }
+  .wrap { display: grid; grid-template-columns: 380px 1fr; gap: 20px; padding: 20px 28px; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted); margin: 0 0 14px; }
+  label { display: block; font-size: 12.5px; color: var(--muted); margin: 12px 0 6px; }
+  input, textarea, select { width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
+    font-size: 13px; font-family: inherit; }
+  textarea { resize: vertical; min-height: 58px; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  button { width: 100%; margin-top: 16px; padding: 11px 14px; border: 0; border-radius: 9px;
+    font-size: 14px; font-weight: 600; cursor: pointer; color: #fff; background: var(--accent); }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .status { margin-top: 12px; display: grid; gap: 7px; }
+  .badge { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+  .dot.warn { background: var(--warn); }
+  #trace { display: grid; gap: 12px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 30px 0; text-align: center; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    border-radius: 10px; padding: 13px 15px; }
+  .card .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .card .name { font-weight: 650; font-size: 14px; }
+  .card .round { font-size: 11.5px; color: var(--muted); }
+  .card pre { margin: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+    padding: 10px; font-size: 12px; color: #c9d5e1; white-space: pre-wrap; word-break: break-word;
+    max-height: 260px; overflow: auto; }
+  .card.pass { border-left-color: var(--ok); } .card.fail { border-left-color: var(--bad); }
+  .summary { display: grid; gap: 10px; margin-top: 18px; }
+  .stat { display: flex; gap: 14px; }
+  .stat .box { flex: 1; border-radius: 10px; padding: 14px; text-align: center; color: #fff; }
+  .stat .box .k { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .9; }
+  .stat .box .v { font-size: 24px; font-weight: 700; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  .spin { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.35);
+    border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -2px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>AgentUI</h1>
+  <span class="tag">Nine-Brain Agent Gym · Node SDK + Braintrust hook</span>
+</header>
+
+<div class="wrap">
+  <div class="panel">
+    <h2>1 · Configure &amp; check keys</h2>
+    <label>OpenAI API key (required)</label>
+    <input id="openai" type="password" placeholder="sk-..." autocomplete="off" />
+
+    <div class="row">
+      <div>
+        <label>Model</label>
+        <input id="model" value="gpt-4o-mini" />
+      </div>
+      <div>
+        <label>Rounds</label>
+        <input id="rounds" type="number" min="1" max="6" value="3" />
+      </div>
+    </div>
+
+    <label>E2B API key (optional · sandbox)</label>
+    <input id="e2b" type="password" placeholder="e2b_..." autocomplete="off" />
+
+    <label>E2B domain (optional · e.g. e2b.app)</label>
+    <input id="e2bDomain" placeholder="e2b.app or foxtrot-2.e2b.dev" autocomplete="off" />
+
+    <label>Braintrust API key (optional · tracing)</label>
+    <input id="braintrust" type="password" placeholder="sk_..." autocomplete="off" />
+
+    <label>Langfuse public key (optional · tracing)</label>
+    <input id="langfusePublic" type="password" placeholder="pk-lf-..." autocomplete="off" />
+
+    <label>Langfuse secret key (optional · tracing)</label>
+    <input id="langfuseSecret" type="password" placeholder="sk-lf-..." autocomplete="off" />
+
+    <label>Langfuse base URL (optional · defaults to cloud.langfuse.com)</label>
+    <input id="langfuseBase" placeholder="https://cloud.langfuse.com" autocomplete="off" />
+
+    <label>CoreWeave Agent Lens / W&amp;B API key (optional · OTLP tracing)</label>
+    <input id="agentlensKey" type="password" placeholder="Forge API key" autocomplete="off" />
+
+    <label>Agent Lens entity (optional · W&amp;B team for trace routing)</label>
+    <input id="agentlensEntity" placeholder="my-team" autocomplete="off" />
+
+    <label>Agent Lens project (optional · W&amp;B project for trace routing)</label>
+    <input id="agentlensProject" placeholder="my-project" autocomplete="off" />
+
+    <label>Agent Lens OTLP endpoint (optional · defaults to trace.wandb.ai)</label>
+    <input id="agentlensEndpoint" placeholder="https://trace.wandb.ai/agents/otel/v1/traces" autocomplete="off" />
+
+    <label>You.com API key (optional · web search)</label>
+    <input id="you" type="password" placeholder="ydc-..." autocomplete="off" />
+
+    <label>Tavily API key (optional · web search)</label>
+    <input id="tavily" type="password" placeholder="tvly-..." autocomplete="off" />
+
+    <label>PageIndex API key (optional · document retrieval)</label>
+    <input id="pageindex" type="password" placeholder="pi-..." autocomplete="off" />
+
+    <label>PageIndex document id (optional · or upload a PDF)</label>
+    <input id="pageindexDoc" placeholder="pi-..." autocomplete="off" />
+    <div class="row" style="align-items:center;margin-top:8px">
+      <div><input id="pageindexFile" type="file" accept=".pdf,.docx,.pptx,.doc,.ppt" /></div>
+      <div style="flex:0 0 auto"><button id="pageindexUploadBtn" class="secondary" style="margin-top:0;width:auto">Upload &amp; get id</button></div>
+    </div>
+    <div class="status" id="pageindexStatus"></div>
+
+    <label>Goal (optional)</label>
+    <textarea id="goal" placeholder="Leave empty to use the default benchmark goal"></textarea>
+
+    <button id="checkBtn" class="secondary">Check keys</button>
+    <div class="status" id="status"></div>
+
+    <h2 style="margin-top:22px">2 · Run</h2>
+    <button id="runBtn" disabled>Run Agent Gym</button>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>Execution trace</h2>
+      <div id="trace"><div class="empty">Check your keys, then run the Agent Gym to see each brain execute live.</div></div>
+      <div class="summary" id="summary"></div>
+      <div class="summary" id="evaluation"></div>
+      <div class="summary" id="governance"></div>
+      <div class="summary" id="leaderboard"></div>
+      <div class="summary" id="runs"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let keysOk = false;
+
+function payload() {
+  return {
+    openai_api_key: $("openai").value,
+    e2b_api_key: $("e2b").value,
+    e2b_domain: $("e2bDomain").value,
+    braintrust_api_key: $("braintrust").value,
+    langfuse_public_key: $("langfusePublic").value,
+    langfuse_secret_key: $("langfuseSecret").value,
+    langfuse_base_url: $("langfuseBase").value,
+    agentlens_api_key: $("agentlensKey").value,
+    agentlens_entity: $("agentlensEntity").value,
+    agentlens_project: $("agentlensProject").value,
+    agentlens_endpoint: $("agentlensEndpoint").value,
+    you_api_key: $("you").value,
+    tavily_api_key: $("tavily").value,
+    pageindex_api_key: $("pageindex").value,
+    pageindex_doc_id: $("pageindexDoc").value,
+    model: $("model").value,
+    rounds: parseInt($("rounds").value || "3", 10),
+    goal: $("goal").value,
+  };
+}
+
+const LABELS = { openai: "OpenAI", e2b: "E2B", braintrust: "Braintrust", langfuse: "Langfuse", agentlens: "Agent Lens", you: "You.com", tavily: "Tavily", pageindex: "PageIndex" };
+
+$("checkBtn").onclick = async () => {
+  const box = $("status");
+  box.innerHTML = '<div class="badge"><span class="spin"></span> Checking…</div>';
+  try {
+    const r = await fetch("/api/keys/check", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload()),
+    });
+    const data = await r.json();
+    box.innerHTML = "";
+    ["openai", "e2b", "braintrust", "langfuse", "agentlens", "you", "tavily", "pageindex"].forEach((k) => {
+      const v = data[k];
+      const cls = v.ok === true ? "ok" : v.ok === false ? "bad" : "warn";
+      const el = document.createElement("div");
+      el.className = "badge";
+      el.innerHTML = `<span class="dot ${cls}"></span><b style="color:var(--text)">${LABELS[k]}</b> — ${v.detail}`;
+      box.appendChild(el);
+    });
+    keysOk = !!data.ok;
+    $("runBtn").disabled = !keysOk;
+  } catch (e) {
+    box.innerHTML = `<div class="badge"><span class="dot bad"></span>Request failed: ${e}</div>`;
+  }
+};
+
+$("pageindexUploadBtn").onclick = async () => {
+  const statusBox = $("pageindexStatus");
+  const file = $("pageindexFile").files[0];
+  const key = $("pageindex").value.trim();
+  if (!key) { statusBox.innerHTML = '<div class="badge"><span class="dot bad"></span>Enter the PageIndex API key first</div>'; return; }
+  if (!file) { statusBox.innerHTML = '<div class="badge"><span class="dot bad"></span>Choose a PDF first</div>'; return; }
+  statusBox.innerHTML = '<div class="badge"><span class="spin"></span> Uploading to PageIndex…</div>';
+  try {
+    const b64 = await new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result).split(",")[1] || "");
+      fr.onerror = reject;
+      fr.readAsDataURL(file);
+    });
+    const r = await fetch("/api/pageindex/upload", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageindex_api_key: key, filename: file.name, file_base64: b64 }),
+    });
+    const data = await r.json();
+    if (data.ok && data.doc_id) {
+      $("pageindexDoc").value = data.doc_id;
+      statusBox.innerHTML = `<div class="badge"><span class="dot ok"></span>Uploaded ${data.name || file.name} (status ${data.status || "?"}) → id set</div>`;
+    } else {
+      statusBox.innerHTML = `<div class="badge"><span class="dot bad"></span>Upload failed: ${data.error || "unknown error"}</div>`;
+    }
+  } catch (e) {
+    statusBox.innerHTML = `<div class="badge"><span class="dot bad"></span>Upload failed: ${e}</div>`;
+  }
+};
+
+function addCard(ev) {
+  const t = $("trace");
+  const empty = t.querySelector(".empty");
+  if (empty) empty.remove();
+  const cls = ev.node === "critic_brain" ? (ev.summary.passed ? "pass" : "fail") : "";
+  const card = document.createElement("div");
+  card.className = "card " + cls;
+  card.innerHTML = `
+    <div class="head">
+      <span class="name">🧠 ${ev.name}</span>
+      <span class="round">round ${ev.round}</span>
+    </div>
+    <pre>${JSON.stringify(ev.summary, null, 2)}</pre>`;
+  t.appendChild(card);
+  card.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+function renderFinal(ev) {
+  const ok = ev.status === "passed";
+  const color = ok ? "var(--ok)" : "var(--bad)";
+  let html = `
+    <div class="stat">
+      <div class="box" style="background:${color}"><div class="k">status</div><div class="v">${(ev.status || "").toUpperCase()}</div></div>
+      <div class="box" style="background:${color}"><div class="k">score</div><div class="v">${(ev.score ?? 0).toFixed(1)}</div></div>
+    </div>
+    <div class="panel" style="margin-top:4px"><h2>Final result</h2>
+      <pre style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap">${(ev.execution && ev.execution.result) || "n/a"}</pre>
+    </div>`;
+  if (ev.history && ev.history.length) {
+    html += `<div class="panel"><h2>Evolution history</h2><table>
+      <tr><th>Round</th><th>Status</th><th>Score</th><th>Next task</th></tr>
+      ${ev.history.map(h => `<tr><td>${h.round}</td><td>${h.status}</td><td>${h.score}</td><td>${h.next_task}</td></tr>`).join("")}
+    </table></div>`;
+  }
+  const sec = ev.state && ev.state.security;
+  if (sec) {
+    const rows = (sec.audit_log || []).map(e =>
+      `<tr><td>${e.tool}</td><td>${e.trust}</td><td style="color:${e.decision === "ALLOW" ? "var(--ok)" : "var(--bad)"}">${e.decision}</td></tr>`
+    ).join("");
+    const nBlocked = (sec.blocked || []).length;
+    html += `<div class="panel"><h2>Zero-Trust security · ${sec.posture || ""}</h2>
+      <table><tr><th>Tool call</th><th>Trust</th><th>Decision</th></tr>${rows}</table>
+      <div class="badge" style="margin-top:8px"><span class="dot ${nBlocked ? "bad" : "ok"}"></span>Blocked: ${(sec.blocked || []).join(", ") || "none"}</div>
+    </div>`;
+  }
+  $("summary").innerHTML = html;
+}
+
+function renderEvaluation(ev) {
+  const judge = ev.judge || {};
+  const code = ev.code || {};
+  const dims = ["intent_understanding", "relevance", "faithfulness", "hallucination", "communication_quality", "task_completion", "overall"];
+  const dimRows = dims.filter((d) => judge[d] !== undefined)
+    .map((d) => `<tr><td>${d}</td><td><b>${judge[d]}</b> / 5</td></tr>`).join("");
+  const codeRows = Object.entries(code)
+    .map(([k, v]) => `<tr><td>${k}</td><td>${v ? "✅ pass" : "❌ fail"}</td></tr>`).join("");
+  const ft = ev.failure_type || judge.failure_type || "none";
+  const overall = ev.overall ?? judge.overall ?? "–";
+  let html = `<div class="panel"><h2>Evaluation · LLM-as-a-judge + code</h2>
+    <div class="stat">
+      <div class="box" style="background:var(--accent)"><div class="k">overall</div><div class="v">${overall}</div></div>
+      <div class="box" style="background:var(--panel-2)"><div class="k">failure type</div><div class="v" style="font-size:15px">${ft}</div></div>
+    </div>`;
+  if (dimRows) html += `<table style="margin-top:12px"><tr><th>Judge dimension (1-5)</th><th>Score</th></tr>${dimRows}</table>`;
+  if (codeRows) html += `<table style="margin-top:12px"><tr><th>Code evaluator</th><th>Result</th></tr>${codeRows}</table>`;
+  if (judge.reason) html += `<div class="badge" style="margin-top:10px"><span class="dot warn"></span>${judge.reason}</div>`;
+  html += `</div>`;
+  $("evaluation").innerHTML = html;
+}
+
+function renderGovernance(ev) {
+  const gate = ev.gate || {};
+  const decision = gate.decision || "–";
+  const ok = decision === "PROMOTE";
+  const color = ok ? "var(--ok)" : "var(--bad)";
+  const reasons = (gate.reasons || []).map((r) => `<li>${r}</li>`).join("");
+  let html = `<div class="panel"><h2>Bazai control plane · promotion gate</h2>
+    <div class="stat">
+      <div class="box" style="background:${color}"><div class="k">decision</div><div class="v">${decision}</div></div>
+      <div class="box" style="background:var(--panel-2)"><div class="k">release</div><div class="v" style="font-size:15px">${gate.release || "–"}</div></div>
+    </div>
+    <div class="stat" style="margin-top:6px">
+      <div class="box" style="background:var(--panel-2)"><div class="k">risk_score</div><div class="v">${(ev.risk_score ?? 0).toFixed(2)}</div></div>
+      <div class="box" style="background:var(--panel-2)"><div class="k">evaluation_score</div><div class="v">${(ev.evaluation_score ?? 0).toFixed(2)}</div></div>
+      <div class="box" style="background:var(--panel-2)"><div class="k">regression</div><div class="v" style="font-size:15px">${ev.regression_passed ? "passed" : "failed"}</div></div>
+    </div>`;
+  if (reasons) html += `<div class="badge" style="margin-top:10px"><span class="dot bad"></span>Blocked: <ul style="margin:6px 0 0 18px">${reasons}</ul></div>`;
+  else html += `<div class="badge" style="margin-top:10px"><span class="dot ok"></span>No blocking signals — eligible for promotion</div>`;
+  const deltaTxt = ev.delta != null ? (ev.delta >= 0 ? "+" : "") + ev.delta : "–";
+  html += `<div class="badge" style="margin-top:8px"><span class="dot ${ev.score_regressed ? "bad" : "ok"}"></span>baseline ${ev.baseline_score ?? "–"} · delta ${deltaTxt}${ev.score_regressed ? " · ⚠ score regressed" : ""}</div>`;
+  html += `<div class="badge" style="margin-top:8px"><span class="dot warn"></span>Agent Lens telemetry → CoreWeave (${ev.runtime || ""})</div></div>`;
+  $("governance").innerHTML = html;
+}
+
+let runsData = null;
+let leaderboardData = null;
+let runFilter = "ALL";
+
+function download(filename, text, type) {
+  const blob = new Blob([text], { type: type + ";charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function buildReport() {
+  const d = runsData || { runs: [] };
+  const lb = leaderboardData || { rows: [] };
+  let md = "# Agent Gym run report\n\n";
+  md += `- generated: ${new Date().toISOString()}\n`;
+  md += `- baseline score: ${d.baseline_score ?? "–"} (window ${d.regression_window ?? "–"}, tolerance ±${d.regression_tolerance ?? "–"})\n`;
+  md += `- stored runs: ${d.count ?? 0}\n\n## Leaderboard\n\n`;
+  md += "| model | runs | avg | best | promote rate | blocked |\n|---|---|---|---|---|---|\n";
+  md += (lb.rows || []).map((r) => `| ${r.model} | ${r.runs} | ${r.avg_score ?? "–"} | ${r.best_score ?? "–"} | ${r.promote_rate ?? "–"} | ${r.blocked} |`).join("\n") + "\n\n";
+  md += "## Recent runs\n\n| time | runtime | model | eval | risk | decision | reasons |\n|---|---|---|---|---|---|---|\n";
+  md += (d.runs || []).map((r) => `| ${r.ts || ""} | ${r.runtime || ""} | ${r.model || ""} | ${r.evaluation_score ?? "–"} | ${r.risk_score ?? "–"} | ${r.decision || ""} | ${(r.reasons || []).join("; ")} |`).join("\n") + "\n";
+  return md;
+}
+
+function renderRuns(data) {
+  if (data) runsData = data;
+  const d = runsData || { runs: [] };
+  const all = d.runs || [];
+  const runs = runFilter === "ALL" ? all : all.filter((r) => (r.decision || "") === runFilter);
+  const rows = runs.map((r) => {
+    const dec = r.decision === "PROMOTE" ? "var(--ok)" : "var(--bad)";
+    const ts = (r.ts || "").replace("T", " ").replace("Z", "");
+    return `<tr><td>${ts}</td><td>${r.runtime || ""}</td><td>${(r.evaluation_score ?? 0).toFixed(2)}</td><td>${(r.risk_score ?? 0).toFixed(2)}</td><td style="color:${dec}">${r.decision || ""}</td></tr>`;
+  }).join("");
+  const opt = (v) => `<option value="${v}"${runFilter === v ? " selected" : ""}>${v}</option>`;
+  let html = `<div class="panel"><h2>Recent runs · regression baseline</h2>
+    <div class="badge"><span class="dot ${d.baseline_score != null ? "ok" : "warn"}"></span>baseline score: <b style="color:var(--text)">&nbsp;${d.baseline_score ?? "–"}</b>&nbsp;· window ${d.regression_window ?? "–"} · tolerance ±${d.regression_tolerance ?? "–"} · ${d.count ?? 0} stored</div>
+    <div class="row" style="margin-top:10px;align-items:center">
+      <div style="flex:0 0 auto"><select id="runFilter" style="width:auto">${opt("ALL")}${opt("PROMOTE")}${opt("BLOCK")}</select></div>
+      <div style="flex:0 0 auto"><button id="exportBtn" class="secondary" style="width:auto;margin:0;padding:6px 12px">Export runs (JSON)</button></div>
+      <div style="flex:0 0 auto"><button id="reportBtn" class="secondary" style="width:auto;margin:0;padding:6px 12px">Download report (MD)</button></div>
+    </div>`;
+  if (rows) html += `<table style="margin-top:12px"><tr><th>Time</th><th>Runtime</th><th>Eval</th><th>Risk</th><th>Decision</th></tr>${rows}</table>`;
+  else html += `<div class="empty">No runs recorded yet.</div>`;
+  html += `</div>`;
+  $("runs").innerHTML = html;
+  const sel = $("runFilter");
+  if (sel) sel.onchange = () => { runFilter = sel.value; renderRuns(); };
+  const btn = $("exportBtn");
+  if (btn) btn.onclick = () => download("agent-gym-runs.json", JSON.stringify(runsData, null, 2), "application/json");
+  const rbtn = $("reportBtn");
+  if (rbtn) rbtn.onclick = () => download("agent-gym-report.md", buildReport(), "text/markdown");
+}
+
+function renderLeaderboard(data) {
+  if (data) leaderboardData = data;
+  const d = leaderboardData || { rows: [] };
+  const rows = (d.rows || []).map((r, i) =>
+    `<tr><td>${i + 1}</td><td>${r.model}</td><td>${r.runs}</td><td>${r.avg_score ?? "–"}</td><td><b>${r.best_score ?? "–"}</b></td><td>${r.promote_rate ?? "–"}</td><td>${r.blocked}</td></tr>`).join("");
+  let html = `<div class="panel"><h2>Leaderboard · by model</h2>`;
+  if (rows) html += `<table><tr><th>#</th><th>Model</th><th>Runs</th><th>Avg</th><th>Best</th><th>Promote rate</th><th>Blocked</th></tr>${rows}</table>`;
+  else html += `<div class="empty">No runs yet — the leaderboard fills in as you run.</div>`;
+  html += `</div>`;
+  $("leaderboard").innerHTML = html;
+}
+
+async function loadRuns() {
+  try { renderRuns(await (await fetch("/api/runs")).json()); } catch (e) { /* history is best-effort */ }
+  try { renderLeaderboard(await (await fetch("/api/leaderboard")).json()); } catch (e) { /* best-effort */ }
+}
+loadRuns();
+
+$("runBtn").onclick = async () => {
+  const btn = $("runBtn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Running…';
+  $("trace").innerHTML = "";
+  $("summary").innerHTML = "";
+  $("evaluation").innerHTML = "";
+  $("governance").innerHTML = "";
+  try {
+    const r = await fetch("/api/run", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload()),
+    });
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const parts = buf.split("\n\n");
+      buf = parts.pop();
+      for (const part of parts) {
+        const line = part.trim();
+        if (!line.startsWith("data:")) continue;
+        const ev = JSON.parse(line.slice(5).trim());
+        if (ev.type === "node") addCard(ev);
+        else if (ev.type === "final") renderFinal(ev);
+        else if (ev.type === "evaluation") renderEvaluation(ev);
+        else if (ev.type === "governance") renderGovernance(ev);
+        else if (ev.type === "error") {
+          const t = $("trace");
+          t.insertAdjacentHTML("beforeend",
+            `<div class="card fail"><div class="head"><span class="name">⚠️ Error</span></div><pre>${ev.message}</pre></div>`);
+        } else if (ev.type === "info") {
+          $("trace").insertAdjacentHTML("beforeend",
+            `<div class="card" style="border-left-color:var(--warn)"><div class="head"><span class="name">ℹ️ ${ev.message}</span></div></div>`);
+        }
+      }
+    }
+  } catch (e) {
+    $("trace").insertAdjacentHTML("beforeend",
+      `<div class="card fail"><div class="head"><span class="name">⚠️ ${e}</span></div></div>`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Run Agent Gym";
+    loadRuns();
+  }
+};
+</script>
+</body>
+</html>

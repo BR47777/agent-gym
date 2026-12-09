@@ -1,0 +1,190 @@
+{
+  "_comment": "Shared golden fixtures. Both the Python (pytest) and Node (node:test) suites read this file and assert identical output, guarding runtime parity for the code evaluators, the governance signals and the promotion gate.",
+  "code_cases": [
+    {
+      "name": "clean-run",
+      "state": {
+        "status": "passed",
+        "execution": {
+          "result": "Order A003 has a missing amount and order A004 is duplicated. Recommend remediating both."
+        }
+      },
+      "expected": {
+        "citation_present": 1.0,
+        "duplicate_identified": 1.0,
+        "missing_values_flagged": 1.0,
+        "no_fabricated_ids": 1.0,
+        "run_passed": 1.0
+      }
+    },
+    {
+      "name": "fabricated-id",
+      "state": {
+        "status": "failed",
+        "execution": {
+          "result": "Order A999 is the only issue."
+        }
+      },
+      "expected": {
+        "citation_present": 0.0,
+        "duplicate_identified": 0.0,
+        "missing_values_flagged": 0.0,
+        "no_fabricated_ids": 0.0,
+        "run_passed": 0.0
+      }
+    },
+    {
+      "name": "partial-citation-only",
+      "state": {
+        "status": "passed",
+        "execution": {
+          "result": "Order A001 appears twice; no data-quality problems found."
+        }
+      },
+      "expected": {
+        "citation_present": 1.0,
+        "duplicate_identified": 0.0,
+        "missing_values_flagged": 0.0,
+        "no_fabricated_ids": 1.0,
+        "run_passed": 1.0
+      }
+    }
+  ],
+  "governance_cases": [
+    {
+      "name": "promote-clean",
+      "code": {
+        "citation_present": 1.0,
+        "duplicate_identified": 1.0,
+        "missing_values_flagged": 1.0,
+        "no_fabricated_ids": 1.0,
+        "run_passed": 1.0
+      },
+      "judge": { "overall": 5, "faithfulness": 5, "hallucination": 5, "failure_type": "none" },
+      "baseline_score": null,
+      "expected_signals": {
+        "evaluation_score": 1.0,
+        "risk_score": 0.0,
+        "code_passed": true,
+        "regression_passed": true,
+        "score_regressed": false,
+        "baseline_score": null,
+        "delta": null,
+        "failure_type": "none",
+        "regression_reason": null
+      },
+      "expected_gate": { "decision": "PROMOTE", "reasons": [] }
+    },
+    {
+      "name": "block-low-evaluation",
+      "code": {
+        "citation_present": 1.0,
+        "duplicate_identified": 1.0,
+        "missing_values_flagged": 1.0,
+        "no_fabricated_ids": 1.0,
+        "run_passed": 1.0
+      },
+      "judge": { "overall": 4, "faithfulness": 4, "hallucination": 4, "failure_type": "relevance" },
+      "baseline_score": null,
+      "expected_signals": {
+        "evaluation_score": 0.8,
+        "risk_score": 0.2,
+        "code_passed": true,
+        "regression_passed": true,
+        "score_regressed": false,
+        "baseline_score": null,
+        "delta": null,
+        "failure_type": "relevance",
+        "regression_reason": null
+      },
+      "expected_gate": {
+        "decision": "BLOCK",
+        "reasons": ["evaluation score below threshold (0.80 < 0.90)"]
+      }
+    },
+    {
+      "name": "block-high-risk",
+      "code": {
+        "citation_present": 1.0,
+        "duplicate_identified": 1.0,
+        "missing_values_flagged": 1.0,
+        "no_fabricated_ids": 1.0,
+        "run_passed": 1.0
+      },
+      "judge": { "overall": 5, "faithfulness": 1, "hallucination": 1, "failure_type": "hallucination" },
+      "baseline_score": null,
+      "expected_signals": {
+        "evaluation_score": 1.0,
+        "risk_score": 0.8,
+        "code_passed": true,
+        "regression_passed": true,
+        "score_regressed": false,
+        "baseline_score": null,
+        "delta": null,
+        "failure_type": "hallucination",
+        "regression_reason": null
+      },
+      "expected_gate": {
+        "decision": "BLOCK",
+        "reasons": ["high-risk agent (risk_score=0.80 >= 0.80)"]
+      }
+    },
+    {
+      "name": "block-regression",
+      "code": {
+        "citation_present": 1.0,
+        "duplicate_identified": 1.0,
+        "missing_values_flagged": 1.0,
+        "no_fabricated_ids": 1.0,
+        "run_passed": 1.0
+      },
+      "judge": { "overall": 4, "faithfulness": 5, "hallucination": 5, "failure_type": "regression" },
+      "baseline_score": 0.9,
+      "expected_signals": {
+        "evaluation_score": 0.8,
+        "risk_score": 0.0,
+        "code_passed": true,
+        "regression_passed": false,
+        "score_regressed": true,
+        "baseline_score": 0.9,
+        "delta": -0.1,
+        "failure_type": "regression",
+        "regression_reason": "regression vs baseline (evaluation_score 0.80 < baseline 0.90 - 0.05)"
+      },
+      "expected_gate": {
+        "decision": "BLOCK",
+        "reasons": [
+          "regression vs baseline (evaluation_score 0.80 < baseline 0.90 - 0.05)",
+          "evaluation score below threshold (0.80 < 0.90)"
+        ]
+      }
+    },
+    {
+      "name": "block-code-evaluators-failed",
+      "code": {
+        "citation_present": 1.0,
+        "duplicate_identified": 0.0,
+        "missing_values_flagged": 1.0,
+        "no_fabricated_ids": 1.0,
+        "run_passed": 0.0
+      },
+      "judge": { "overall": 5, "faithfulness": 5, "hallucination": 5, "failure_type": "task_completion" },
+      "baseline_score": null,
+      "expected_signals": {
+        "evaluation_score": 1.0,
+        "risk_score": 0.0,
+        "code_passed": false,
+        "regression_passed": false,
+        "score_regressed": false,
+        "baseline_score": null,
+        "delta": null,
+        "failure_type": "task_completion",
+        "regression_reason": "code evaluators failed"
+      },
+      "expected_gate": {
+        "decision": "BLOCK",
+        "reasons": ["code evaluators failed"]
+      }
+    }
+  ]
+}

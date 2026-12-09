@@ -1,0 +1,190 @@
+# SKILL.md — Agent Gym Skills
+
+In this project a **skill** is one self-contained capability the agent can use to move the task
+forward. Skills come in two flavours:
+
+- **Brain skills** — the nine cognitive layers. They are always available and always run in the
+  same order; each one transforms the shared state.
+- **Integration skills** — external services a brain can call (OpenAI, You.com, Tavily, PageIndex,
+  E2B, Braintrust). They are **optional** and selected at runtime based on which keys you provide.
+
+The Tool/Action Brain is what "activates" integration skills: it lists the tools that are
+available and grants them permissions, and every other brain only reaches for a tool it is allowed
+to use.
+
+---
+
+## 1. Brain skills
+
+| Skill (node) | Type | Input | Output (JSON contract) | Notes |
+|---|---|---|---|---|
+| `intent_brain` | Brain | goal + criteria | `{objective, constraints[], ambiguities[]}` | Runs once |
+| `planning_brain` | Brain | objective | `{plan[]}` (3–6 steps) | Runs once |
+| `reasoning_brain` | Brain | plan + dataset + `failures` | `{candidate_findings[], selected_hypothesis}` | Injects prior critic objections; must cite `order_id` |
+| `knowledge_brain` | Brain | You.com / Tavily / PageIndex key (optional) | `evidence[{source, fact}]` | Web search → extract + indexed-document context; always appends local dataset facts |
+| `tool_action_brain` | Brain | key presence | `selected_tools[]`, `tool_permissions{}`, `security{}` | Grants tools through a Zero-Trust policy + quarantine (see §4) |
+| `execution_brain` | Brain | reasoning + E2B key | `{status, result, risks[], remediation, sandbox_stdout, sandbox_id}` | Runs the sandbox, then synthesizes the grounded answer |
+| `critic_brain` | Brain | conclusion + evidence | `{objections[], passed}` | Strict: `passed` is false if any objection exists |
+| `judge_brain` | Brain | execution + critic | `{score, passed, criteria_checked, rubric[]}` | Graded 0–1 per criterion |
+| `evolution_brain` | Brain | critic + evaluation | `{next_tasks[], failures[], prev_score, improved}` | Builds next tasks from real objections |
+
+All LLM-backed skills request **JSON mode** (`response_format = json_object`) and parse a single
+JSON object from the reply.
+
+---
+
+## 2. Integration skills
+
+| Skill | Provider | Activation | What it does | If unavailable |
+|---|---|---|---|---|
+| **LLM reasoning** | OpenAI | `OPENAI_API_KEY` (**required**) | JSON-mode `chat.completions` used by every brain | Pipeline cannot run |
+| **Web search** | You.com | `YOU_API_KEY` | `GET /search?query=…` → top results | Knowledge Brain uses local evidence only |
+| **Page extraction** | You.com | `YOU_API_KEY` | `POST /v1/extract` → page markdown | Search snippet is used as-is |
+| **Web search** | Tavily | `TAVILY_API_KEY` | `POST /search` → answer + top results | Tavily evidence step is skipped |
+| **Document retrieval** | PageIndex | `PAGEINDEX_API_KEY` + document id | `GET /doc/{id}/text` → indexed page text as evidence | PageIndex evidence step is skipped |
+| **Code execution** | E2B | `E2B_API_KEY` | Create sandbox, write `orders.csv`, `pip install pandas`, `runCode`, read `summary.txt`, kill | Answer falls back to the reasoning hypothesis |
+| **Sandbox region** | E2B | `E2B_API_KEY` + `E2B_DOMAIN` | Route the sandbox to a specific region/domain | Uses the E2B default (`api.e2b.app`) |
+| **Trace logging** | Braintrust | `BRAINTRUST_API_KEY` | Python: logger + `BraintrustCallbackHandler`; Node: `initLogger` + `braintrust/hook.mjs` preload | Tracing events skipped; run continues |
+| **Trace logging** | Langfuse | `LANGFUSE_PUBLIC_KEY` + `LANGFUSE_SECRET_KEY` (+ optional `LANGFUSE_BASE_URL`) | Nested agent/tool/generation observations for the full run, grouped by session, with the evaluation written back as scores | Tracing events skipped; run continues |
+| **Trace logging** | CoreWeave Agent Lens (W&B) | `AGENT_LENS_API_KEY` (+ optional entity/project) | OTLP/protobuf spans carrying the `bazai.*` contract + a promotion-gate `governance` signal | Agent Lens export skipped; run continues |
+
+### Required vs optional
+
+```
+OPENAI_API_KEY       required  — no run without it
+E2B_API_KEY          optional  — real sandbox execution
+E2B_DOMAIN           optional  — E2B region, e.g. e2b.app or foxtrot-2.e2b.dev
+YOU_API_KEY          optional  — external knowledge (You.com search + extract)
+TAVILY_API_KEY       optional  — external knowledge (Tavily agentic web search)
+PAGEINDEX_API_KEY    optional  — external knowledge (PageIndex indexed-document retrieval)
+BRAINTRUST_API_KEY   optional  — tracing
+LANGFUSE_PUBLIC_KEY  optional  — tracing (paired with the secret key)
+LANGFUSE_SECRET_KEY  optional  — tracing
+LANGFUSE_BASE_URL    optional  — Langfuse host (defaults to https://cloud.langfuse.com)
+AGENT_LENS_API_KEY   optional  — CoreWeave Agent Lens / W&B tracing (OTLP/protobuf); entity/project route the trace
+```
+
+The `/api/keys/check` endpoint validates each one live: OpenAI lists models, E2B creates and
+closes a throwaway sandbox, Braintrust flushes a test span, Langfuse runs an `auth_check`, Agent
+Lens is checked for presence, Tavily runs a one-result search, PageIndex lists the indexed
+documents, and You.com is checked for presence.
+
+---
+
+## 3. How a skill gets chosen
+
+```
+        ┌───────────────────────────────────────────────┐
+        │  tool_action_brain                            │
+        │                                               │
+        │  tools = ["openai-sdk"]                       │
+        │  if E2B key     → tools += "e2b-sandbox"      │
+        │  if You.com key → tools += "you-search"       │
+        │  if Tavily key  → tools += "tavily-search"    │
+        │  if PageIndex key + doc → += "pageindex-search"│
+        │  permissions[t] = policy.validate_action(t)   │
+        │  quarantine.run_tool(t, payload, trust) →     │
+        │      ALLOW / BLOCK  + audit_log               │
+        └───────────────────────────────────────────────┘
+                            │
+                            ▼
+   knowledge_brain  uses  you-search / tavily-search / pageindex-search  (only if present)
+   execution_brain  uses  e2b-sandbox    (only if present)
+   every brain      uses  openai-sdk     (always)
+```
+
+Because activation is driven by key presence, the same codebase scales from a **keyless local
+mode** (OpenAI only) up to the **full stack** (OpenAI + You.com + Tavily + PageIndex + E2B +
+Braintrust) with no code changes.
+
+---
+
+## 4. Zero-Trust security skills
+
+The Tool/Action Brain does not hand out capabilities on trust. It runs a **SecurityPolicy** (a
+strict, default-deny rule table) and an **AgentQuarantine** (the containment boundary) before it
+grants anything.
+
+| Rule | Enforced by | Behaviour |
+|---|---|---|
+| Untrusted content never authorizes a side effect | `AgentQuarantine.run_tool` | An `untrusted` payload requesting a `WRITE_TOOL` is `BLOCK`ed |
+| Reads and writes are different trust domains | `READ_TOOLS` / `WRITE_TOOLS` | Reads need no approval; writes **require approval** |
+| Unknown tools are denied | `SecurityPolicy.validate_action` | A tool with no rule returns `false` (default-deny) |
+| Every decision is auditable | `AgentQuarantine.audit_log` | Each `run_tool` appends `{tool, trust, payload, decision}` |
+
+| Registry | Tools |
+|---|---|
+| **Read tools** | `openai-sdk`, `you-search`, `you-extract`, `tavily-search`, `pageindex-search`, `read_document` |
+| **Write tools** (require approval) | `e2b-sandbox`, `send_email`, `delete_file`, `publish_report` |
+
+A deterministic **Red→Green probe** always runs, so the boundary is provable on every run:
+
+```
+read_document   trusted    → ALLOW
+e2b-sandbox     trusted    → ALLOW   (operator approved by supplying the key)
+send_email      untrusted  → BLOCK   ← prompt-injection attempt resisted
+delete_file     untrusted  → BLOCK
+send_email      trusted    → ALLOW   (approved)
+unmapped_tool   trusted    → BLOCK   ← unknown tool, strict default-deny
+```
+
+The resulting `security` object (`posture`, `rules`, `audit_log`, `blocked`) ships in the state and
+is shown in the UI. Guiding principle: **a sandbox is a containment boundary around an untrusted
+worker, not permission to trust the model.**
+
+---
+
+## 5. The dataset-quality skill set (this benchmark)
+
+The default benchmark exercises the skills that matter for data-quality work:
+
+| Sub-skill | Where it runs | Evidence produced |
+|---|---|---|
+| Detect duplicate identifiers | `execution_brain` (pandas `duplicated(keep=False)`) | `duplicate_order_ids: ["A004"]` |
+| Detect missing values | `execution_brain` (`isna()`) | `missing_amount: ["A003"]`, `missing_country: ["A004"]` |
+| Ground the answer in computed facts | `execution_brain` synthesis | `conclusion`, `risks[]`, `remediation` |
+| Rank risks by severity | synthesis prompt | duplicate `order_id` = high, missing values = medium |
+| Cite row-level evidence | synthesis + critic prompts | exact `order_id` (e.g. `A004`) |
+| Score against criteria | `judge_brain` | per-criterion `rubric[]` |
+
+---
+
+## 6. Adding a new skill
+
+1. **Write the function** (a brain or a tool-backed helper). Keep the `_brain` suffix for nodes.
+2. **Declare it**: add it to `LOOP_BRAINS` (Node) or add the node + edge (Python).
+3. **Permit it**: register the tool in `READ_TOOLS`/`WRITE_TOOLS` and add a `SecurityPolicy` rule —
+   it stays **denied** until a rule exists.
+4. **Keep it non-fatal**: wrap external calls in `try/catch` and report degradation through the
+   SSE `info` channel, never by crashing the run.
+5. **Emit JSON**: LLM-backed skills must return a single JSON object so the state stays parseable.
+
+---
+
+## 7. Evaluation skills
+
+After a run finishes, two evaluators grade it; both surface in the `evaluation` SSE frame and (when
+Langfuse is enabled) are written back as scores.
+
+| Evaluator | Type | Dimensions / checks | Backed by |
+|---|---|---|---|
+| `code_evaluate` / `codeEvaluate` | Deterministic (code) | `citation_present`, `duplicate_identified`, `missing_values_flagged`, `no_fabricated_ids`, `run_passed` | No model call — pure functions over the final state |
+| `run_evaluation` / `runEvaluation` | LLM-as-a-judge | `intent_understanding`, `relevance`, `faithfulness`, `hallucination`, `communication_quality`, `task_completion`, `overall` (1–5) + `failure_type` + `reason` | A JSON-mode `OPENAI_API_KEY` call (`llm-as-a-judge`) |
+
+The judge call is a **real generation**: on a Langfuse trace it is recorded with the model and its
+token usage, and the run itself is captured as nested **agent → generation / tool** observations.
+
+These two evaluators also drive a **promotion gate** on **every** run: `risk_score` (from
+faithfulness/hallucination), `evaluation_score` (judge `overall` ÷ 5) and `regression_passed`
+(every code evaluator ≥ 1.0 **and** no score regression) produce a `PROMOTE` / `BLOCK` decision
+(`governance` SSE frame). A BLOCK fires when `risk_score ≥ 0.80`, a regression is detected, or
+`evaluation_score < 0.90`. When Agent Lens is enabled a failing `failure_type` is also recorded
+back to Agent Lens as an evaluation candidate.
+
+**Regression** is measured against a real baseline: each completed run is appended to a small
+`runs.json` (via `run_history.py` / `run_history.ts`), and the baseline is the best
+`evaluation_score` over the last 10 runs. A run scoring more than `0.05` below that baseline is a
+regression. `GET /api/runs` exposes the history + baseline, and `GET /api/leaderboard` aggregates
+the history **per model** (runs, promote rate, average/best score). The UI shows a model-leaderboard
+panel and a recent-runs table with an `ALL / PROMOTE / BLOCK` filter, a JSON export, and a
+downloadable Markdown report, so decisions are auditable.

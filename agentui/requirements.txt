@@ -1,0 +1,22 @@
+fastapi
+uvicorn[standard]
+openai
+
+# LangGraph / LangChain orchestration + tracing (Braintrust and/or Langfuse)
+langgraph
+langchain-openai
+braintrust
+braintrust-langchain
+langfuse
+httpx
+
+# CoreWeave Agent Lens / W&B OTLP tracing (protobuf over HTTP)
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-exporter-otlp-proto-http
+
+# Optional integrations (the app degrades gracefully without them)
+e2b-code-interpreter
+
+# Tests (shared golden fixtures assert Python/Node parity)
+pytest
