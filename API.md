@@ -13,8 +13,8 @@ Request/response bodies are JSON unless noted. Errors return
 `{"ok": false, "error": "<message>"}` (or, for the pipeline and MCP, an `error` frame / JSON-RPC error
 object). Unicode is returned un-escaped; JSON-RPC responses use compact separators.
 
-The whole surface is also published machine-readably: **`GET /openapi.json`** (OpenAPI 3.1, 61 paths /
-64 operations), **`/llms.txt`**, **`/auth.md`**, and **`GET /api/discovery`**. See
+The whole surface is also published machine-readably: **`GET /openapi.json`** (OpenAPI 3.1, 64 paths /
+67 operations), **`/llms.txt`**, **`/auth.md`**, and **`GET /api/discovery`**. See
 [Discovery surfaces](#discovery-surfaces) and [MCP endpoint](#mcp-endpoint).
 
 - **Service:** `bazai-agent-paradise` · **Version:** `1.7.0` · **Repo:** <https://github.com/BR47777/agent-gym>
@@ -30,6 +30,7 @@ and are **never persisted**. There is no server-side credential store.
 | Role | How it authenticates | Applies to |
 |---|---|---|
 | **Provider keys** | `openai_api_key` / `nebius_api_key` (+ optional `base_url`, `model`) in the request body | `/api/run`, `/api/keys/check`, `/api/rag/*`, `/api/vision/*`, `/api/decisions/*` |
+| **Sandbox credentials** | `sandbox_api_key` and `sandbox_project_id` in the request body | `/api/sandbox/check`, `/api/codegen/run` |
 | **Trust Fabric JWT** | `POST /api/wallet/login` returns a short-lived signed identity token (`create_signed_identity_token`); pass it as `Authorization: Bearer <jwt>` on wallet calls | `/api/wallet/*` |
 | **Actor identity** | `resolve_actor` accepts a `Bearer` token, else `X-Bazai-Agent` + `X-Bazai-Tenant` headers, else the dev-only `body.actor` (key-gated by `AGENT_GYM_ALLOW_BODY_ACTOR=1`); a missing tenant is a **400** | `GET /api/actor` |
 | **MCP / agents** | No key on read-only tools; auth is described in **`/auth.md`** (OAuth 2.0 + CIMD metadata at `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`) | `POST /mcp`, discovery surfaces |
@@ -46,6 +47,7 @@ canonical JSON Schemas are in `/openapi.json` and in `agentui/discovery.json` (`
 |---|---|---|
 | `GET` | `/` | Landing page (BAZAI PARADISE marketplace) — `static/landing.html` |
 | `GET` | `/console` | Run console — `static/index.html` |
+| `GET` | `/codegen` | Sandbox Code Generation workspace — `static/codegen.html` |
 | `GET` | `/rag` | Knowledge Hub — `static/rag.html` |
 | `GET` | `/vision` | Vision workspace — `static/vision.html` |
 | `GET` | `/wallet` | Wallet / Trust Fabric — `static/wallet.html` |
@@ -78,6 +80,9 @@ via `ETag`). Discovery surfaces are cached for 300 s and gzipped past 1 KB (`Var
 | `GET` | `/api/actor` | `getActor` | Resolve the caller to a tenant-scoped actor (`resolve_actor`) |
 | `GET` | `/api/discovery` | `getDiscovery` | Machine-readable discovery descriptor |
 | `POST` | `/api/keys/check` | `checkKeys` | Live key validation |
+| `GET` | `/api/sandbox/capabilities` | `getSandboxCapabilities` | Enforced Nebius Sandbox code-execution envelope |
+| `POST` | `/api/sandbox/check` | `checkSandbox` | Validate sandbox credentials and Python image via disposable offline probe |
+| `POST` | `/api/codegen/run` | `generateAndRunCode` | Generate Python and execute only in a disposable offline Nebius Sandbox |
 
 **`GET /api/health`** →
 `{status, service, runtime, version, uptime_s, runs, baseline_score}`.
@@ -103,6 +108,31 @@ an invalid bearer token returns **401**. The tenant is what scopes every `store`
 **`POST /api/keys/check`** — body `Keys`:
 `{openai_api_key?, provider?, provider_api_key?, base_url?, nebius_api_key?, e2b_api_key?, you_api_key?, tavily_api_key?, pageindex_api_key?}`
 → `{<key>: {ok: true|false|null, detail}}`. Each key is validated live where possible.
+
+---
+
+## Sandbox Code Generation
+
+The marketplace feature at `/codegen` generates a Python 3.12 script with the selected LLM provider
+and sends it to Nebius Token Factory Sandboxes (Beta). The guest VM has networking disabled, runs
+disposable operations with a 30-second execution limit and a 1 MiB output cap, and receives no API
+credentials. This feature fails closed if sandbox submission or status inspection fails; generated
+code is never executed by either application process.
+
+**`GET /api/sandbox/capabilities`** → `{provider, image, networking, persistence, timeout_seconds, max_output_bytes, secrets_in_guest}`.
+
+**`POST /api/sandbox/check`** — body `{sandbox_api_key, sandbox_project_id}` → `{ok, python_version, capabilities}`.
+The check executes only a version-printing probe in the same disposable, network-disabled sandbox profile.
+
+**`POST /api/codegen/run`** — body:
+`{prompt, provider?, openai_api_key?, nebius_api_key?, provider_api_key?, base_url?, model?, sandbox_api_key, sandbox_project_id}`
+→ `{code, execution: {operation_id, exit_code, timed_out, signal, stdout, stderr, stdout_truncated, stderr_truncated, ok}, capabilities}`.
+Prompts are limited to 4,000 characters and generated source to 16,000. The sandbox API key and project
+ID are used by the control plane only; they are not included in the operation environment or code.
+
+Nebius Sandboxes is a Beta service; project access must be enabled separately. See the
+[Nebius Sandboxes access setup](https://docs.tokenfactory.nebius.com/sandboxes/start/set-up-access.md)
+and [security and data handling notes](https://docs.tokenfactory.nebius.com/sandboxes/operate/security-and-data-handling.md).
 
 ---
 

@@ -236,6 +236,13 @@ landing page also supports **voice input** — a mic button streams your speech 
 drops the transcript into the goal box. It is **not** in reload mode, so restart it after any code
 change.
 
+The **Sandbox Code Generation** tile is a separate workflow: choose an LLM provider, add Nebius
+Sandbox Beta credentials (API key + project ID), and the workspace generates Python and executes it
+only in a disposable, network-disabled Nebius sandbox. The click-through shows the runtime profile,
+network and persistence boundaries, execution timeout, and output limit. The sandbox credentials stay
+in the browser session and are sent only to the backend control plane; they are never passed to generated
+code. See [API.md](API.md#sandbox-code-generation) for the routes and limits.
+
 ### Node (`agentui-node/`)
 
 ```powershell

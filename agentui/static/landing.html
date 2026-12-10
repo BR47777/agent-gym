@@ -595,6 +595,16 @@ const FEATURES = [
       { name: "video_api_key", label: "Video provider API key", type: "password", placeholder: "sk-...", required: true }] },
   { id: "code-agents", ico: "💻", name: "Code Agents", provides: "Autonomous coding assistants",
     creds: "LLM API key", live: true, llm: true, goal: true, fields: [OPENAI_FIELD] },
+  { id: "sandbox-codegen", ico: "🧪", name: "Sandbox Code Generation",
+    provides: "Generate Python and execute it in an isolated Nebius sandbox",
+    creds: "LLM key + Nebius Sandbox access", live: true, llm: true, sandbox: true,
+    fields: [
+      { name: "sandbox_api_key", label: "Nebius Sandbox API key", type: "password",
+        placeholder: "Nebius API key", required: true,
+        hint: "Used only by the control plane; never passed into generated code." },
+      { name: "sandbox_project_id", label: "Nebius AI project ID", type: "text",
+        placeholder: "Project ID", required: true },
+    ] },
   { id: "browser-agents", ico: "🌐", name: "Browser Agents", provides: "Web automation",
     creds: "Browser credentials", live: false, fields: [
       { name: "browser_url", label: "Browser endpoint", type: "text", placeholder: "wss://browser.example.com", required: true }] },
@@ -639,7 +649,7 @@ const FEATURES = [
 ];
 
 const CHIPS = ["ai-agent-builder", "multi-agent-swarms", "knowledge-base", "vision-language", "decision-desk",
-  "agent-security", "voice-agents", "agent-monitoring", "deployment-center"];
+  "sandbox-codegen", "agent-security", "voice-agents", "agent-monitoring", "deployment-center"];
 
 const ENTERPRISE = [
   { ico: "🔐", name: "Credential Vault", desc: "Encrypted API keys with rotation, validation and access policies." },
@@ -809,6 +819,10 @@ function openConfig(id) {
   } else {
     html += f.fields.map((field) => fieldMarkup(field)).join("");
   }
+  if (f.sandbox) {
+    html += f.fields.map((field) => fieldMarkup(field)).join("");
+    html += `<div class="field-hint" id="sandboxCapabilities">Loading Nebius Sandbox capabilities…</div>`;
+  }
 
   if (f.goal) {
     html += `<label>Goal / task for your agent</label>
@@ -836,6 +850,25 @@ function openConfig(id) {
     $("cfgProvider").onchange = () => { renderProviderFields(f); restoreCreds(f); };
   }
   restoreCreds(f);
+  if (f.sandbox) {
+    fetch("/api/sandbox/capabilities")
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((data) => {
+        const capabilityBox = $("sandboxCapabilities");
+        if (capabilityBox && current === f) {
+          capabilityBox.innerHTML = `<b>Platform capabilities</b><br />${esc(data.provider)}<br />
+            ${esc(data.image)} · ${esc(data.networking)} · ${esc(data.persistence)}<br />
+            ${Number(data.timeout_seconds)}s execution limit · ${Number(data.max_output_bytes).toLocaleString()}-byte output cap`;
+        }
+      })
+      .catch((error) => {
+        const capabilityBox = $("sandboxCapabilities");
+        if (capabilityBox && current === f) capabilityBox.textContent = `Could not load sandbox capabilities: ${error.message}`;
+      });
+  }
 
   if (f.goal && $("cfgMic")) { $("cfgMic").onclick = () => toggleVoice(); }
 
@@ -882,8 +915,39 @@ async function validateConfig() {
   $("mErr").textContent = "";
   $("mStatus").className = "m-status";
 
+  if (f.sandbox) {
+    const prov = data.provider || "openai";
+    for (const field of providerFields(prov).filter((x) => x.required)) {
+      if (!data[field.name]) { $("mErr").textContent = `${field.label} is required.`; return; }
+    }
+    for (const field of f.fields) {
+      if (field.required && !data[field.name]) { $("mErr").textContent = `${field.label} is required.`; return; }
+    }
+    const llmBody = { provider: prov, provider_api_key: data.provider_api_key || "",
+      model: data.model || providerModel(prov), base_url: data.base_url || "" };
+    if (prov === "nebius") llmBody.nebius_api_key = data.nebius_api_key;
+    else if (prov === "openai") llmBody.openai_api_key = data.openai_api_key;
+    if (!(await validateProviderKey(prov, llmBody))) return;
+    $("mStatus").textContent = "Checking Nebius Sandbox access and Python image…";
+    try {
+      const response = await fetch("/api/sandbox/check", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sandbox_api_key: data.sandbox_api_key,
+          sandbox_project_id: data.sandbox_project_id,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
+      $("mStatus").className = "m-status ok";
+      $("mStatus").textContent = `Sandbox verified · Python ${result.python_version} · networking disabled · disposable run.`;
+      $("mStart").disabled = false;
+    } catch (error) {
+      $("mStatus").className = "m-status bad";
+      $("mStatus").textContent = "Sandbox validation failed: " + (error.message || error);
+    }
   // LLM features validate the *selected* provider's key live.
-  if (f.llm) {
+  } else if (f.llm) {
     const prov = data.provider || "openai";
     for (const field of providerFields(prov).filter((x) => x.required)) {
       if (!data[field.name]) { $("mErr").textContent = `${field.label} is required.`; return; }
@@ -936,6 +1000,23 @@ function activate() {
   if (!f) return;
   saveCreds();
   const data = collect();
+
+  if (f.sandbox) {
+    try {
+      sessionStorage.setItem("bazai.sandbox.codegen", JSON.stringify({
+        provider: data.provider || "openai",
+        openai_api_key: data.openai_api_key || "",
+        nebius_api_key: data.nebius_api_key || "",
+        provider_api_key: data.provider_api_key || "",
+        base_url: data.base_url || "",
+        model: data.model || providerModel(data.provider || "openai"),
+        sandbox_api_key: data.sandbox_api_key || "",
+        sandbox_project_id: data.sandbox_project_id || "",
+      }));
+    } catch (e) { /* the workspace still lets the user paste the credentials */ }
+    window.location.href = "/codegen";
+    return;
+  }
 
   // RAG Engine / Knowledge Base open the Knowledge Hub workspace, handing off
   // the Nebius Token Factory credentials (session-scoped).
