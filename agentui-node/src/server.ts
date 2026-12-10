@@ -61,6 +61,12 @@ import {
   MAX_CHARS,
   OVERLAP_CHARS,
   VectorIndex,
+  SparseIndex,
+  hybridSearch,
+  SEARCH_MODES,
+  FUSIONS,
+  DEFAULT_SEARCH_MODE,
+  DEFAULT_FUSION,
   answerQuestion,
   buildOkfZip,
   embedTexts,
@@ -76,6 +82,22 @@ import {
   type OcrResult,
 } from "./ocr_engine.js";
 import { dig, loadCatalog, refresh as refreshCatalog } from "./model_registry.js";
+import {
+  evaluate as securityEvaluate,
+  policy as securityPolicy,
+  scanMatches as securityScanMatches,
+  scanText as securityScanText,
+  scanValue as securityScanValue,
+} from "./security_gateway.js";
+import {
+  buildChoiceRequest as decisionBuildChoice,
+  buildPredicateRequest as decisionBuildPredicate,
+  buildScoreRequest as decisionBuildScore,
+  callDecisionsApi as decisionCallApi,
+  evaluate as decisionEvaluate,
+  meta as decisionMeta,
+  route as decisionRoute,
+} from "./decision_engine.js";
 import {
   DEFAULT_CLASSES as VISION_DEFAULT_CLASSES,
   ULTRALYTICS_MODEL,
@@ -146,6 +168,7 @@ const RAG_BUNDLES = new Map<
     name: string;
     chunks: Chunk[];
     index: VectorIndex;
+    sparse: SparseIndex;
     embedding_model: string;
     dimensions: number;
     sources: string[];
@@ -568,6 +591,8 @@ async function ragIngest(body: any): Promise<any> {
 
   const index = new VectorIndex();
   index.add(vectors, chunks);
+  const sparse = new SparseIndex(); // BM25 half of hybrid retrieval
+  sparse.add(chunks);
   const bundleId = crypto.randomBytes(6).toString("hex");
   const sources = [...new Set(chunks.map((c) => c.source))].sort();
   const dimensions = vectors[0]?.length ?? 0;
@@ -575,6 +600,7 @@ async function ragIngest(body: any): Promise<any> {
     name: sources.join(", ").slice(0, 120),
     chunks,
     index,
+    sparse,
     embedding_model: embeddingModel,
     dimensions,
     sources,
@@ -607,6 +633,8 @@ async function ragQuery(body: any): Promise<any> {
 
   const chatModel = (body.chat_model || "").trim() || NEBIUS_CHAT_MODEL;
   const topK = Math.max(1, Math.min(Number(body.top_k) || 5, 20));
+  const mode = String(body.search_mode || DEFAULT_SEARCH_MODE).trim().toLowerCase();
+  const fusion = String(body.fusion || DEFAULT_FUSION).trim().toLowerCase();
   let queryVector: number[];
   try {
     queryVector = (await embedTexts(client, bundle.embedding_model, [question]))[0];
@@ -614,9 +642,29 @@ async function ragQuery(body: any): Promise<any> {
     return { ok: false, error: `Embedding failed: ${String(e.message ?? e).slice(0, 300)}` };
   }
 
-  const matches = bundle.index.search(queryVector, topK);
-  const result = await answerQuestion(client, chatModel, question, matches);
-  return { ok: result.status !== "error", top_k: topK, retrieved: matches.length, ...result };
+  const matches = hybridSearch(bundle.index, bundle.sparse, queryVector, question, topK, mode, fusion);
+  // Security gateway: scan retrieved passages for indirect prompt injection.
+  const security = securityScanMatches(matches);
+  let finalMatches = matches;
+  let quarantined = 0;
+  if (body.quarantine && Number(security.blocked) > 0) {
+    const blocked = new Set((security.chunks as Array<Record<string, unknown>>)
+      .filter((c) => c.action === "block")
+      .map((c) => c.index as number));
+    quarantined = blocked.size;
+    finalMatches = matches.filter((_, index) => !blocked.has(index));
+  }
+  const result = await answerQuestion(client, chatModel, question, finalMatches);
+  return {
+    ok: result.status !== "error",
+    top_k: topK,
+    search_mode: mode,
+    fusion,
+    retrieved: finalMatches.length,
+    security,
+    quarantined,
+    ...result,
+  };
 }
 
 function ragBundlesList(): any {
@@ -1140,6 +1188,16 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, ocrBackendInfo());
     return;
   }
+  if (req.method === "GET" && p === "/api/rag/search/modes") {
+    // Report the retrieval modes and hybrid fusion strategies available.
+    sendJson(res, {
+      modes: [...SEARCH_MODES],
+      fusions: [...FUSIONS],
+      default_mode: DEFAULT_SEARCH_MODE,
+      default_fusion: DEFAULT_FUSION,
+    });
+    return;
+  }
   if (req.method === "POST" && p === "/api/rag/ingest") {
     sendJson(res, await ragIngest(await readBody(req)));
     return;
@@ -1298,6 +1356,84 @@ const server = http.createServer(async (req, res) => {
       });
       res.end(body);
     } catch (e) { sendWalletError(res, e); }
+    return;
+  }
+  if (req.method === "GET" && p === "/security") {
+    // The Security Gateway workspace: injection detection and tool-poisoning defence.
+    serveStatic(res, "security.html");
+    return;
+  }
+  if (req.method === "GET" && p === "/api/security/policy") {
+    // Describe the detector: pattern names, severities and the active policy.
+    sendJson(res, { ok: true, ...securityPolicy() });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/security/scan") {
+    // Scan one piece of text for prompt-injection patterns.
+    const b = await readBody(req);
+    sendJson(res, { ok: true, ...securityScanText(String(b.text || "")) });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/security/inspect") {
+    // Scan every string inside a JSON-like value (tool schema or tool output).
+    const b = await readBody(req);
+    sendJson(res, { ok: true, ...securityScanValue(b.value) });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/security/evaluate") {
+    // Evaluate a tool/output payload and return the gateway decision.
+    const b = await readBody(req);
+    const payload: Record<string, unknown> = {};
+    if (b.tool !== undefined && b.tool !== null) payload.tool = b.tool;
+    if (b.output !== undefined && b.output !== null) payload.output = b.output;
+    if (!Object.keys(payload).length && b.value !== undefined && b.value !== null) payload.value = b.value;
+    sendJson(res, { ok: true, ...securityEvaluate(payload) });
+    return;
+  }
+  if (req.method === "GET" && p === "/decisions") {
+    // The Decision Desk workspace: typed decisions and cost-aware model routing.
+    serveStatic(res, "decisions.html");
+    return;
+  }
+  if (req.method === "GET" && p === "/api/decisions/meta") {
+    // Describe the Decision Desk: decision types, routes, tasks and prices.
+    sendJson(res, { ok: true, ...decisionMeta() });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/decisions/evaluate") {
+    // Evaluate a typed decision (choice / predicate / score).
+    const b = await readBody(req);
+    const text = String(b.input || "").trim();
+    if (!text) { sendJson(res, { ok: false, error: "Input is required" }); return; }
+    if (text.length > 12000) { sendJson(res, { ok: false, error: "Input is too long" }); return; }
+    const kind = String(b.type || "choice").trim().toLowerCase();
+    try {
+      if (b.live && String(b.api_key || "").trim()) {
+        const payload = kind === "predicate"
+          ? decisionBuildPredicate(text, String(b.instructions || ""), b.model)
+          : kind === "score"
+            ? decisionBuildScore(text, b.model)
+            : decisionBuildChoice(text, b.options, b.model);
+        const response = await decisionCallApi(payload, String(b.api_key), b.base_url ? String(b.base_url) : undefined);
+        const answer = ((response.answers as any[]) || [{}])[0];
+        sendJson(res, { ok: true, mode: "live", result: answer });
+        return;
+      }
+      sendJson(res, { ok: true, ...decisionEvaluate(kind, text, b.options, b.instructions) });
+    } catch (e: any) {
+      sendJson(res, { ok: false, error: String(e.message ?? e).slice(0, 300) });
+    }
+    return;
+  }
+  if (req.method === "POST" && p === "/api/decisions/route") {
+    // Route a prompt to the cheapest allowed model and estimate the cost.
+    const b = await readBody(req);
+    try {
+      sendJson(res, { ok: true, ...decisionRoute(
+        String(b.task || "summary").trim().toLowerCase(), String(b.prompt || ""), Number(b.output_tokens) || 300) });
+    } catch (e: any) {
+      sendJson(res, { ok: false, error: String(e.message ?? e).slice(0, 300) });
+    }
     return;
   }
 

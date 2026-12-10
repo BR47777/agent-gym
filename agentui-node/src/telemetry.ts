@@ -23,7 +23,7 @@ import { resourceFromAttributes } from "@opentelemetry/resources";
 // does not accept the JSON encoding), so the exporter is the *proto* variant.
 export const AGENT_LENS_DEFAULT_ENDPOINT = "https://trace.wandb.ai/agents/otel/v1/traces";
 export const SERVICE_NAME = "bazai-agent-paradise";
-export const SERVICE_VERSION = "1.5.0";
+export const SERVICE_VERSION = "1.7.0";
 
 // The Bazai metadata contract. Keep these names stable even if the agent
 // framework underneath changes.

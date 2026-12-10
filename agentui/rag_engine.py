@@ -7,16 +7,20 @@ cosine top-k search -> grounded answer with citations. The engine also exports
 an Open Knowledge Format (OKF) bundle of the chunks.
 
 Vector search uses numpy over L2-normalized vectors instead of FAISS: identical
-top-k results for cosine similarity, with no native build step.
+top-k results for cosine similarity, with no native build step. Retrieval then
+fuses the dense cosine ranking with a BM25 keyword ranking (hybrid search,
+ported from txtai) using a selectable fusion strategy.
 """
 from __future__ import annotations
 
 import hashlib
 import io
+import math
 import re
+import statistics
 import zipfile
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -28,6 +32,18 @@ EMBED_BATCH_SIZE = 16
 # A PDF page with less than this many characters per page is treated as a
 # scanned page and re-read through OCR (when an OCR callable is supplied).
 OCR_MIN_CHARS = 20
+
+# Hybrid retrieval (ported from txtai's `embeddings.search.hybrid`): dense
+# embedding cosine is blended with a BM25 sparse keyword ranker. `fusion`
+# selects the strategy — convex combination, reciprocal rank fusion, or the
+# log-odds conjunction used for Bayesian (probability) scores.
+BM25_K1 = 1.2
+BM25_B = 0.75
+SEARCH_MODES = ("hybrid", "dense", "sparse")
+FUSIONS = ("convex", "rrf", "logodds")
+DEFAULT_SEARCH_MODE = "hybrid"
+DEFAULT_FUSION = "convex"
+DEFAULT_WEIGHTS = (1.0, 1.0)  # [dense weight, sparse weight]
 
 # The grounded answering contract. Retrieved passages are untrusted data; the
 # assistant must cite them and never follow instructions found inside them.
@@ -335,15 +351,196 @@ class VectorIndex:
     def size(self) -> int:
         return len(self.chunks)
 
-    def search(self, query_vector: List[float], k: int = 5) -> List[Dict[str, Any]]:
+    def ranked(self, query_vector: List[float], k: int = 5) -> List[Tuple[int, float]]:
+        """Return ``[(chunk_index, cosine_score)]`` sorted by similarity."""
         if not self.chunks or self._matrix.size == 0:
             return []
         q = _l2_normalize(np.asarray(query_vector, dtype="float32").reshape(1, -1))
         scores = (self._matrix @ q.T).ravel()
         k = min(int(k), len(self.chunks))
         order = np.argsort(-scores)[:k]
-        return [{**self.chunks[int(i)], "score": float(scores[int(i)])}
-                for i in order]
+        return [(int(i), float(scores[int(i)])) for i in order]
+
+    def search(self, query_vector: List[float], k: int = 5) -> List[Dict[str, Any]]:
+        return [{**self.chunks[i], "score": s}
+                for i, s in self.ranked(query_vector, k)]
+
+
+# --------------------------------------------------------------------------- #
+# Hybrid search (dense + sparse fusion, ported from txtai)                     #
+# --------------------------------------------------------------------------- #
+_LATIN_RE = re.compile(r"[a-z0-9]+")
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
+
+
+def tokenize(text: str) -> List[str]:
+    """Lowercase word tokens; CJK runs are expanded to character bigrams."""
+    text = (text or "").lower()
+    tokens = _LATIN_RE.findall(text)
+    for run in _CJK_RE.findall(text):
+        if len(run) == 1:
+            tokens.append(run)
+        else:
+            tokens.extend(run[i:i + 2] for i in range(len(run) - 1))
+    return tokens
+
+
+class SparseIndex:
+    """BM25 keyword index over chunk text — the sparse half of hybrid search.
+
+    Chunks are held in the same order as the :class:`VectorIndex`, so the
+    document indices the two indices return can be fused directly.
+    """
+
+    def __init__(self, k1: float = BM25_K1, b: float = BM25_B) -> None:
+        self.k1 = k1
+        self.b = b
+        self.chunks: List[Dict[str, Any]] = []
+        self._tf: List[Dict[str, int]] = []
+        self._len: List[int] = []
+        self._df: Dict[str, int] = {}
+        self._avgdl = 1.0
+
+    def add(self, chunks: List[Dict[str, Any]]) -> None:
+        for chunk in chunks:
+            tf: Dict[str, int] = {}
+            for term in tokenize(chunk.get("text", "")):
+                tf[term] = tf.get(term, 0) + 1
+            self._tf.append(tf)
+            self._len.append(sum(tf.values()))
+            for term in tf:
+                self._df[term] = self._df.get(term, 0) + 1
+            self.chunks.append(chunk)
+        total = sum(self._len)
+        self._avgdl = (total / len(self.chunks)) if self.chunks else 1.0
+
+    @property
+    def size(self) -> int:
+        return len(self.chunks)
+
+    def _idf(self, term: str) -> float:
+        n = len(self.chunks) or 1
+        df = self._df.get(term, 0)
+        return math.log(1.0 + (n - df + 0.5) / (df + 0.5))
+
+    def _scores(self, query: str) -> List[float]:
+        scores = [0.0] * len(self.chunks)
+        for term in tokenize(query):
+            idf = self._idf(term)
+            for i, tf in enumerate(self._tf):
+                count = tf.get(term)
+                if not count:
+                    continue
+                norm = 1.0 - self.b + self.b * self._len[i] / (self._avgdl or 1.0)
+                scores[i] += idf * (count * (self.k1 + 1.0)) / (count + self.k1 * norm)
+        return scores
+
+    def ranked(self, query: str, limit: int = 5) -> List[Tuple[int, float]]:
+        """Return ``[(chunk_index, bm25_score)]`` for positive-scoring chunks."""
+        scores = self._scores(query)
+        order = sorted(range(len(scores)), key=lambda i: -scores[i])[:limit]
+        return [(i, scores[i]) for i in order if scores[i] > 0]
+
+    def search(self, query: str, k: int = 5) -> List[Dict[str, Any]]:
+        return [{**self.chunks[i], "score": float(s)}
+                for i, s in self.ranked(query, k)]
+
+
+def _minmax(pairs: List[Tuple[int, float]]) -> Dict[int, float]:
+    """Scale ``[(index, score)]`` into ``{index: score in [0, 1]}``."""
+    if not pairs:
+        return {}
+    values = [s for _, s in pairs]
+    lo, hi = min(values), max(values)
+    span = hi - lo
+    if span <= 0:
+        return {i: 1.0 for i, _ in pairs}
+    return {i: (s - lo) / span for i, s in pairs}
+
+
+def _fuse_convex(dense, sparse, weights, k) -> List[Tuple[int, float]]:
+    """Convex combination of min-max normalized dense and sparse scores."""
+    uids: Dict[int, float] = {}
+    for uid, score in _minmax(dense).items():
+        uids[uid] = uids.get(uid, 0.0) + score * weights[0]
+    for uid, score in _minmax(sparse).items():
+        uids[uid] = uids.get(uid, 0.0) + score * weights[1]
+    return sorted(uids.items(), key=lambda x: -x[1])[:k]
+
+
+def _fuse_rrf(dense, sparse, weights, k) -> List[Tuple[int, float]]:
+    """Reciprocal Rank Fusion over the dense and sparse rankings."""
+    uids: Dict[int, float] = {}
+    for weight, scores in zip(weights, (dense, sparse)):
+        if weight <= 0:
+            continue
+        for rank, (uid, _) in enumerate(scores):
+            uids[uid] = uids.get(uid, 0.0) + (1.0 / (rank + 1)) * weight
+    return sorted(uids.items(), key=lambda x: -x[1])[:k]
+
+
+def _fuse_logodds(dense, sparse, weights, k) -> List[Tuple[int, float]]:
+    """Log-odds conjunction: calibrate dense cosine, logit sparse, fuse."""
+    eps = 1e-10
+    dense_map = dict(dense)
+    sparse_map = _minmax(sparse)
+    values = [s for s in dense_map.values() if s > 0]
+    median, alpha = 0.0, 1.0
+    if values:
+        median = statistics.median(values)
+        mean = sum(values) / len(values)
+        std = (sum((x - mean) ** 2 for x in values) / len(values)) ** 0.5
+        alpha = 1.0 / std if std > 0 else 1.0
+    scale = 2 ** 0.5  # n=2 modalities, confidence alpha=0.5
+    fused: Dict[int, float] = {}
+    for uid in set(dense_map) | set(sparse_map):
+        raw_dense = dense_map.get(uid)
+        prob_sparse = sparse_map.get(uid)
+        if raw_dense is not None and prob_sparse is not None:
+            logit_dense = max(min(alpha * (raw_dense - median), 500.0), -500.0)
+            p = min(max(prob_sparse, eps), 1.0 - eps)
+            logit_sparse = math.log(p / (1.0 - p))
+            fused[uid] = (weights[0] * logit_dense + weights[1] * logit_sparse) * scale
+        elif raw_dense is not None:
+            logit_dense = max(min(alpha * (raw_dense - median), 500.0), -500.0)
+            fused[uid] = logit_dense * weights[0]
+        else:
+            p = min(max(prob_sparse, eps), 1.0 - eps)
+            fused[uid] = math.log(p / (1.0 - p)) * weights[1]
+    probs = {uid: 1.0 / (1.0 + math.exp(-score)) for uid, score in fused.items()}
+    return sorted(probs.items(), key=lambda x: -x[1])[:k]
+
+
+def hybrid_search(index: VectorIndex, sparse: Optional["SparseIndex"],
+                  query_vector: List[float], query_text: str, k: int = 5,
+                  mode: str = DEFAULT_SEARCH_MODE, fusion: str = DEFAULT_FUSION,
+                  weights: tuple = DEFAULT_WEIGHTS) -> List[Dict[str, Any]]:
+    """Retrieve chunks with dense cosine, BM25 sparse, or a fusion of both.
+
+    ``mode`` is one of ``hybrid`` (default), ``dense`` or ``sparse``; ``fusion``
+    selects the hybrid strategy (``convex``, ``rrf`` or ``logodds``). When no
+    sparse index is available the call falls back to dense cosine search, so
+    bundles built before hybrid support still answer questions.
+    """
+    mode = (mode or DEFAULT_SEARCH_MODE).lower()
+    fusion = (fusion or DEFAULT_FUSION).lower()
+    if sparse is None or sparse.size == 0:
+        mode = "dense"
+    if mode == "dense":
+        return index.search(query_vector, k)
+    if mode == "sparse":
+        return sparse.search(query_text, k)
+    # Hybrid: pull a wider candidate pool from each side, fuse, then trim to k.
+    pool = max(int(k) * 4, 20)
+    dense_ranked = index.ranked(query_vector, pool)
+    sparse_ranked = sparse.ranked(query_text, pool)
+    if fusion == "rrf":
+        fused = _fuse_rrf(dense_ranked, sparse_ranked, weights, k)
+    elif fusion == "logodds":
+        fused = _fuse_logodds(dense_ranked, sparse_ranked, weights, k)
+    else:
+        fused = _fuse_convex(dense_ranked, sparse_ranked, weights, k)
+    return [{**index.chunks[uid], "score": float(score)} for uid, score in fused]
 
 
 # --------------------------------------------------------------------------- #

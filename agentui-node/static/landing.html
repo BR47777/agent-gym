@@ -385,8 +385,18 @@ const FEATURES = [
   { id: "agent-monitoring", ico: "📈", name: "Agent Monitoring", provides: "Logs, metrics and traces",
     creds: "Optional", live: true, fields: [
       { name: "braintrust_api_key", label: "Braintrust key (optional)", type: "password", placeholder: "sk_...", required: false }] },
-  { id: "agent-security", ico: "🛡️", name: "Agent Security", provides: "Identity, access and policies",
-    creds: "Security configuration", live: true, fields: [] },
+  { id: "agent-security", ico: "🛡️", name: "Security Gateway", provides: "Prompt-injection & tool-poisoning defence",
+    creds: "No key required", live: true, security: true, fields: [
+      { name: "scan_sample", label: "Sample to start from", type: "select", required: false,
+        options: ["clean", "instruction_override", "tool_poisoning"],
+        hint: "Opens the gateway: scan untrusted text, tool schemas and tool outputs for injections." }] },
+  { id: "decision-desk", ico: "🧮", name: "Decision Desk", provides: "Typed decisions & model routing",
+    creds: "Optional key for live mode", live: true, decision: true, fields: [
+      { name: "default_type", label: "Default decision type", type: "select", required: false,
+        options: ["choice", "predicate", "score"],
+        hint: "Typed decisions (choice / predicate / score) plus cost-aware model routing." },
+      { name: "api_key", label: "Decisions API key (optional)", type: "password", placeholder: "sk-...", required: false,
+        hint: "Leave blank to run the deterministic local evaluator." }] },
   { id: "agent-quarantine", ico: "☣️", name: "Agent Quarantine", provides: "Isolate suspicious agents",
     creds: "Security configuration", live: true, fields: [] },
   { id: "agent-wallet", ico: "👛", name: "Agent Wallet", provides: "Payment trust: approvals, policy, evidence",
@@ -403,8 +413,8 @@ const FEATURES = [
       { name: "cloud_credentials", label: "Cloud credentials", type: "password", placeholder: "access key / token", required: true }] },
 ];
 
-const CHIPS = ["ai-agent-builder", "multi-agent-swarms", "knowledge-base", "vision-language", "mcp-marketplace",
-  "voice-agents", "agent-security", "agent-monitoring", "deployment-center"];
+const CHIPS = ["ai-agent-builder", "multi-agent-swarms", "knowledge-base", "vision-language", "decision-desk",
+  "agent-security", "voice-agents", "agent-monitoring", "deployment-center"];
 
 const ENTERPRISE = [
   { ico: "🔐", name: "Credential Vault", desc: "Encrypted API keys with rotation, validation and access policies." },
@@ -700,6 +710,31 @@ function activate() {
       }));
     } catch (e) { /* the console still works without it */ }
     window.location.href = "/wallet";
+    return;
+  }
+
+  // Security Gateway opens the injection-defence workspace, handing off the
+  // sample to start from (session-scoped).
+  if (f.security) {
+    try {
+      sessionStorage.setItem("bazai.security", JSON.stringify({
+        scan_sample: data.scan_sample || "clean",
+      }));
+    } catch (e) { /* the workspace still works without it */ }
+    window.location.href = "/security";
+    return;
+  }
+
+  // Decision Desk opens the typed-decision workspace, handing off the default
+  // decision type and an optional live-mode key (session-scoped).
+  if (f.decision) {
+    try {
+      sessionStorage.setItem("bazai.decisions", JSON.stringify({
+        default_type: data.default_type || "choice",
+        api_key: data.api_key || "",
+      }));
+    } catch (e) { /* the workspace still works without it */ }
+    window.location.href = "/decisions";
     return;
   }
 

@@ -56,7 +56,8 @@ test("token round trip", () => {
 test("token rejects tampering and wrong secret", () => {
   const token = createSignedIdentityToken({ subject: "shopper" });
   const [head, payload, sig] = token.split(".");
-  assert.equal(verifySignedIdentityToken(`${head}.${payload}.${sig.slice(0, -1)}x`), null);
+  const tampered = sig.slice(0, -1) + (sig.endsWith("x") ? "y" : "x");
+  assert.equal(verifySignedIdentityToken(`${head}.${payload}.${tampered}`), null);
   assert.equal(verifySignedIdentityToken(token, { secret: "a-different-secret" }), null);
 });
 

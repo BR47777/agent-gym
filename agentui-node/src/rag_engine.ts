@@ -8,7 +8,9 @@
  *
  * Cosine similarity is computed directly over L2-normalized vectors (no native
  * vector index required), and the OKF bundle is written as a minimal deflate
- * ZIP so no archiving dependency is needed.
+ * ZIP so no archiving dependency is needed. Retrieval fuses the dense cosine
+ * ranking with a BM25 keyword ranking (hybrid search, ported from txtai) using
+ * a selectable fusion strategy.
  */
 import crypto from "node:crypto";
 import zlib from "node:zlib";
@@ -26,6 +28,20 @@ export const EMBED_BATCH_SIZE = 16;
 // A PDF page with less than this many characters per page is treated as a
 // scanned page and re-read through OCR (when an OCR callable is supplied).
 export const OCR_MIN_CHARS = 20;
+
+// Hybrid retrieval (ported from txtai's `embeddings.search.hybrid`): dense
+// embedding cosine is blended with a BM25 sparse keyword ranker. `fusion`
+// selects the strategy — convex combination, reciprocal rank fusion, or the
+// log-odds conjunction used for Bayesian (probability) scores.
+export const BM25_K1 = 1.2;
+export const BM25_B = 0.75;
+export const SEARCH_MODES = ["hybrid", "dense", "sparse"] as const;
+export const FUSIONS = ["convex", "rrf", "logodds"] as const;
+export const DEFAULT_SEARCH_MODE = "hybrid";
+export const DEFAULT_FUSION = "convex";
+export const DEFAULT_WEIGHTS: [number, number] = [1.0, 1.0]; // [dense, sparse]
+
+export type Ranked = Array<[number, number]>;
 
 export type OcrCallable = (data: Buffer, filename: string) => Promise<OcrResult>;
 
@@ -334,14 +350,214 @@ export class VectorIndex {
     return this.chunks.length;
   }
 
-  search(queryVector: number[], k = 5): Chunk[] {
+  ranked(queryVector: number[], k = 5): Ranked {
     if (!this.chunks.length || !this.rows.length) return [];
     const q = l2Normalize(queryVector);
     const scored = this.rows.map((row, i) => ({ i, score: dot(row, q) }));
     scored.sort((a, b) => b.score - a.score);
     const top = Math.min(Math.max(1, Math.floor(k)), this.chunks.length);
-    return scored.slice(0, top).map(({ i, score }) => ({ ...this.chunks[i], score }));
+    return scored.slice(0, top).map(({ i, score }) => [i, score] as [number, number]);
   }
+
+  search(queryVector: number[], k = 5): Chunk[] {
+    return this.ranked(queryVector, k).map(([i, score]) => ({ ...this.chunks[i], score }));
+  }
+}
+
+// --------------------------------------------------------------------------- //
+// Hybrid search (dense + sparse fusion, ported from txtai)                     //
+// --------------------------------------------------------------------------- //
+const LATIN_RE = /[a-z0-9]+/g;
+const CJK_RE = /[\u4e00-\u9fff]+/g;
+
+/** Lowercase word tokens; CJK runs are expanded to character bigrams. */
+export function tokenize(text: string): string[] {
+  const lower = (text || "").toLowerCase();
+  const tokens: string[] = lower.match(LATIN_RE) || [];
+  const runs = lower.match(CJK_RE) || [];
+  for (const run of runs) {
+    if (run.length === 1) {
+      tokens.push(run);
+    } else {
+      for (let i = 0; i < run.length - 1; i++) tokens.push(run.slice(i, i + 2));
+    }
+  }
+  return tokens;
+}
+
+/**
+ * BM25 keyword index over chunk text — the sparse half of hybrid search.
+ *
+ * Chunks are held in the same order as the {@link VectorIndex}, so the document
+ * indices the two indices return can be fused directly.
+ */
+export class SparseIndex {
+  chunks: Chunk[] = [];
+  private k1: number;
+  private b: number;
+  private tf: Array<Map<string, number>> = [];
+  private len: number[] = [];
+  private df = new Map<string, number>();
+  private avgdl = 1.0;
+
+  constructor(k1 = BM25_K1, b = BM25_B) {
+    this.k1 = k1;
+    this.b = b;
+  }
+
+  add(chunks: Chunk[]): void {
+    for (const chunk of chunks) {
+      const freq = new Map<string, number>();
+      for (const term of tokenize(chunk.text || "")) freq.set(term, (freq.get(term) || 0) + 1);
+      this.tf.push(freq);
+      this.len.push([...freq.values()].reduce((a, b) => a + b, 0));
+      for (const term of freq.keys()) this.df.set(term, (this.df.get(term) || 0) + 1);
+      this.chunks.push(chunk);
+    }
+    const total = this.len.reduce((a, b) => a + b, 0);
+    this.avgdl = this.chunks.length ? total / this.chunks.length : 1.0;
+  }
+
+  get size(): number {
+    return this.chunks.length;
+  }
+
+  private idf(term: string): number {
+    const n = this.chunks.length || 1;
+    const df = this.df.get(term) || 0;
+    return Math.log(1.0 + (n - df + 0.5) / (df + 0.5));
+  }
+
+  private scores(query: string): number[] {
+    const scores = new Array(this.chunks.length).fill(0) as number[];
+    for (const term of tokenize(query)) {
+      const idf = this.idf(term);
+      for (let i = 0; i < this.tf.length; i++) {
+        const count = this.tf[i].get(term);
+        if (!count) continue;
+        const norm = 1.0 - this.b + (this.b * this.len[i]) / (this.avgdl || 1.0);
+        scores[i] += (idf * (count * (this.k1 + 1.0))) / (count + this.k1 * norm);
+      }
+    }
+    return scores;
+  }
+
+  /** Return `[[chunkIndex, bm25Score]]` for positive-scoring chunks. */
+  ranked(query: string, limit = 5): Ranked {
+    const scores = this.scores(query);
+    const order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]).slice(0, limit);
+    return order.filter((i) => scores[i] > 0).map((i) => [i, scores[i]] as [number, number]);
+  }
+
+  search(query: string, k = 5): Chunk[] {
+    return this.ranked(query, k).map(([i, score]) => ({ ...this.chunks[i], score }));
+  }
+}
+
+function minmax(pairs: Ranked): Map<number, number> {
+  const out = new Map<number, number>();
+  if (!pairs.length) return out;
+  const values = pairs.map(([, s]) => s);
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo;
+  for (const [i, s] of pairs) out.set(i, span <= 0 ? 1.0 : (s - lo) / span);
+  return out;
+}
+
+function fuseConvex(dense: Ranked, sparse: Ranked, weights: [number, number], k: number): Ranked {
+  const uids = new Map<number, number>();
+  for (const [uid, score] of minmax(dense)) uids.set(uid, (uids.get(uid) || 0) + score * weights[0]);
+  for (const [uid, score] of minmax(sparse)) uids.set(uid, (uids.get(uid) || 0) + score * weights[1]);
+  return [...uids.entries()].sort((a, b) => b[1] - a[1]).slice(0, k);
+}
+
+function fuseRrf(dense: Ranked, sparse: Ranked, weights: [number, number], k: number): Ranked {
+  const uids = new Map<number, number>();
+  const lists: Ranked[] = [dense, sparse];
+  for (let v = 0; v < lists.length; v++) {
+    if (weights[v] <= 0) continue;
+    lists[v].forEach(([uid], rank) => {
+      uids.set(uid, (uids.get(uid) || 0) + (1.0 / (rank + 1)) * weights[v]);
+    });
+  }
+  return [...uids.entries()].sort((a, b) => b[1] - a[1]).slice(0, k);
+}
+
+function fuseLogodds(dense: Ranked, sparse: Ranked, weights: [number, number], k: number): Ranked {
+  const eps = 1e-10;
+  const denseMap = new Map<number, number>(dense);
+  const sparseMap = minmax(sparse);
+  const values = [...denseMap.values()].filter((s) => s > 0);
+  let median = 0.0;
+  let alpha = 1.0;
+  if (values.length) {
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+    const std = Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length);
+    alpha = std > 0 ? 1.0 / std : 1.0;
+  }
+  const scale = Math.sqrt(2); // n=2 modalities, confidence alpha=0.5
+  const fused = new Map<number, number>();
+  for (const uid of new Set<number>([...denseMap.keys(), ...sparseMap.keys()])) {
+    const rawDense = denseMap.get(uid);
+    const probSparse = sparseMap.get(uid);
+    if (rawDense !== undefined && probSparse !== undefined) {
+      const logitDense = clamp(alpha * (rawDense - median), -500, 500);
+      const p = clamp(probSparse, eps, 1 - eps);
+      const logitSparse = Math.log(p / (1 - p));
+      fused.set(uid, (weights[0] * logitDense + weights[1] * logitSparse) * scale);
+    } else if (rawDense !== undefined) {
+      fused.set(uid, clamp(alpha * (rawDense - median), -500, 500) * weights[0]);
+    } else {
+      const p = clamp(probSparse as number, eps, 1 - eps);
+      fused.set(uid, Math.log(p / (1 - p)) * weights[1]);
+    }
+  }
+  const probs: Ranked = [...fused.entries()].map(([uid, s]) => [uid, 1 / (1 + Math.exp(-s))]);
+  return probs.sort((a, b) => b[1] - a[1]).slice(0, k);
+}
+
+function clamp(value: number, lo: number, hi: number): number {
+  return Math.max(Math.min(value, hi), lo);
+}
+
+/**
+ * Retrieve chunks with dense cosine, BM25 sparse, or a fusion of both.
+ *
+ * `mode` is one of `hybrid` (default), `dense` or `sparse`; `fusion` selects the
+ * hybrid strategy (`convex`, `rrf` or `logodds`). When no sparse index is
+ * available the call falls back to dense cosine search, so bundles built before
+ * hybrid support still answer questions.
+ */
+export function hybridSearch(
+  index: VectorIndex,
+  sparse: SparseIndex | null | undefined,
+  queryVector: number[],
+  queryText: string,
+  k = 5,
+  mode: string = DEFAULT_SEARCH_MODE,
+  fusion: string = DEFAULT_FUSION,
+  weights: [number, number] = DEFAULT_WEIGHTS,
+): Chunk[] {
+  let resolvedMode = (mode || DEFAULT_SEARCH_MODE).toLowerCase();
+  const resolvedFusion = (fusion || DEFAULT_FUSION).toLowerCase();
+  if (!sparse || sparse.size === 0) resolvedMode = "dense";
+  if (resolvedMode === "dense") return index.search(queryVector, k);
+  if (resolvedMode === "sparse") return sparse!.search(queryText, k);
+  // Hybrid: pull a wider candidate pool from each side, fuse, then trim to k.
+  const pool = Math.max(Math.floor(k) * 4, 20);
+  const denseRanked = index.ranked(queryVector, pool);
+  const sparseRanked = sparse!.ranked(queryText, pool);
+  const fused =
+    resolvedFusion === "rrf"
+      ? fuseRrf(denseRanked, sparseRanked, weights, k)
+      : resolvedFusion === "logodds"
+        ? fuseLogodds(denseRanked, sparseRanked, weights, k)
+        : fuseConvex(denseRanked, sparseRanked, weights, k);
+  return fused.map(([uid, score]) => ({ ...index.chunks[uid], score }));
 }
 
 // --------------------------------------------------------------------------- //

@@ -48,8 +48,8 @@ importers:
         specifier: ^1.9.1
         version: 1.13.1
       openai:
-        specifier: ^7.71.0
-        version: 7.71.0(undici@8.14.0)(zod@4.6.7)
+        specifier: ^7.72.0
+        version: 7.72.0(undici@8.14.0)(zod@4.6.7)
       pdf-parse:
         specifier: ^1.1.1
         version: 1.1.4
@@ -905,8 +905,8 @@ packages:
   node-ensure@0.0.0:
     resolution: {integrity: sha512-DRI60hzo2oKN1ma0ckc6nQWlHU69RH6xN0sjQTjMpChPfTYvKZdcQFfdYK2RWbJcKyUizSIy/l8OTGxMAM1QDw==}
 
-  openai@7.71.0:
-    resolution: {integrity: sha512-kvKhj1q0VhpW+hL4ABELLvOrneaWuBQ16gtj+BvjMwz7vSWneZIwoR1Dhah/eEM7wtt9UuoiD6+BoV3tJbG8CA==}
+  openai@7.72.0:
+    resolution: {integrity: sha512-/izgOUJSZyWCQSiQ5rQRVDC2MUUm7cb7+nONaInzetMQ6/XObIXceVcbNUNFqsdCY4rMYqfkpffrfgo8sZv1jg==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       '@aws-sdk/credential-provider-node': '>=3.972.0 <4'
@@ -1830,7 +1830,7 @@ snapshots:
 
   node-ensure@0.0.0: {}
 
-  openai@7.71.0(undici@8.14.0)(zod@4.6.7):
+  openai@7.72.0(undici@8.14.0)(zod@4.6.7):
     optionalDependencies:
       undici: 8.14.0
       zod: 4.6.7

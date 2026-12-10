@@ -113,6 +113,56 @@ def test_answer_question_without_evidence_short_circuits():
 
 
 # --------------------------------------------------------------------------- #
+# Hybrid retrieval (dense + BM25 sparse fusion, ported from txtai)             #
+# --------------------------------------------------------------------------- #
+def _hybrid_index():
+    chunks = [
+        _chunk("The leave policy grants twenty annual leave days.", "a"),
+        _chunk("Expense claims must be filed within thirty days.", "b", page=2),
+        _chunk("Annual performance review happens in December.", "c", page=3),
+    ]
+    # The dense vectors put chunk c closest to the query, but the keyword
+    # "leave" only appears in chunk a — the sparse signal should lift it.
+    vectors = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.8, 0.6, 0.0]]
+    index = rag_engine.VectorIndex()
+    index.add(vectors, chunks)
+    sparse = rag_engine.SparseIndex()
+    sparse.add(chunks)
+    return index, sparse
+
+
+def test_tokenize_expands_cjk_to_bigrams():
+    tokens = rag_engine.tokenize("Leave policy 请假政策")
+    assert "leave" in tokens and "policy" in tokens
+    assert "请假" in tokens and "政策" in tokens
+
+
+def test_sparse_index_ranks_keyword_match_first():
+    _, sparse = _hybrid_index()
+    hits = sparse.search("annual leave days", k=2)
+    assert hits[0]["text"].startswith("The leave policy")
+    assert hits[0]["score"] > 0
+
+
+def test_hybrid_search_supports_every_mode_and_fusion():
+    index, sparse = _hybrid_index()
+    qvec = [0.8, 0.6, 0.0]
+    for mode in rag_engine.SEARCH_MODES:
+        hits = rag_engine.hybrid_search(index, sparse, qvec, "annual leave", 2, mode=mode)
+        assert hits and all("text" in h and "score" in h for h in hits)
+    for fusion in rag_engine.FUSIONS:
+        hits = rag_engine.hybrid_search(index, sparse, qvec, "annual leave", 2,
+                                        mode="hybrid", fusion=fusion)
+        assert 1 <= len(hits) <= 2
+
+
+def test_hybrid_search_falls_back_to_dense_without_sparse():
+    index, _ = _hybrid_index()
+    hits = rag_engine.hybrid_search(index, None, [1.0, 0.0, 0.0], "anything", 1)
+    assert hits[0]["text"].startswith("The leave policy")
+
+
+# --------------------------------------------------------------------------- #
 # OKF bundle export                                                            #
 # --------------------------------------------------------------------------- #
 def test_build_okf_zip_contains_index_and_chunks():

@@ -6,7 +6,7 @@ targeted task for the next round.
 
 Two complete, interchangeable implementations ship in this repo:
 
-- **`agentui/`** — Python · FastAPI + Google ADK + LangChain
+- **`agentui/`** — Python · FastAPI + Google ADK 2.16 + LangChain
 - **`agentui-node/`** — Node/TypeScript · `node:http` + `openai` SDK
 
 Both run the **same** nine brains, carry the **same** state, and expose the **same** web API.
@@ -88,11 +88,13 @@ Agent Gym/
 │   ├── model_registry.py   #   Nebius Token Factory catalog: discover + classify + cache every model
 │   ├── vision_engine.py    #   Vision/VLM: Nebius VLM + Ultralytics VLM-2B → detections, analytics, exports
 │   ├── wallet_engine.py    #   BAZAI Trust Fabric: identity → intent → policy → risk → verification → ledger
-│   ├── app.py              #   FastAPI server (:8000) + SSE + access log + RAG/OCR + models + vision + wallet endpoints
+│   ├── security_gateway.py #   MCP Security Gateway: prompt-injection / tool-poisoning detection + policy
+│   ├── decision_engine.py  #   Decision Desk: typed decisions (choice/predicate/score) + cost-aware model routing
+│   ├── app.py              #   FastAPI server (:8000) + SSE + access log + RAG/OCR + models + vision + wallet + security + decisions endpoints
 │   ├── web/                #   React A2UI renderer (esbuild bundle → static/a2ui-surface.js)
-│   ├── tests/              #   pytest suites (parity, ADK pipeline, A2UI, RAG, OCR, model registry, vision, wallet)
+│   ├── tests/              #   pytest suites (parity, ADK pipeline, A2UI, RAG, OCR, model registry, vision, wallet, security, decisions)
 │   ├── requirements.txt
-│   └── static/             #   landing.html (BAZAI PARADISE marketplace) · index.html (run console) · rag.html (Knowledge Hub) · vision.html (Vision & Language) · wallet.html (Wallet / Trust Fabric) · a2ui-surface.*
+│   └── static/             #   landing.html (BAZAI PARADISE marketplace) · index.html (run console) · rag.html (Knowledge Hub) · vision.html (Vision & Language) · wallet.html (Wallet / Trust Fabric) · security.html (Security Gateway) · decisions.html (Decision Desk) · a2ui-surface.*
 ├── agentui-node/           ← Node/TypeScript implementation
 │   ├── src/gym.ts          #   nine brains + pipeline
 │   ├── src/telemetry.ts    #   Bazai ⇄ CoreWeave Agent Lens + promotion gate
@@ -104,14 +106,18 @@ Agent Gym/
 │   ├── src/model_registry.ts #  Nebius catalog (Node twin): discover + classify + cache
 │   ├── src/vision_engine.ts #   Vision/VLM engine (Node twin): Nebius VLM + Ultralytics VLM-2B
 │   ├── src/wallet_engine.ts #   BAZAI Trust Fabric engine (Node twin)
-│   ├── src/server.ts       #   node:http server (:8787) + SSE + access log + RAG/OCR + models + vision + wallet endpoints
+│   ├── src/security_gateway.ts #  MCP Security Gateway engine (Node twin)
+│   ├── src/decision_engine.ts #   Decision Desk engine (Node twin)
+│   ├── src/server.ts       #   node:http server (:8787) + SSE + access log + RAG/OCR + models + vision + wallet + security + decisions endpoints
 │   ├── test/parity.test.ts #   node:test parity/gate suite (same golden fixtures)
 │   ├── test/rag.test.ts    #   node:test RAG-engine suite
 │   ├── test/ocr.test.ts    #   node:test PaddleOCR-engine suite
 │   ├── test/models.test.ts #   node:test model-registry suite
 │   ├── test/vision.test.ts #   node:test vision-engine suite
 │   ├── test/wallet.test.ts #   node:test wallet/trust-fabric suite
-│   ├── static/             #   landing.html + index.html + rag.html + vision.html + wallet.html + bundled a2ui-surface.*
+│   ├── test/security.test.ts #  node:test security-gateway suite
+│   ├── test/decisions.test.ts # node:test decision-desk suite
+│   ├── static/             #   landing.html + index.html + rag.html + vision.html + wallet.html + security.html + decisions.html + bundled a2ui-surface.*
 │   ├── package.json
 │   └── tsconfig.json
 └── wallet-service/         ← vendored reference copy of the agentic-payment-trust repo (Trust Fabric)
@@ -159,7 +165,8 @@ The Python app runs on **port 8000** (Uvicorn). `/` is the **BAZAI PARADISE land
 *Agent Marketplace + management console* that lays the platform's features out as clickable tiles
 (AI Agent Builder, Agent Marketplace, Multi-Agent Swarms, LangGraph Studio, RAG Engine, Knowledge
 Base, Model Hub, MCP Marketplace, Voice Agents, Image/Video Generation, Code/Browser/Data Agents,
-Agent Memory/Evaluation/Monitoring/Security/Quarantine/Wallet, Deployment Center). Clicking a tile
+Agent Memory/Evaluation/Monitoring, Security Gateway, Decision Desk, Quarantine/Wallet, Deployment
+Center). Clicking a tile
 opens a configuration panel that requests **only** the credentials that feature needs, validates them
 live where possible (`POST /api/keys/check`), and — for LLM-driven features — lets you pick the
 provider (**OpenAI** or **Nebius Token Factory**) before handing
@@ -168,8 +175,13 @@ provider (**OpenAI** or **Nebius Token Factory**) before handing
 `{nebius_api_key, base_url, embedding_model, chat_model}` to the **Knowledge Hub** via
 `sessionStorage["bazai.rag"]` and open `GET /rag`. The **Vision & Language** tile hands
 `{backend, nebius_api_key, base_url, model, ultralytics_api_key}` to the **Vision workspace** via
-`sessionStorage["bazai.vision"]` and opens `GET /vision`. The **run console** is `/console`; the
-Knowledge Hub is `/rag`; the Vision workspace is `/vision`. The landing page also supports **voice
+`sessionStorage["bazai.vision"]` and opens `GET /vision`. The **Security Gateway** tile hands
+`{scan_sample}` to the **Security workspace** via `sessionStorage["bazai.security"]` and opens
+`GET /security`. The **Decision Desk** tile hands `{default_type, api_key}` via
+`sessionStorage["bazai.decisions"]` and opens `GET /decisions`. The **run console** is `/console`; the
+Knowledge Hub is `/rag`; the Vision workspace is `/vision`. Every page — the console and each
+workspace — shares a header nav (Home · Console · Knowledge Hub · Vision · Wallet · Security ·
+Decisions) with the current page marked `aria-current="page"`. The landing page also supports **voice
 input** — a mic button streams your speech to AssemblyAI speech-to-text via `POST /api/stt/token` and
 drops the transcript into the goal box. It is **not** in reload mode, so restart it after any code
 change.
@@ -261,6 +273,8 @@ Both apps expose the same surface:
 | `GET` | `/rag` | **Knowledge Hub** — the RAG workspace (ingest → retrieve → grounded answer → OKF export) |
 | `GET` | `/vision` | **Vision workspace** — the VLM workspace (upload → detect/describe → analytics → YOLO/CSV/JSON export) |
 | `GET` | `/wallet` | **Wallet / Trust Fabric** — the agentic-payment workspace (login → checkout → approval → evidence ledger) |
+| `GET` | `/security` | **Security Gateway** — the MCP-defence workspace (scan text / inspect JSON / evaluate a tool payload) |
+| `GET` | `/decisions` | **Decision Desk** — the typed-decision workspace (choice/predicate/score + cost-aware routing + catalog) |
 | `GET` | `/api/health` | Liveness probe: `status`, `service`, `runtime`, `version`, `uptime_s`, `runs`, `baseline_score` |
 | `GET` | `/api/benchmark` | Goal, success criteria, sample data |
 | `GET` | `/api/runs` | Run history (newest first) + regression baseline + window/tolerance |
@@ -283,6 +297,13 @@ Both apps expose the same surface:
 | `POST` | `/api/wallet/checkouts` · `GET /api/wallet/checkouts/{id}` | Create/get a **server-priced** checkout (the client cannot set the price) |
 | `POST`/`GET` | `/api/wallet/approvals` · `/api/wallet/approvals/{id}` | Create … list … get approvals; `POST …/{id}/decision` records an approve/reject with role + separation-of-duties checks |
 | `GET` | `/api/wallet/approvals/{id}/evidence` · `/api/wallet/audit/export` | Read an approval's evidence chain / export the full audit (JSON or CSV) |
+| `GET` | `/api/security/policy` | Describe the injection detector: pattern families, severities and the block/flag policy |
+| `POST` | `/api/security/scan` | Scan untrusted text for prompt-injection / tool-poisoning patterns → `action`, `severity`, `findings` |
+| `POST` | `/api/security/inspect` | Walk a JSON value (tool schema or output) and report findings with their paths |
+| `POST` | `/api/security/evaluate` | Evaluate a `{tool, output}` payload → the worst action across scanned targets |
+| `GET` | `/api/decisions/meta` | Describe the desk: decision types, choice routes, task→model map and the price table |
+| `POST` | `/api/decisions/evaluate` | Evaluate a typed decision (`choice`/`predicate`/`score`); local deterministically, or `live` to a `/decisions` endpoint |
+| `POST` | `/api/decisions/route` | Pick the cheapest allowed model for a task + prompt and return the candidate costs |
 | `POST` | `/api/run` | Run the pipeline, stream results as SSE |
 
 `/api/run` streams `data:` frames: `info`, `node`, `round`, `final`, `a2ui`, `evaluation`,
@@ -376,6 +397,32 @@ The workspace overlays bounding boxes on the image, lists detections, computes c
 It also has a **Download all models from Nebius** button that calls `POST /api/models/refresh` and
 shows catalog KPIs plus the available vision and embedding models.
 
+### Security Gateway (MCP defence)
+
+The **Security Gateway** tile opens `GET /security` (`static/security.html`) — an injection-defence
+workspace backed by the same detector in both runtimes (`agentui/security_gateway.py`,
+`agentui-node/src/security_gateway.ts`; reference:
+[mcp-security-gateway](https://github.com/BR47777/mcp-security-gateway)). It scans **tool
+descriptions** (tool poisoning) and **tool output / retrieved passages** (indirect prompt injection)
+for six pattern families — `instruction_override`, `role_reassignment`, `concealment`,
+`hidden_block`, `secret_file_coaxing`, `tool_redirection` — plus **invisible-character smuggling**
+(Unicode tag / zero-width / bidi control characters). Each finding carries a `severity`, and a policy
+maps severities to actions (`allow` / `flag` / `block`). The RAG query path runs `scan_matches` over
+retrieved chunks and drops `block`-action passages when `quarantine` is set.
+
+### Decision Desk (typed decisions + model routing)
+
+The **Decision Desk** tile opens `GET /decisions` (`static/decisions.html`) — a typed-decision
+workspace backed by the same engine in both runtimes (`agentui/decision_engine.py`,
+`agentui-node/src/decision_engine.ts`; reference:
+[OpenAI-s-Decisions-API](https://github.com/BR47777/OpenAI-s-Decisions-API)). It supports three
+decision types — `choice` (one option with normalised probabilities + confidence),
+`predicate` (a yes/no probability), and `score` (an expected value against an ordered rubric) — and
+runs a deterministic **local** evaluator offline, or forwards to a live `/decisions` endpoint when a
+key is supplied. The same engine offers **cost-aware model routing** (`POST /api/decisions/route`):
+given a task + prompt it estimates input tokens, prices every allowed model and returns the cheapest
+candidate with the full cost table.
+
 ---
 
 ## Tracing & evaluation
@@ -453,8 +500,8 @@ Both runtimes are covered by a small suite that reads the **same** golden fixtur
 evaluators, governance signals, and promotion gate can't silently drift apart.
 
 ```powershell
-cd agentui        ; py -m pytest tests -q     # 109 tests
-cd agentui-node   ; pnpm test                 # 93 tests (node:test)
+cd agentui        ; py -m pytest tests -q     # 136 tests
+cd agentui-node   ; pnpm test                 # 121 tests (node:test)
 ```
 
 Coverage: `code_evaluate` on clean/fabricated/partial states, `governance_signals` for promote,
@@ -467,9 +514,13 @@ the OpenAI/Nebius provider switch), the **PaddleOCR engine** (text-line/box/page
 PaddleX payload parser, backend dispatch, the RAG image extractor and the scanned-PDF OCR fallback,
 and `backend_info`), the **model registry** (RichModel classification, capability
 grouping, preferred defaults, and the disk cache), the **vision engine** (data-URL encoding, the
-tolerant Ultralytics parser, class/confidence analytics, and the YOLO/CSV/JSON exporters), and the
+tolerant Ultralytics parser, class/confidence analytics, and the YOLO/CSV/JSON exporters), the
 **wallet / Trust Fabric** (identity JWT, intent → policy → risk → verification chain, server-priced
-checkouts, approvals with separation of duties, the evidence ledger, and the audit export).
+checkouts, approvals with separation of duties, the evidence ledger, and the audit export), the
+**security gateway** (clean text, instruction override, role reassignment / concealment, invisible
+smuggling, medium-only flagging, path-carrying JSON inspection, retrieved-passage quarantine, and the
+policy descriptor), and the **decision desk** (support-triage routing, choice/predicate/score
+evaluators, cost-aware model selection, input-token estimation, and the meta descriptor).
 
 ---
 

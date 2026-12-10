@@ -9,7 +9,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { normalizeText, makeChunks, VectorIndex, buildContext } from "../src/rag_engine.js";
+import {
+  normalizeText,
+  makeChunks,
+  VectorIndex,
+  SparseIndex,
+  buildContext,
+  hybridSearch,
+  tokenize,
+  SEARCH_MODES,
+  FUSIONS,
+} from "../src/rag_engine.js";
 import type { Chunk, Element } from "../src/rag_engine.js";
 
 function el(text: string): Element {
@@ -65,4 +75,61 @@ test("buildContext labels sources with [S1]", () => {
   assert.ok(context.includes("[S1]"));
   assert.ok(context.includes("alpha"));
   assert.ok(context.includes("Document: doc.txt"));
+});
+
+// --------------------------------------------------------------------------- //
+// Hybrid retrieval (dense + BM25 sparse fusion, ported from txtai)             //
+// --------------------------------------------------------------------------- //
+function hybridIndex(): { index: VectorIndex; sparse: SparseIndex } {
+  const chunks = [
+    chunk("The leave policy grants twenty annual leave days.", "a"),
+    chunk("Expense claims must be filed within thirty days.", "b", 2),
+    chunk("Annual performance review happens in December.", "c", 3),
+  ];
+  // The dense vectors put chunk c closest to the query, but the keyword
+  // "leave" only appears in chunk a — the sparse signal should lift it.
+  const index = new VectorIndex();
+  index.add(
+    [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0.8, 0.6, 0],
+    ],
+    chunks,
+  );
+  const sparse = new SparseIndex();
+  sparse.add(chunks);
+  return { index, sparse };
+}
+
+test("tokenize expands CJK to bigrams", () => {
+  const tokens = tokenize("Leave policy 请假政策");
+  assert.ok(tokens.includes("leave") && tokens.includes("policy"));
+  assert.ok(tokens.includes("请假") && tokens.includes("政策"));
+});
+
+test("SparseIndex ranks the keyword match first", () => {
+  const { sparse } = hybridIndex();
+  const hits = sparse.search("annual leave days", 2);
+  assert.ok(hits[0].text.startsWith("The leave policy"));
+  assert.ok((hits[0].score ?? 0) > 0);
+});
+
+test("hybridSearch supports every mode and fusion", () => {
+  const { index, sparse } = hybridIndex();
+  const qvec = [0.8, 0.6, 0];
+  for (const mode of SEARCH_MODES) {
+    const hits = hybridSearch(index, sparse, qvec, "annual leave", 2, mode);
+    assert.ok(hits.length && hits.every((h) => typeof h.text === "string" && typeof h.score === "number"));
+  }
+  for (const fusion of FUSIONS) {
+    const hits = hybridSearch(index, sparse, qvec, "annual leave", 2, "hybrid", fusion);
+    assert.ok(hits.length >= 1 && hits.length <= 2);
+  }
+});
+
+test("hybridSearch falls back to dense without a sparse index", () => {
+  const { index } = hybridIndex();
+  const hits = hybridSearch(index, null, [1, 0, 0], "anything", 1);
+  assert.ok(hits[0].text.startsWith("The leave policy"));
 });

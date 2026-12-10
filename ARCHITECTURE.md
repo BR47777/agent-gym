@@ -47,12 +47,15 @@ flowchart LR
 Two brains run **once** (Intent, Planning). The other seven run **per round** and form the
 self-improving loop.
 
-In Python the conductor is **Google ADK**: Intent and Planning, plus a `LoopAgent`, are combined in
-a `SequentialAgent` (`_build_tree`), and each brain is an ADK agent (`_BrainAgent`) that runs the
-original brain function and emits its partial state as an `EventActions(state_delta=…)`. The
-`LoopAgent` (`max_iterations = rounds`) runs the seven per-round brains and its Evolution agent
-**escalates** to exit early on pass or plateau. The tree is executed by ADK's `Runner` over an
-`InMemorySessionService`; each brain's `Event` is mapped back to an SSE `node`/`round` frame.
+In Python the conductor is **Google ADK** (pinned to **2.16.0**): Intent and Planning, plus a
+`LoopAgent`, are combined in a `SequentialAgent` (`_build_tree`), and each brain is an ADK agent
+(`_BrainAgent`) that runs the original brain function and emits its partial state as an
+`EventActions(state_delta=…)`. The `LoopAgent` (`max_iterations = rounds`) runs the seven per-round
+brains and its Evolution agent **escalates** to exit early on pass or plateau. The tree is executed by
+ADK's `Runner` over an `InMemorySessionService`; each brain's `Event` is mapped back to an SSE
+`node`/`round` frame. ADK 2.16 deprecates `SequentialAgent`/`LoopAgent` in favour of the graph-based
+`Workflow`, but the migration is deferred until `Workflow` can host `LlmAgent` sub-agents (ADK still
+warns that it cannot).
 
 ```mermaid
 flowchart TD
@@ -227,6 +230,8 @@ Both expose the identical HTTP surface (see §7) so the two front-ends are inter
 | `GET` | `/rag` | Serve `rag.html` — the **Knowledge Hub** (RAG engine workspace): ingest → retrieve → grounded answer → OKF export |
 | `GET` | `/vision` | Serve `vision.html` — the **Vision workspace** (VLM): upload → detect/describe → analytics → YOLO/CSV/JSON export |
 | `GET` | `/wallet` | Serve `wallet.html` — the **Wallet / Trust Fabric** workspace: login → checkout → approval → evidence ledger |
+| `GET` | `/security` | Serve `security.html` — the **Security Gateway** workspace: scan text / inspect a JSON value / evaluate a tool payload for prompt injection |
+| `GET` | `/decisions` | Serve `decisions.html` — the **Decision Desk** workspace: typed decisions (choice/predicate/score) + cost-aware model routing + catalog |
 | `GET` | `/api/health` | Liveness probe: `{status, service, runtime, version, uptime_s, runs, baseline_score}` |
 | `GET` | `/api/benchmark` | Return `goal`, `success_criteria`, `sample_data` |
 | `GET` | `/api/runs` | Return the newest-first run history + the regression baseline (`baseline_score`, `regression_window`, `regression_tolerance`) |
@@ -250,6 +255,13 @@ Both expose the identical HTTP surface (see §7) so the two front-ends are inter
 | `POST` | `/api/wallet/checkouts` · `GET /api/wallet/checkouts/{id}` | Create/get a **server-priced** checkout (Bearer identity JWT) |
 | `POST` | `/api/wallet/approvals` · `GET /api/wallet/approvals` · `GET /api/wallet/approvals/{id}` | Create/list/get approvals (role + separation-of-duties enforced); `POST /api/wallet/approvals/{id}/decision` records approve/reject |
 | `GET` | `/api/wallet/approvals/{id}/evidence` · `/api/wallet/audit/export` | Read an approval's evidence chain / export the full audit as JSON or CSV |
+| `GET` | `/api/security/policy` | Describe the injection detector: pattern families, severities and the block/flag policy |
+| `POST` | `/api/security/scan` | Scan untrusted text for prompt-injection / tool-poisoning patterns → `action`, `severity`, `findings` |
+| `POST` | `/api/security/inspect` | Walk a JSON value (tool schema or output) and report findings with their paths |
+| `POST` | `/api/security/evaluate` | Evaluate a `{tool, output}` payload → the worst action across scanned targets |
+| `GET` | `/api/decisions/meta` | Describe the desk: decision types, choice routes, task→model map and the price table |
+| `POST` | `/api/decisions/evaluate` | Evaluate a typed decision (`choice`/`predicate`/`score`); local deterministically, or `live` to a `/decisions` endpoint |
+| `POST` | `/api/decisions/route` | Pick the cheapest allowed model for a task + prompt and return the candidate costs |
 | `POST` | `/api/run` | Run the pipeline and stream results as Server-Sent Events (the request names the `provider`, so OpenAI or Nebius Token Factory drives the brains) |
 
 Every response is also written to the server console as a one-line access log
@@ -322,7 +334,9 @@ run once the key verifies — so a click leads straight into working. The **RAG 
 `{nebius_api_key, base_url, embedding_model, chat_model}` under `bazai.rag`, then open `GET /rag`. The
 **Vision & Language** tile is special-cased too: it picks a backend (**Nebius VLM** or **Ultralytics
 VLM-2B**) and writes `{backend, nebius_api_key, base_url, model, ultralytics_api_key}` under
-`bazai.vision`, then opens `GET /vision`.
+`bazai.vision`, then opens `GET /vision`. The **Security Gateway** tile writes `{scan_sample}` under
+`bazai.security` and opens `GET /security`; the **Decision Desk** tile writes
+`{default_type, api_key}` under `bazai.decisions` and opens `GET /decisions`.
 Credentials entered in the configurator are kept per feature in `sessionStorage` (`bazai.creds.<id>`)
 for the browser session only.
 

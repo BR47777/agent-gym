@@ -783,6 +783,10 @@ def _build_tree(rounds: int, runtime: Dict[str, Any]) -> SequentialAgent:
 
     Intent → Planning run once; the remaining seven brains run inside a
     `LoopAgent` (bounded by `rounds`) that self-terminates on a pass or plateau.
+
+    ADK 2.16 deprecates ``SequentialAgent``/``LoopAgent`` in favour of the new
+    graph-based ``Workflow``; the migration is deferred until ``Workflow`` can
+    host ``LlmAgent`` sub-agents (ADK still warns that it cannot).
     """
     improvement_loop = LoopAgent(
         name="improvement_loop",

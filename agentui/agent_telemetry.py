@@ -29,7 +29,7 @@ from opentelemetry.trace import Status, StatusCode
 # does not accept the JSON encoding), so the exporter is the *proto* variant.
 AGENT_LENS_DEFAULT_ENDPOINT = "https://trace.wandb.ai/agents/otel/v1/traces"
 SERVICE_NAME = "bazai-agent-paradise"
-SERVICE_VERSION = "1.2.0"
+SERVICE_VERSION = "1.7.0"
 
 # The Bazai metadata contract. Keep these names stable even if the agent
 # framework underneath changes.

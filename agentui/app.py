@@ -9,7 +9,7 @@ import re
 import time
 import uuid
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
@@ -23,15 +23,17 @@ envfile.load_env()  # load .env before run_history reads AGENT_GYM_RUNS_FILE
 
 import agent_gym  # noqa: E402
 import a2ui_ui  # noqa: E402
+import decision_engine  # noqa: E402
 import model_registry  # noqa: E402
 import ocr_engine  # noqa: E402
 import rag_engine  # noqa: E402
 import run_history  # noqa: E402
+import security_gateway  # noqa: E402
 import vision_engine  # noqa: E402
 import wallet_engine  # noqa: E402
 
 SERVICE_NAME = "bazai-agent-paradise"
-SERVICE_VERSION = "1.6.0"
+SERVICE_VERSION = "1.7.0"
 _START = time.time()
 
 # Nebius Token Factory is OpenAI-compatible; the provider selectbox in the UI
@@ -164,10 +166,46 @@ class RagQuery(BaseModel):
     chat_model: Optional[str] = ""
     question: str = ""
     top_k: Optional[int] = 5
+    # Retrieval upgrade (txtai): "hybrid" | "dense" | "sparse" and, for hybrid,
+    # the fusion strategy "convex" | "rrf" | "logodds".
+    search_mode: Optional[str] = "hybrid"
+    fusion: Optional[str] = "convex"
+    # Security gateway: drop retrieved passages flagged as blocked injections.
+    quarantine: Optional[bool] = False
 
 
 class RagBundleId(BaseModel):
     bundle_id: str = ""
+
+
+class SecurityText(BaseModel):
+    text: str = ""
+
+
+class SecurityValue(BaseModel):
+    # Any one of: a raw value to inspect, or a tool description / output payload.
+    value: Any = None
+    tool: Any = None
+    output: Any = None
+
+
+class DecisionRequest(BaseModel):
+    # Typed decision: "choice" | "predicate" | "score".
+    type: Optional[str] = "choice"
+    input: str = ""
+    options: Optional[list] = None
+    instructions: Optional[str] = ""
+    # Optional live mode: forward the typed request to a /decisions endpoint.
+    live: Optional[bool] = False
+    api_key: Optional[str] = ""
+    base_url: Optional[str] = ""
+    model: Optional[str] = ""
+
+
+class DecisionRouteReq(BaseModel):
+    task: str = "summary"
+    prompt: str = ""
+    output_tokens: Optional[int] = 300
 
 
 class ModelsCatalogReq(BaseModel):
@@ -272,6 +310,18 @@ def vision_workspace():
 def wallet_workspace():
     """BAZAI Wallet console: agentic payment trust, approvals, evidence."""
     return FileResponse("static/wallet.html")
+
+
+@app.get("/security")
+def security_workspace():
+    """Security Gateway workspace: injection detection and tool-poisoning defence."""
+    return FileResponse("static/security.html")
+
+
+@app.get("/decisions")
+def decisions_workspace():
+    """Decision Desk workspace: typed decisions and cost-aware model routing."""
+    return FileResponse("static/decisions.html")
 
 
 @app.get("/api/benchmark")
@@ -576,6 +626,17 @@ def rag_ocr_backends():
     return ocr_engine.backend_info()
 
 
+@app.get("/api/rag/search/modes")
+def rag_search_modes():
+    """Report the retrieval modes and hybrid fusion strategies available."""
+    return {
+        "modes": list(rag_engine.SEARCH_MODES),
+        "fusions": list(rag_engine.FUSIONS),
+        "default_mode": rag_engine.DEFAULT_SEARCH_MODE,
+        "default_fusion": rag_engine.DEFAULT_FUSION,
+    }
+
+
 @app.post("/api/rag/ingest")
 def rag_ingest(req: RagIngest):
     """Extract -> chunk -> embed uploaded documents and build a search index."""
@@ -634,12 +695,14 @@ def rag_ingest(req: RagIngest):
 
     index = rag_engine.VectorIndex()
     index.add(vectors, chunks)
+    sparse = rag_engine.SparseIndex()  # BM25 half of hybrid retrieval
+    sparse.add(chunks)
 
     bundle_id = uuid.uuid4().hex[:12]
     sources = sorted({c["source"] for c in chunks})
     name = ", ".join(sources)[:120]
     _RAG_BUNDLES[bundle_id] = {
-        "name": name, "chunks": chunks, "index": index,
+        "name": name, "chunks": chunks, "index": index, "sparse": sparse,
         "embedding_model": embedding_model,
         "dimensions": len(vectors[0]) if vectors else 0,
         "sources": sources, "created": time.time(),
@@ -667,15 +730,27 @@ def rag_query(req: RagQuery):
 
     chat_model = (req.chat_model or "").strip() or NEBIUS_CHAT_MODEL
     top_k = max(1, min(int(req.top_k or 5), 20))
+    mode = (req.search_mode or rag_engine.DEFAULT_SEARCH_MODE).strip().lower()
+    fusion = (req.fusion or rag_engine.DEFAULT_FUSION).strip().lower()
     try:
         qvec = rag_engine.embed_texts(client, bundle["embedding_model"], [question])[0]
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": f"Embedding failed: {str(e)[:300]}"}
 
-    matches = bundle["index"].search(qvec, top_k)
+    matches = rag_engine.hybrid_search(
+        bundle["index"], bundle.get("sparse"), qvec, question, top_k,
+        mode=mode, fusion=fusion)
+    # Security gateway: scan retrieved passages for indirect prompt injection.
+    security = security_gateway.scan_matches(matches)
+    quarantined = 0
+    if req.quarantine and security["blocked"]:
+        blocked = {c["index"] for c in security["chunks"] if c["action"] == "block"}
+        quarantined = len(blocked)
+        matches = [m for i, m in enumerate(matches) if i not in blocked]
     result = rag_engine.answer_question(client, chat_model, question, matches)
-    return {"ok": result["status"] != "error", "top_k": top_k,
-            "retrieved": len(matches), **result}
+    return {"ok": result["status"] != "error", "top_k": top_k, "search_mode": mode,
+            "fusion": fusion, "retrieved": len(matches), "security": security,
+            "quarantined": quarantined, **result}
 
 
 @app.post("/api/rag/export")
@@ -694,6 +769,91 @@ def rag_export(req: RagBundleId):
 def rag_delete(req: RagBundleId):
     """Drop a bundle's index from memory."""
     return {"ok": _RAG_BUNDLES.pop((req.bundle_id or "").strip(), None) is not None}
+
+
+# --------------------------------------------------------------------------- #
+# Security Gateway (prompt-injection / tool-poisoning defence)                 #
+# --------------------------------------------------------------------------- #
+@app.get("/api/security/policy")
+def security_policy():
+    """Describe the detector: pattern names, severities and the active policy."""
+    return {"ok": True, **security_gateway.policy()}
+
+
+@app.post("/api/security/scan")
+def security_scan(req: SecurityText):
+    """Scan one piece of text for prompt-injection patterns."""
+    return {"ok": True, **security_gateway.scan_text(req.text or "")}
+
+
+@app.post("/api/security/inspect")
+def security_inspect(req: SecurityValue):
+    """Scan every string inside a JSON-like value (tool schema or tool output)."""
+    return {"ok": True, **security_gateway.scan_value(req.value)}
+
+
+@app.post("/api/security/evaluate")
+def security_evaluate(req: SecurityValue):
+    """Evaluate a tool/output payload and return the gateway decision."""
+    payload: dict = {}
+    if req.tool is not None:
+        payload["tool"] = req.tool
+    if req.output is not None:
+        payload["output"] = req.output
+    if not payload and req.value is not None:
+        payload["value"] = req.value
+    return {"ok": True, **security_gateway.evaluate(payload)}
+
+
+# --------------------------------------------------------------------------- #
+# Decision Desk (typed decisions + cost-aware model routing)                   #
+# --------------------------------------------------------------------------- #
+def _decision_payload(kind: str, text: str, req: "DecisionRequest") -> dict:
+    """Build the typed request body for a live Decisions API call."""
+    if kind == "predicate":
+        return decision_engine.build_predicate_request(text, req.instructions or "", req.model or None)
+    if kind == "score":
+        return decision_engine.build_score_request(text, req.model or None)
+    return decision_engine.build_choice_request(text, req.options, req.model or None)
+
+
+@app.get("/api/decisions/meta")
+def decisions_meta():
+    """Describe the Decision Desk: decision types, routes, tasks and prices."""
+    return {"ok": True, **decision_engine.meta()}
+
+
+@app.post("/api/decisions/evaluate")
+def decisions_evaluate(req: DecisionRequest):
+    """Evaluate a typed decision (choice / predicate / score)."""
+    text = (req.input or "").strip()
+    if not text:
+        return {"ok": False, "error": "Input is required"}
+    if len(text) > 12000:
+        return {"ok": False, "error": "Input is too long"}
+    kind = (req.type or "choice").strip().lower()
+    if req.live and (req.api_key or "").strip():
+        try:
+            response = decision_engine.call_decisions_api(
+                _decision_payload(kind, text, req), req.api_key, req.base_url or None)
+            answer = (response.get("answers") or [{}])[0]
+            return {"ok": True, "mode": "live", "result": answer}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)[:300]}
+    try:
+        return {"ok": True, **decision_engine.evaluate(kind, text, req.options, req.instructions)}
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+
+
+@app.post("/api/decisions/route")
+def decisions_route(req: DecisionRouteReq):
+    """Route a prompt to the cheapest allowed model and estimate the cost."""
+    try:
+        return {"ok": True, **decision_engine.route(
+            (req.task or "summary").strip().lower(), req.prompt or "", req.output_tokens or 300)}
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
 
 
 # --------------------------------------------------------------------------- #
