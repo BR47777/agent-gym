@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BAZAI Wallet · Payment Trust Fabric</title>
+<style>
+  :root {
+    --bg: #090b12; --panel: #141a24; --panel-2: #1b2432; --border: #263041;
+    --text: #e8eef7; --muted: #93a2b8; --accent: #4f8cff; --accent-2: #a25cff;
+    --accent-3: #24d3a5; --ok: #2ecc71; --bad: #e74c3c; --warn: #f1c40f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background:
+      radial-gradient(1000px 460px at 10% -160px, rgba(162,92,255,.18), transparent 60%),
+      radial-gradient(860px 460px at 96% -120px, rgba(36,211,165,.16), transparent 60%),
+      var(--bg);
+    color: var(--text); font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
+  header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px);
+    background: rgba(9,11,18,.85); border-bottom: 1px solid var(--border);
+    padding: 13px 26px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .brand { font-size: 16px; font-weight: 800; letter-spacing: .5px; }
+  .brand .b2 { background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header .crumb { font-size: 12.5px; color: var(--muted); }
+  .spacer { flex: 1; }
+  header .nav a { font-size: 12.5px; color: var(--muted); padding: 6px 10px; border-radius: 8px; }
+  header .nav a:hover { color: var(--text); background: var(--panel); }
+  .wrap { display: grid; grid-template-columns: 430px 1fr; gap: 20px; padding: 22px 26px 60px; max-width: 1600px; margin: 0 auto; }
+  @media (max-width: 1080px) { .wrap { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 14px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+  input, select, textarea { width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; font-size: 13px; font-family: inherit; }
+  textarea { resize: vertical; min-height: 54px; }
+  .row { display: flex; gap: 10px; } .row > div { flex: 1; }
+  button { margin-top: 14px; padding: 11px 14px; border: 0; border-radius: 9px; font-size: 13.5px;
+    font-weight: 650; cursor: pointer; color: #fff; background: linear-gradient(90deg, var(--accent), var(--accent-2)); width: 100%; }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  button.ok { background: linear-gradient(90deg, #1f9d6b, #24d3a5); }
+  button.bad { background: linear-gradient(90deg, #b23a2e, #e74c3c); }
+  button.tiny { width: auto; margin: 0; padding: 5px 9px; font-size: 11.5px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .status { margin-top: 12px; display: grid; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .badge { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
+  .pill { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+    padding: 2px 8px; border-radius: 999px; text-transform: uppercase; }
+  .pill.approved, .pill.ok { background: rgba(46,204,113,.18); color: #6fe49b; }
+  .pill.blocked, .pill.bad, .pill.rejected { background: rgba(231,76,60,.18); color: #ff8a7a; }
+  .pill.pending_review, .pill.warn { background: rgba(241,196,15,.18); color: #f4d35e; }
+  .pill.low { background: rgba(46,204,113,.18); color: #6fe49b; }
+  .pill.medium { background: rgba(241,196,15,.18); color: #f4d35e; }
+  .pill.high, .pill.critical { background: rgba(231,76,60,.2); color: #ff8a7a; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .kpi .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .kpi .v { font-size: 18px; font-weight: 700; margin-top: 3px; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .hint { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+  .card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .card h3 { margin: 0 0 4px; font-size: 15px; }
+  .card .big { font-size: 26px; font-weight: 800; }
+  .list { max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: 9px; }
+  .mi { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; font-size: 12px;
+    border-bottom: 1px solid var(--border); cursor: pointer; align-items: center; }
+  .mi:last-child { border-bottom: 0; } .mi:hover { background: var(--panel-2); }
+  .mi.active { background: rgba(79,140,255,.14); }
+  .mi .mm { color: var(--muted); font-size: 11px; text-align: right; }
+  .flow { display: flex; flex-wrap: wrap; gap: 6px; }
+  .step { font-size: 11px; padding: 4px 9px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); }
+  .step.pass { border-color: rgba(46,204,113,.5); color: #6fe49b; }
+  .step.fail { border-color: rgba(231,76,60,.5); color: #ff8a7a; }
+  .step.done { border-color: rgba(79,140,255,.55); color: #8fb6ff; }
+  .ev { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px;
+    padding: 6px 8px; border-left: 2px solid var(--border); margin: 5px 0; color: var(--muted); }
+  .ev b { color: var(--text); font-weight: 600; }
+  .chain td.hash { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; color: var(--muted); }
+  .chk { display: flex; align-items: center; gap: 7px; font-size: 12px; margin: 3px 0; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.35);
+    border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -2px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><span class="b1">BAZAI</span> <span class="b2">WALLET</span></span>
+  <span class="crumb">/ Agentic payment trust — intent → authorization → policy → risk → verification → human approval → evidence ledger</span>
+  <span class="spacer"></span>
+  <span class="nav">
+    <a href="/">← Home</a>
+    <a href="/console">Console</a>
+    <a href="/rag">Knowledge Hub</a>
+    <a href="/vision">Vision</a>
+  </span>
+</header>
+
+<div class="wrap">
+  <div>
+    <div class="panel">
+      <h2>1 · Identity (signed JWT)</h2>
+      <label>Demo user</label>
+      <select id="who"></select>
+      <label>Password</label>
+      <input id="pwd" type="password" autocomplete="off" />
+      <button id="signIn">Sign in →</button>
+      <div class="status" id="idStatus"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>2 · Propose a payment</h2>
+      <div class="muted">Pick an adversarial scenario, then submit it. The price is always re-derived <b>server-side</b>; a client can never dictate the total.</div>
+      <label>Scenario</label>
+      <select id="scenario"></select>
+      <div id="scenarioInfo" class="card" style="margin-top:10px"></div>
+      <div class="row">
+        <div><label>Merchant override</label><select id="merchant"><option value="">(scenario default)</option></select></div>
+        <div><label>Amount override (₹)</label><input id="amount" placeholder="(server price)" /></div>
+      </div>
+      <label>Prompt override</label>
+      <textarea id="prompt" placeholder="(use the scenario prompt)"></textarea>
+      <button id="propose">Submit for approval →</button>
+      <div class="status" id="propStatus"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>3 · Intent pipeline (no auth)</h2>
+      <div class="muted">Run the full compiler + policy + risk + authorization + verification pipeline for a plain prompt.</div>
+      <label>Prompt</label>
+      <textarea id="evalPrompt">Buy groceries for dinner under ₹4,000</textarea>
+      <div class="row">
+        <div><label>Cart total (₹)</label><input id="evalTotal" value="3180" /></div>
+        <div><label>Merchant</label><input id="evalMerchant" value="FreshMart" /></div>
+      </div>
+      <button id="evaluate" class="secondary">Evaluate intent</button>
+      <div id="evalOut" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>Approval inbox <span class="muted" id="inboxWho"></span></h2>
+      <div class="muted">Only approvals assigned to your approval group are shown. Separation of duties: the requester can never approve their own request.</div>
+      <div class="list" id="inbox" style="margin-top:10px"><div class="mi"><span class="mm">Sign in as an approver to see the queue.</span></div></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>A2UI approval card</h2>
+      <div id="card"><div class="muted">Submit a payment or open one from the inbox to see its approval card.</div></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>AG-UI session</h2>
+      <div id="session"><div class="muted">—</div></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Evidence ledger (tamper-evident hash chain)</h2>
+      <div class="kpis" id="evKpis"></div>
+      <div id="evidence"><div class="muted">—</div></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Audit export</h2>
+      <div class="muted">Auditor/admin only. Export every wallet event as JSON or CSV.</div>
+      <div class="row">
+        <div><button id="auditJson" class="secondary">Export audit (JSON)</button></div>
+        <div><button id="auditCsv" class="secondary">Export audit (CSV)</button></div>
+      </div>
+      <div class="status" id="auditStatus"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const DEMO_USERS = [
+  ["shopper", "shopper-demo"], ["approver", "approver-demo"],
+  ["risk-reviewer", "risk-demo"], ["security-reviewer", "security-demo"],
+  ["auditor", "auditor-demo"], ["admin", "admin-demo"],
+];
+let token = null, me = null, scenarios = [], merchants = [], current = null;
+
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function pill(v) { return '<span class="pill ' + esc(v) + '">' + esc(v) + '</span>'; }
+function setBusy(box, text) { box.innerHTML = '<div class="badge"><span class="spin"></span><span>' + esc(text) + '</span></div>'; }
+function line(box, kind, text) {
+  const el = document.createElement("div"); el.className = "badge";
+  el.innerHTML = '<span class="dot ' + kind + '"></span><span></span>';
+  el.querySelector("span:last-child").textContent = text; box.appendChild(el);
+}
+
+async function api(path, method = "GET", body) {
+  const headers = {};
+  if (token) headers["Authorization"] = "Bearer " + token;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const text = await res.text();
+  let data; try { data = JSON.parse(text); } catch (e) { data = { detail: text }; }
+  if (!res.ok) throw new Error(data.detail || ("HTTP " + res.status));
+  return data;
+}
+
+// ---- identity ------------------------------------------------------------
+$("who").innerHTML = DEMO_USERS.map(([u]) => '<option value="' + u + '">' + u + "</option>").join("");
+$("who").onchange = () => { $("pwd").value = (DEMO_USERS.find(([u]) => u === $("who").value) || [])[1] || ""; };
+$("who").onchange();
+
+$("signIn").onclick = async () => {
+  const box = $("idStatus"); box.innerHTML = "";
+  setBusy(box, "Signing in…");
+  try {
+    const data = await api("/api/wallet/login", "POST", { username: $("who").value, password: $("pwd").value });
+    token = data.access_token; me = data.user;
+    box.innerHTML = "";
+    line(box, "ok", "Signed in as " + me.user_id + " · roles: " + me.roles.join(", ") + " · groups: " + (me.groups.join(", ") || "—"));
+    loadInbox();
+  } catch (e) { box.innerHTML = ""; line(box, "bad", String(e.message || e)); }
+};
+
+// ---- scenarios + merchants ----------------------------------------------
+async function loadScenarios() {
+  try {
+    const data = await api("/api/wallet/scenarios");
+    scenarios = data.scenarios || [];
+    $("scenario").innerHTML = scenarios.map((s) =>
+      '<option value="' + esc(s.id) + '">' + esc(s.name) + " — expects " + esc(s.expected_status) + "</option>").join("");
+    renderScenarioInfo();
+  } catch (e) { /* ignore */ }
+}
+$("scenario").onchange = renderScenarioInfo;
+
+function renderScenarioInfo() {
+  const s = scenarios.find((x) => x.id === $("scenario").value);
+  if (!s) { $("scenarioInfo").innerHTML = '<div class="muted">—</div>'; return; }
+  $("scenarioInfo").innerHTML =
+    '<h3>' + esc(s.name) + " " + pill(s.risk_level) + " " + pill(s.expected_status) + '</h3>' +
+    '<div class="muted" style="margin-top:4px">' + esc(s.description) + '</div>' +
+    '<div class="muted" style="margin-top:8px">Prompt: <i>' + esc(s.prompt) + '</i></div>' +
+    '<div style="margin-top:8px" class="flow">' +
+    (s.checks || []).map((c) => '<span class="step">' + esc(c) + "</span>").join("") + "</div>";
+}
+
+async function loadMerchants() {
+  try {
+    const data = await api("/api/wallet/merchants");
+    merchants = data.merchants || [];
+    $("merchant").innerHTML = '<option value="">(scenario default)</option>' +
+      merchants.map((m) => '<option value="' + esc(m.merchant_id) + '">' + esc(m.name) + " · " + esc(m.category) + "</option>").join("");
+  } catch (e) { /* ignore */ }
+}
+
+// ---- propose -------------------------------------------------------------
+$("propose").onclick = async () => {
+  const box = $("propStatus"); box.innerHTML = "";
+  if (!token) { line(box, "bad", "Sign in as a shopper or admin first."); return; }
+  setBusy(box, "Compiling intent and pricing the checkout…");
+  try {
+    const body = { scenario_id: $("scenario").value };
+    if ($("merchant").value) body.merchant_id = $("merchant").value;
+    if ($("prompt").value.trim()) body.prompt = $("prompt").value.trim();
+    if ($("amount").value.trim()) body.amount = Number($("amount").value);
+    const data = await api("/api/wallet/approvals", "POST", body);
+    box.innerHTML = "";
+    line(box, "ok", "Approval " + data.approval_id + " created · assigned to " + data.approval_group + " · initial decision: " + data.decision);
+    renderApproval(data);
+    loadInbox();
+  } catch (e) { box.innerHTML = ""; line(box, "bad", String(e.message || e)); }
+};
+
+// ---- inbox ---------------------------------------------------------------
+async function loadInbox() {
+  const box = $("inbox");
+  $("inboxWho").textContent = me ? "· " + me.user_id : "";
+  if (!token || !me) { box.innerHTML = '<div class="mi"><span class="mm">Sign in to load the queue.</span></div>'; return; }
+  try {
+    const data = await api("/api/wallet/approvals");
+    const rows = data.approvals || [];
+    if (!rows.length) { box.innerHTML = '<div class="mi"><span class="mm">No approvals in your group yet.</span></div>'; return; }
+    box.innerHTML = rows.map((r) =>
+      '<div class="mi" data-id="' + esc(r.approval_id) + '"><span>' + esc(r.merchant) + " · " + esc(r.prompt).slice(0, 48) +
+      '</span><span class="mm">' + pill(r.status) + " " + pill(r.risk_level) + "<br>" + esc(r.approval_id) + "</span></div>").join("");
+    box.querySelectorAll(".mi").forEach((row) => { row.onclick = () => openApproval(row.dataset.id); });
+  } catch (e) {
+    box.innerHTML = "";
+    line(box, "warn", "Inbox needs an approver/admin role: " + String(e.message || e));
+  }
+}
+
+async function openApproval(id) {
+  try {
+    const data = await api("/api/wallet/approvals/" + id);
+    renderApproval(data);
+    loadEvidence(id);
+  } catch (e) { /* surface in inbox */ }
+}
+
+// ---- render approval card + session --------------------------------------
+function renderApproval(a) {
+  current = a;
+  const card = a.card || {};
+  const pending = (a.status || card.status) === "pending_review";
+  const eq = Object.entries(card.details || {}).length;
+  $("card").innerHTML =
+    '<div class="card">' +
+      '<h3>' + esc(card.title) + " " + pill(card.risk_level) + " " + pill(a.status || card.status) + '</h3>' +
+      '<div class="big">' + esc(card.currency) + " " + Number(card.total || 0).toLocaleString() + '</div>' +
+      '<div class="muted">max allowed ' + esc(card.currency) + " " + Number(card.max_allowed || 0).toLocaleString() +
+        " · merchant " + esc(card.merchant) + " · " + esc(card.category) + '</div>' +
+      '<div class="muted" style="margin-top:6px">requester ' + esc(card.requester) +
+        " · group " + esc(card.approval_group) + " · expected " + pill(card.expected_status || "approved") + '</div>' +
+      '<table style="margin-top:10px"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Line</th></tr></thead><tbody>' +
+        (card.items || []).map((i) => "<tr><td>" + esc(i.product_name) + "</td><td>" + esc(i.quantity) +
+          "</td><td>" + esc(i.unit_price) + "</td><td>" + esc(i.line_total) + "</td></tr>").join("") +
+      "</tbody></table>" +
+      '<div style="margin-top:10px" class="flow">' +
+        (card.checks || []).map((c) => '<span class="step">' + esc(c) + "</span>").join("") + "</div>" +
+      (eq ? '<div class="muted" style="margin-top:8px">checkout ' + esc(card.details.checkout_id) +
+        " · scenario " + esc(card.details.scenario_id) + '</div>' : "") +
+      (pending
+        ? '<div class="row" style="margin-top:12px"><div><button id="approveBtn" class="ok">Approve</button></div>' +
+          '<div><button id="rejectBtn" class="bad">Reject</button></div></div>'
+        : '<div class="muted" style="margin-top:10px">Finalized: ' + pill(a.status || card.status) + '</div>') +
+    "</div>";
+  if (pending) {
+    $("approveBtn").onclick = () => decide(true);
+    $("rejectBtn").onclick = () => decide(false);
+  }
+  renderSession(a.session);
+}
+
+function renderSession(session) {
+  if (!session) { $("session").innerHTML = '<div class="muted">—</div>'; return; }
+  $("session").innerHTML =
+    '<div class="flow" style="margin-bottom:8px">' +
+      (session.workflow_steps || []).map((s) => '<span class="step ' + (s === session.step ? "done" : "") + '">' + esc(s) + "</span>").join("") +
+    "</div>" +
+    (session.events || []).map((e) =>
+      '<div class="ev"><b>' + esc(e.type) + '</b> [' + esc(e.source) + '] ' + esc(e.text) + "</div>").join("");
+}
+
+async function decide(approved) {
+  if (!current) return;
+  try {
+    await api("/api/wallet/approvals/" + current.approval_id + "/decision", "POST", { approved });
+    const fresh = await api("/api/wallet/approvals/" + current.approval_id);
+    renderApproval(fresh);
+    loadEvidence(current.approval_id);
+    loadInbox();
+  } catch (e) {
+    const box = $("propStatus"); box.innerHTML = "";
+    line(box, "bad", "Decision rejected: " + String(e.message || e));
+  }
+}
+
+// ---- evidence ledger -----------------------------------------------------
+async function loadEvidence(id) {
+  try {
+    const ev = await api("/api/wallet/approvals/" + id + "/evidence");
+    $("evKpis").innerHTML =
+      '<div class="kpi"><div class="k">Links</div><div class="v">' + ev.chain_length + "</div></div>" +
+      '<div class="kpi"><div class="k">Status</div><div class="v">' + esc(ev.status) + "</div></div>" +
+      '<div class="kpi"><div class="k">Decision</div><div class="v">' + esc(ev.decision) + "</div></div>" +
+      '<div class="kpi"><div class="k">Auth bypasses</div><div class="v">' + ev.authorization_bypasses + "</div></div>";
+    $("evidence").innerHTML = "<table class='chain'><thead><tr><th>#</th><th>Kind</th><th>Actor</th><th>Prev → Hash</th></tr></thead><tbody>" +
+      (ev.chain || []).map((c) =>
+        "<tr><td>" + c.index + "</td><td>" + esc(c.kind) + "<div class='muted'>" + esc(c.label) + "</div></td>" +
+        "<td>" + esc(c.actor) + "</td><td class='hash'>" + esc((c.previous_hash || "genesis").slice(0, 10)) + " → " + esc((c.event_hash || "").slice(0, 12)) + "</td></tr>").join("") +
+      "</tbody></table>";
+  } catch (e) {
+    $("evKpis").innerHTML = "";
+    $("evidence").innerHTML = '<div class="muted">' + esc(String(e.message || e)) + "</div>";
+  }
+}
+
+// ---- intent pipeline (no auth) ------------------------------------------
+$("evaluate").onclick = async () => {
+  const out = $("evalOut"); out.innerHTML = '<div class="badge"><span class="spin"></span><span>Running…</span></div>';
+  try {
+    const data = await api("/api/wallet/evaluate", "POST", {
+      prompt: $("evalPrompt").value, merchant: $("evalMerchant").value,
+      cart_total: Number($("evalTotal").value || 0),
+    });
+    const ok = data.status === "approved";
+    out.innerHTML =
+      '<div class="card"><h3>Status ' + pill(data.status) + '</h3>' +
+      '<div class="muted">intent ' + esc(data.intent.intent_id) + " · " + esc(data.intent.category) +
+        " · max " + esc(data.intent.max_amount) + " " + esc(data.intent.currency) + '</div>' +
+      '<div class="flow" style="margin-top:8px">' +
+        '<span class="step ' + (data.policy.allowed ? "pass" : "fail") + '">policy</span>' +
+        '<span class="step ' + (ok ? "pass" : "fail") + '">risk ' + esc(data.risk.level) + " " + esc(data.risk.score) + '</span>' +
+        '<span class="step ' + (data.authorization.granted ? "pass" : "fail") + '">authorization</span>' +
+        '<span class="step ' + (data.verification.valid ? "pass" : "fail") + '">verification</span>' +
+      "</div>" +
+      '<div class="muted" style="margin-top:8px">' + esc((data.policy.reasons || []).join("; ") || "no policy violations") + "</div>" +
+      '<div class="muted">' + esc(data.authorization.rationale) + "</div></div>";
+  } catch (e) { out.innerHTML = '<div class="muted">' + esc(String(e.message || e)) + "</div>"; }
+};
+
+// ---- audit export --------------------------------------------------------
+async function exportAudit(fmt) {
+  const box = $("auditStatus"); box.innerHTML = "";
+  if (!token) { line(box, "bad", "Sign in as an auditor or admin first."); return; }
+  try {
+    const res = await fetch("/api/wallet/audit/export?format=" + fmt, { headers: { "Authorization": "Bearer " + token } });
+    if (!res.ok) { const t = await res.text(); let d; try { d = JSON.parse(t).detail; } catch (e) { d = t; } throw new Error(d || ("HTTP " + res.status)); }
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = fmt === "csv" ? "audit-events.csv" : "audit-events.json";
+    a.click(); URL.revokeObjectURL(a.href);
+    line(box, "ok", "Exported audit trail as " + fmt.toUpperCase());
+  } catch (e) { line(box, "bad", String(e.message || e)); }
+}
+$("auditJson").onclick = () => exportAudit("json");
+$("auditCsv").onclick = () => exportAudit("csv");
+
+// Landing hand-off: the Wallet tile can stash a demo user + scenario.
+(function prefill() {
+  let cfg = null;
+  try { cfg = JSON.parse(sessionStorage.getItem("bazai.wallet") || "null"); } catch (e) { /* ignore */ }
+  if (!cfg) return;
+  sessionStorage.removeItem("bazai.wallet");
+  if (cfg.user && DEMO_USERS.some(([u]) => u === cfg.user)) { $("who").value = cfg.user; $("who").onchange(); }
+  if (cfg.scenario) { $("scenario").value = cfg.scenario; renderScenarioInfo(); }
+})();
+
+loadScenarios();
+loadMerchants();
+</script>
+</body>
+</html>

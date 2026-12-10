@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentic-payment-trust"
+version = "0.1.0"
+description = "Security framework for verified, auditable AI-driven payments"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Copilot" }]
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.30.0",
+  "pydantic>=2.8.2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+  "pytest-asyncio>=0.23.0",
+  "httpx>=0.27.0",
+]
+
+[tool.setuptools.packages.find]
+include = [
+  "acp*",
+  "agents*",
+  "api*",
+  "apps*",
+  "attacks*",
+  "infrastructure*",
+  "ledger*",
+  "mcp*",
+  "payments*",
+  "protocols*",
+  "simulations*",
+  "trust*",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

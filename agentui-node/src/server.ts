@@ -57,12 +57,113 @@ import {
   REGRESSION_WINDOW,
   REGRESSION_TOLERANCE,
 } from "./run_history.js";
+import {
+  MAX_CHARS,
+  OVERLAP_CHARS,
+  VectorIndex,
+  answerQuestion,
+  buildOkfZip,
+  embedTexts,
+  extractFile,
+  makeChunks,
+  qualityReport,
+  type Chunk,
+  type Element,
+} from "./rag_engine.js";
+import {
+  backendInfo as ocrBackendInfo,
+  runOcr,
+  type OcrResult,
+} from "./ocr_engine.js";
+import { dig, loadCatalog, refresh as refreshCatalog } from "./model_registry.js";
+import {
+  DEFAULT_CLASSES as VISION_DEFAULT_CLASSES,
+  ULTRALYTICS_MODEL,
+  analyzeNebius,
+  analytics as visionAnalytics,
+  dataUrl as visionDataUrl,
+  detectionsToCsv,
+  detectionsToJson,
+  exportYoloLabels,
+  extractDetections,
+  predictUltralytics,
+} from "./vision_engine.js";
+import {
+  STORE as WALLET_STORE,
+  WalletError,
+  evaluateTransaction as walletEvaluate,
+  listScenarios as walletScenarios,
+  login as walletLogin,
+  verifySignedIdentityToken,
+} from "./wallet_engine.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = path.resolve(__dirname, "..", "static");
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "127.0.0.1";
 const STARTED = Date.now();
+
+// Nebius Token Factory is OpenAI-compatible; the provider selectbox in the UI
+// swaps the API key + base URL instead of the SDK. Kept in sync with the
+// Python runtime (agentui/app.py).
+const NEBIUS_BASE_URL = "https://api.tokenfactory.nebius.com/v1/";
+const NEBIUS_CHAT_MODEL = "Qwen/Qwen3-30B-A3B-Instruct-2507";
+const NEBIUS_EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-8B";
+const NEBIUS_VISION_MODEL = "Qwen/Qwen2.5-VL-72B-Instruct";
+const OPENAI_DEFAULT_MODEL = "gpt-4o-mini";
+
+/** Resolve (apiKey, baseUrl, model) for the selected provider. */
+function resolveLlm(
+  provider: string,
+  openaiKey: string,
+  nebiusKey: string,
+  baseUrl: string,
+  model: string,
+): { key: string; baseUrl: string; model: string } {
+  if ((provider || "openai").trim().toLowerCase() === "nebius") {
+    return {
+      key: (nebiusKey || "").trim(),
+      baseUrl: (baseUrl || "").trim() || NEBIUS_BASE_URL,
+      model: (model || "").trim() || NEBIUS_CHAT_MODEL,
+    };
+  }
+  return {
+    key: (openaiKey || "").trim(),
+    baseUrl: (baseUrl || "").trim(),
+    model: (model || "").trim() || OPENAI_DEFAULT_MODEL,
+  };
+}
+
+function llmClient(key: string, baseUrl: string): OpenAI {
+  return new OpenAI({ apiKey: key, ...(baseUrl ? { baseURL: baseUrl } : {}) });
+}
+
+// In-memory Knowledge Hub registry: bundle_id -> {chunks, index, ...}. The
+// vectors live server-side only; the browser never holds embeddings or keys.
+const RAG_BUNDLES = new Map<
+  string,
+  {
+    name: string;
+    chunks: Chunk[];
+    index: VectorIndex;
+    embedding_model: string;
+    dimensions: number;
+    sources: string[];
+    created: number;
+  }
+>();
+
+/** Build an OpenAI-compatible client for Nebius (or a custom base URL). */
+function ragClient(nebiusKey: string, baseUrl: string): OpenAI {
+  const key = (nebiusKey || "").trim();
+  if (!key) throw new Error("Nebius Token Factory API key is required");
+  return new OpenAI({
+    apiKey: key,
+    baseURL: (baseUrl || "").trim() || NEBIUS_BASE_URL,
+    timeout: 90_000,
+    maxRetries: 3,
+  });
+}
 
 // --- Telemetry wiring ------------------------------------------------------
 // The OTel SDK can only be started once per process, so a single runtime hosts
@@ -180,6 +281,9 @@ function serveStatic(res: http.ServerResponse, file: string): void {
 function keysFromBody(body: any): Keys {
   return {
     openaiApiKey: (body.openai_api_key || "").trim(),
+    provider: (body.provider || "openai").trim(),
+    baseUrl: (body.base_url || "").trim(),
+    nebiusApiKey: (body.nebius_api_key || "").trim(),
     e2bApiKey: (body.e2b_api_key || "").trim(),
     e2bDomain: (body.e2b_domain || "").trim(),
     braintrustApiKey: (body.braintrust_api_key || "").trim(),
@@ -204,10 +308,10 @@ function errText(e: any): string {
 async function checkKeys(body: any): Promise<any> {
   const results: any = {};
 
-  // OpenAI: live validation (required).
+  // OpenAI: live validation (required unless the Nebius provider is selected).
   const openaiKey = (body.openai_api_key || "").trim();
   if (!openaiKey) {
-    results.openai = { ok: false, detail: "OpenAI API key is required" };
+    results.openai = { ok: null, detail: "not provided (required unless provider = nebius)" };
   } else {
     try {
       await new OpenAI({ apiKey: openaiKey }).models.list();
@@ -215,6 +319,25 @@ async function checkKeys(body: any): Promise<any> {
     } catch (e) {
       results.openai = { ok: false, detail: errText(e) };
     }
+  }
+
+  // Nebius Token Factory: validate the key by listing models on the endpoint.
+  const nebiusKey = (body.nebius_api_key || "").trim();
+  if (nebiusKey) {
+    try {
+      const base = (body.base_url || "").trim() || NEBIUS_BASE_URL;
+      const ids = new Set<string>();
+      const list = await new OpenAI({ apiKey: nebiusKey, baseURL: base }).models.list();
+      for (const m of list.data) ids.add(m.id);
+      let detail = `API key valid (${ids.size} models visible)`;
+      const model = (body.model || "").trim();
+      if (model && ids.has(model)) detail += `; model '${model}' available`;
+      results.nebius = { ok: true, detail };
+    } catch (e) {
+      results.nebius = { ok: false, detail: errText(e) };
+    }
+  } else {
+    results.nebius = { ok: null, detail: "not provided (optional)" };
   }
 
   // E2B: actually create and close a sandbox to validate the key.
@@ -338,7 +461,7 @@ async function checkKeys(body: any): Promise<any> {
     results.pageindex = { ok: null, detail: "not provided (optional)" };
   }
 
-  results.ok = Boolean(results.openai.ok);
+  results.ok = Boolean(results.openai.ok) || Boolean(results.nebius.ok);
   return results;
 }
 
@@ -384,6 +507,200 @@ async function sttToken(body: any): Promise<any> {
   }
 }
 
+// --- RAG Engine / Knowledge Hub --------------------------------------------
+async function ragIngest(body: any): Promise<any> {
+  const files = Array.isArray(body.files) ? body.files : [];
+  if (!files.length) return { ok: false, error: "No files provided" };
+
+  let client: OpenAI;
+  try {
+    client = ragClient(body.nebius_api_key, body.base_url || "");
+  } catch (e: any) {
+    return { ok: false, error: String(e.message ?? e) };
+  }
+
+  const embeddingModel = (body.embedding_model || "").trim() || NEBIUS_EMBEDDING_MODEL;
+
+  // PaddleOCR: recognise scanned PDFs and images that carry no text layer.
+  const ocrEnabled = Boolean(body.ocr_enabled);
+  const ocrBackend = (body.ocr_backend || "service").trim() || "service";
+  const ocrMinChars = Number(body.ocr_min_chars) || 20;
+  const ocr: ((data: Buffer, filename: string) => Promise<OcrResult>) | undefined = ocrEnabled
+    ? (data, filename) =>
+        runOcr(data, filename, {
+          backend: ocrBackend,
+          serviceUrl: body.ocr_service_url || "",
+          apiKey: body.ocr_api_key || "",
+          lang: body.ocr_lang || "",
+        })
+    : undefined;
+
+  const elements: Element[] = [];
+  const fileErrors: Array<{ file: string; error: string }> = [];
+  for (const f of files) {
+    try {
+      const data = Buffer.from(String(f.file_base64 || ""), "base64");
+      elements.push(
+        ...(await extractFile(f.filename || "document", data, { ocr, ocr_min_chars: ocrMinChars })),
+      );
+    } catch (e: any) {
+      fileErrors.push({ file: f.filename, error: String(e.message ?? e).slice(0, 200) });
+    }
+  }
+  if (!elements.length) {
+    return { ok: false, error: "No readable content extracted", file_errors: fileErrors };
+  }
+
+  const report = qualityReport(elements);
+  const chunks = makeChunks(
+    elements,
+    Number(body.max_chars) || MAX_CHARS,
+    Number(body.overlap_chars) || OVERLAP_CHARS,
+  );
+  if (!chunks.length) return { ok: false, error: "No chunks produced", file_errors: fileErrors };
+
+  let vectors: number[][];
+  try {
+    vectors = await embedTexts(client, embeddingModel, chunks.map((c) => c.text));
+  } catch (e: any) {
+    return { ok: false, error: `Embedding failed: ${String(e.message ?? e).slice(0, 300)}` };
+  }
+
+  const index = new VectorIndex();
+  index.add(vectors, chunks);
+  const bundleId = crypto.randomBytes(6).toString("hex");
+  const sources = [...new Set(chunks.map((c) => c.source))].sort();
+  const dimensions = vectors[0]?.length ?? 0;
+  RAG_BUNDLES.set(bundleId, {
+    name: sources.join(", ").slice(0, 120),
+    chunks,
+    index,
+    embedding_model: embeddingModel,
+    dimensions,
+    sources,
+    created: Date.now() / 1000,
+  });
+  return {
+    ok: true,
+    bundle_id: bundleId,
+    name: sources.join(", ").slice(0, 120),
+    documents: report,
+    chunks: chunks.length,
+    dimensions,
+    embedding_model: embeddingModel,
+    file_errors: fileErrors,
+  };
+}
+
+async function ragQuery(body: any): Promise<any> {
+  const bundle = RAG_BUNDLES.get((body.bundle_id || "").trim());
+  if (!bundle) return { ok: false, error: "Unknown bundle — ingest documents first" };
+  const question = (body.question || "").trim();
+  if (!question) return { ok: false, error: "Question is required" };
+
+  let client: OpenAI;
+  try {
+    client = ragClient(body.nebius_api_key, body.base_url || "");
+  } catch (e: any) {
+    return { ok: false, error: String(e.message ?? e) };
+  }
+
+  const chatModel = (body.chat_model || "").trim() || NEBIUS_CHAT_MODEL;
+  const topK = Math.max(1, Math.min(Number(body.top_k) || 5, 20));
+  let queryVector: number[];
+  try {
+    queryVector = (await embedTexts(client, bundle.embedding_model, [question]))[0];
+  } catch (e: any) {
+    return { ok: false, error: `Embedding failed: ${String(e.message ?? e).slice(0, 300)}` };
+  }
+
+  const matches = bundle.index.search(queryVector, topK);
+  const result = await answerQuestion(client, chatModel, question, matches);
+  return { ok: result.status !== "error", top_k: topK, retrieved: matches.length, ...result };
+}
+
+function ragBundlesList(): any {
+  return {
+    bundles: [...RAG_BUNDLES.entries()].map(([bundleId, b]) => ({
+      bundle_id: bundleId,
+      name: b.name,
+      chunks: b.chunks.length,
+      sources: b.sources,
+      embedding_model: b.embedding_model,
+      dimensions: b.dimensions,
+      created: b.created,
+    })),
+  };
+}
+
+// --- Vision / Vision-Language ----------------------------------------------
+const num = (v: any, fallback = 0): number => (Number.isFinite(Number(v)) ? Number(v) : fallback);
+
+async function visionAnalyze(body: any): Promise<any> {
+  const imageB64 = body.image_base64 || "";
+  if (!imageB64) return { ok: false, error: "No image provided" };
+  const imageBytes = Buffer.from(imageB64, "base64");
+  if (!imageBytes.length) return { ok: false, error: "image_base64 is not valid base64" };
+
+  const classes = Array.isArray(body.classes) && body.classes.length ? body.classes : VISION_DEFAULT_CLASSES;
+  const backend = (body.backend || "nebius").trim().toLowerCase();
+
+  if (backend === "ultralytics") {
+    try {
+      const payload = await predictUltralytics(
+        body.ultralytics_api_key || "", imageBytes, body.filename || "image.jpg",
+        classes, (body.ultralytics_model || "").trim() || ULTRALYTICS_MODEL);
+      const detections = extractDetections(payload);
+      return {
+        ok: true, backend: "ultralytics", classes, detections,
+        analytics: visionAnalytics(detections, classes),
+        image_width: num(body.image_width) || num(dig(payload, "width")),
+        image_height: num(body.image_height) || num(dig(payload, "height")),
+        raw: payload,
+      };
+    } catch (e) {
+      return { ok: false, error: `Ultralytics failed: ${errText(e)}` };
+    }
+  }
+
+  let client: OpenAI;
+  try {
+    client = ragClient(body.nebius_api_key, body.base_url || "");
+  } catch (e: any) {
+    return { ok: false, error: String(e.message ?? e) };
+  }
+  const model = (body.model || "").trim() || NEBIUS_VISION_MODEL;
+  try {
+    const result = await analyzeNebius(client, model, visionDataUrl(imageBytes), body.prompt || "");
+    return { ok: true, backend: "nebius", classes, ...result };
+  } catch (e) {
+    return { ok: false, error: `Vision model failed: ${errText(e)}` };
+  }
+}
+
+function visionExport(res: http.ServerResponse, body: any): void {
+  const fmt = (body.format || "yolo").trim().toLowerCase();
+  const classes = Array.isArray(body.classes) && body.classes.length ? body.classes : VISION_DEFAULT_CLASSES;
+  const detections = Array.isArray(body.detections) && body.detections.length
+    ? body.detections : (body.raw ? extractDetections(body.raw) : []);
+  let content: string;
+  let ext: string;
+  let media: string;
+  if (fmt === "csv") {
+    content = detectionsToCsv(detections); ext = "csv"; media = "text/csv";
+  } else if (fmt === "json") {
+    content = detectionsToJson(body.raw || {}, detections, classes); ext = "json"; media = "application/json";
+  } else {
+    content = exportYoloLabels(detections, classes, [num(body.image_width, 1) || 1, num(body.image_height, 1) || 1]);
+    ext = "txt"; media = "text/plain";
+  }
+  res.writeHead(200, {
+    "Content-Type": `${media}; charset=utf-8`,
+    "Content-Disposition": `attachment; filename="detections.${ext}"`,
+  });
+  res.end(content);
+}
+
 async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, body: any): Promise<void> {
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
@@ -394,9 +711,19 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, bo
   const sse = (obj: any) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
 
   const keys = keysFromBody(body);
-  const model = (body.model || "gpt-4o-mini").trim();
+  // Resolve the selected provider -> (apiKey, baseUrl, model). Nebius Token
+  // Factory is OpenAI-compatible, so only the key + base URL change.
+  const llm = resolveLlm(body.provider || "openai", body.openai_api_key || "",
+    body.nebius_api_key || "", body.base_url || "", body.model || "");
+  keys.openaiApiKey = llm.key;
+  keys.baseUrl = llm.baseUrl;
+  const model = llm.model;
   const rounds = parseInt(String(body.rounds || 3), 10) || 3;
   const goal = (body.goal || "").trim();
+
+  if ((body.provider || "openai").trim().toLowerCase() === "nebius") {
+    sse({ type: "info", message: `Provider: Nebius Token Factory (model=${model})` });
+  }
 
   const btKey = (body.braintrust_api_key || "").trim();
   let loggerEnabled = false;
@@ -494,7 +821,7 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, bo
     if (!finalState) return null;
     lastState = finalState;
     try {
-      const outcome = await runEvaluation(new OpenAI({ apiKey: keys.openaiApiKey }), model, finalState, obs);
+      const outcome = await runEvaluation(llmClient(llm.key, llm.baseUrl), model, finalState, obs);
       const judge = outcome.judge ?? {};
       sse({
         type: "evaluation",
@@ -676,6 +1003,24 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, bo
   res.end();
 }
 
+// --- BAZAI Wallet — agentic payment trust ----------------------------------
+/** Resolve the caller's identity from a signed ``Authorization: Bearer`` token. */
+function walletIdentity(req: http.IncomingMessage): any {
+  const header = String(req.headers["authorization"] || "");
+  const [scheme, token] = header.split(" ");
+  if ((scheme || "").toLowerCase() !== "bearer" || !token || !token.trim()) {
+    throw new WalletError(401, "Missing bearer token");
+  }
+  const payload = verifySignedIdentityToken(token.trim());
+  if (!payload) throw new WalletError(401, "Invalid or expired identity token");
+  return payload;
+}
+
+function sendWalletError(res: http.ServerResponse, e: any): void {
+  if (e instanceof WalletError) sendJson(res, { detail: e.detail }, e.status);
+  else sendJson(res, { detail: errText(e) }, 500);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host}`);
   const p = url.pathname;
@@ -779,6 +1124,180 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "POST" && p === "/api/stt/token") {
     sendJson(res, await sttToken(await readBody(req)));
+    return;
+  }
+  if (req.method === "GET" && p === "/rag") {
+    // The Knowledge Hub workspace: ingest documents and ask grounded questions.
+    serveStatic(res, "rag.html");
+    return;
+  }
+  if (req.method === "GET" && p === "/api/rag/bundles") {
+    sendJson(res, ragBundlesList());
+    return;
+  }
+  if (req.method === "GET" && p === "/api/rag/ocr/backends") {
+    // Report which PaddleOCR backends this runtime can use.
+    sendJson(res, ocrBackendInfo());
+    return;
+  }
+  if (req.method === "POST" && p === "/api/rag/ingest") {
+    sendJson(res, await ragIngest(await readBody(req)));
+    return;
+  }
+  if (req.method === "POST" && p === "/api/rag/query") {
+    sendJson(res, await ragQuery(await readBody(req)));
+    return;
+  }
+  if (req.method === "POST" && p === "/api/rag/delete") {
+    const b = await readBody(req);
+    sendJson(res, { ok: RAG_BUNDLES.delete((b.bundle_id || "").trim()) });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/rag/export") {
+    const b = await readBody(req);
+    const bundle = RAG_BUNDLES.get((b.bundle_id || "").trim());
+    if (!bundle) {
+      sendJson(res, { ok: false, error: "Unknown bundle" });
+      return;
+    }
+    const zip = buildOkfZip(bundle.chunks);
+    const safe = bundle.name.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 60) || "bundle";
+    res.writeHead(200, {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="${safe}.okf.zip"`,
+    });
+    res.end(zip);
+    return;
+  }
+  if (req.method === "GET" && p === "/vision") {
+    // The Vision / Vision-Language workspace.
+    serveStatic(res, "vision.html");
+    return;
+  }
+  if (req.method === "GET" && p === "/api/models/catalog") {
+    const cached = loadCatalog();
+    if (!cached) {
+      sendJson(res, { ok: false, cached: false,
+        error: "No catalog cached yet — POST /api/models/refresh with a Nebius key." });
+    } else {
+      sendJson(res, { ok: true, cached: true, ...cached });
+    }
+    return;
+  }
+  if (req.method === "POST" && p === "/api/models/refresh") {
+    const b = await readBody(req);
+    try {
+      const catalog = await refreshCatalog(b.nebius_api_key || "", b.base_url || "");
+      sendJson(res, { ok: true, cached: false, ...catalog });
+    } catch (e) {
+      sendJson(res, { ok: false, error: errText(e) });
+    }
+    return;
+  }
+  if (req.method === "POST" && p === "/api/vision/analyze") {
+    sendJson(res, await visionAnalyze(await readBody(req)));
+    return;
+  }
+  if (req.method === "POST" && p === "/api/vision/export") {
+    visionExport(res, await readBody(req));
+    return;
+  }
+  if (req.method === "GET" && p === "/wallet") {
+    // The BAZAI Wallet console: approvals, evidence ledger, audit export.
+    serveStatic(res, "wallet.html");
+    return;
+  }
+  if (req.method === "POST" && p === "/api/wallet/login") {
+    const b = await readBody(req);
+    try { sendJson(res, walletLogin(b.username || "", b.password || "")); }
+    catch (e) { sendWalletError(res, e); }
+    return;
+  }
+  if (req.method === "GET" && p === "/api/wallet/scenarios") {
+    const scenarios = walletScenarios();
+    sendJson(res, { scenarios, count: scenarios.length });
+    return;
+  }
+  if (req.method === "GET" && p === "/api/wallet/merchants") {
+    sendJson(res, WALLET_STORE.listMerchants());
+    return;
+  }
+  if (req.method === "POST" && p === "/api/wallet/evaluate") {
+    const b = await readBody(req);
+    sendJson(res, walletEvaluate({
+      prompt: b.prompt || "", userId: b.user_id || "user", merchant: b.merchant || "example-merchant",
+      cartTotal: Number(b.cart_total || 0), category: b.category ?? null, maxAmount: b.max_amount ?? null,
+    }));
+    return;
+  }
+  if (req.method === "POST" && p === "/api/wallet/checkouts") {
+    const b = await readBody(req);
+    try {
+      const identity = walletIdentity(req);
+      sendJson(res, WALLET_STORE.createCheckout({
+        userId: identity.sub, merchantId: b.merchant_id || "", items: Array.isArray(b.items) ? b.items : [],
+      }));
+    } catch (e) { sendWalletError(res, e); }
+    return;
+  }
+  const walletCheckoutMatch = p.match(/^\/api\/wallet\/checkouts\/([^/]+)$/);
+  if (req.method === "GET" && walletCheckoutMatch) {
+    try {
+      const identity = walletIdentity(req);
+      sendJson(res, WALLET_STORE.getCheckout(decodeURIComponent(walletCheckoutMatch[1]), identity));
+    } catch (e) { sendWalletError(res, e); }
+    return;
+  }
+  if (req.method === "POST" && p === "/api/wallet/approvals") {
+    const b = await readBody(req);
+    try {
+      const identity = walletIdentity(req);
+      sendJson(res, WALLET_STORE.createApproval(identity, b || {}));
+    } catch (e) { sendWalletError(res, e); }
+    return;
+  }
+  if (req.method === "GET" && p === "/api/wallet/approvals") {
+    try {
+      const identity = walletIdentity(req);
+      sendJson(res, WALLET_STORE.listApprovals(identity));
+    } catch (e) { sendWalletError(res, e); }
+    return;
+  }
+  const walletDecisionMatch = p.match(/^\/api\/wallet\/approvals\/([^/]+)\/decision$/);
+  if (req.method === "POST" && walletDecisionMatch) {
+    const b = await readBody(req);
+    try {
+      const identity = walletIdentity(req);
+      sendJson(res, WALLET_STORE.decideApproval(decodeURIComponent(walletDecisionMatch[1]), identity, b.approved !== false));
+    } catch (e) { sendWalletError(res, e); }
+    return;
+  }
+  const walletEvidenceMatch = p.match(/^\/api\/wallet\/approvals\/([^/]+)\/evidence$/);
+  if (req.method === "GET" && walletEvidenceMatch) {
+    try {
+      const identity = walletIdentity(req);
+      sendJson(res, WALLET_STORE.getEvidence(decodeURIComponent(walletEvidenceMatch[1]), identity));
+    } catch (e) { sendWalletError(res, e); }
+    return;
+  }
+  const walletApprovalMatch = p.match(/^\/api\/wallet\/approvals\/([^/]+)$/);
+  if (req.method === "GET" && walletApprovalMatch) {
+    try {
+      const identity = walletIdentity(req);
+      sendJson(res, WALLET_STORE.getApproval(decodeURIComponent(walletApprovalMatch[1]), identity));
+    } catch (e) { sendWalletError(res, e); }
+    return;
+  }
+  if (req.method === "GET" && p === "/api/wallet/audit/export") {
+    try {
+      const identity = walletIdentity(req);
+      const [body, media, filename] = WALLET_STORE.exportAudit(identity, url.searchParams.get("format") || "json");
+      res.writeHead(200, {
+        "Content-Type": `${media}; charset=utf-8`,
+        "Content-Disposition": `attachment; filename="${filename}"`,
+      });
+      res.end(body);
+    } catch (e) { sendWalletError(res, e); }
     return;
   }
 

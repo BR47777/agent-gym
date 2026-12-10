@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AgentUI · Nine-Brain Agent Gym (Node)</title>
+<title>AgentUI · Nine-Brain Agent Gym</title>
 <style>
   :root {
     --bg: #0e1116; --panel: #161b22; --panel-2: #1c2330; --border: #2a3341;
@@ -69,14 +69,26 @@
 <body>
 <header>
   <h1>AgentUI</h1>
-  <span class="tag">Nine-Brain Agent Gym · Node SDK + Braintrust hook</span>
+  <span class="tag">Nine-Brain Agent Gym · OpenAI + Nebius Token Factory</span>
 </header>
 
 <div class="wrap">
   <div class="panel">
     <h2>1 · Configure &amp; check keys</h2>
-    <label>OpenAI API key (required)</label>
+    <label>Model provider</label>
+    <select id="provider">
+      <option value="openai">OpenAI</option>
+      <option value="nebius">Nebius Token Factory</option>
+    </select>
+
+    <label>OpenAI API key (required for OpenAI)</label>
     <input id="openai" type="password" placeholder="sk-..." autocomplete="off" />
+
+    <label>Nebius Token Factory API key (required for Nebius)</label>
+    <input id="nebius" type="password" placeholder="Nebius token" autocomplete="off" />
+
+    <label>Base URL (optional · OpenAI-compatible override)</label>
+    <input id="baseUrl" placeholder="https://api.tokenfactory.nebius.com/v1/" autocomplete="off" />
 
     <div class="row">
       <div>
@@ -179,7 +191,10 @@ ensureA2ui();
 
 function payload() {
   return {
+    provider: $("provider").value,
     openai_api_key: $("openai").value,
+    nebius_api_key: $("nebius").value,
+    base_url: $("baseUrl").value,
     e2b_api_key: $("e2b").value,
     e2b_domain: $("e2bDomain").value,
     braintrust_api_key: $("braintrust").value,
@@ -200,7 +215,18 @@ function payload() {
   };
 }
 
-const LABELS = { openai: "OpenAI", e2b: "E2B", braintrust: "Braintrust", langfuse: "Langfuse", agentlens: "Agent Lens", you: "You.com", tavily: "Tavily", pageindex: "PageIndex" };
+const LABELS = { openai: "OpenAI", nebius: "Nebius", e2b: "E2B", braintrust: "Braintrust", langfuse: "Langfuse", agentlens: "Agent Lens", you: "You.com", tavily: "Tavily", pageindex: "PageIndex" };
+
+// Switching provider updates the model default and pre-fills the Nebius base URL.
+$("provider").onchange = () => {
+  const p = $("provider").value;
+  if (p === "nebius") {
+    $("model").value = "Qwen/Qwen3-30B-A3B-Instruct-2507";
+    if (!$("baseUrl").value) $("baseUrl").value = "https://api.tokenfactory.nebius.com/v1/";
+  } else {
+    $("model").value = "gpt-4o-mini";
+  }
+};
 
 $("checkBtn").onclick = async () => {
   const box = $("status");
@@ -212,7 +238,7 @@ $("checkBtn").onclick = async () => {
     });
     const data = await r.json();
     box.innerHTML = "";
-    ["openai", "e2b", "braintrust", "langfuse", "agentlens", "you", "tavily", "pageindex"].forEach((k) => {
+    ["openai", "nebius", "e2b", "braintrust", "langfuse", "agentlens", "you", "tavily", "pageindex"].forEach((k) => {
       const v = data[k];
       const cls = v.ok === true ? "ok" : v.ok === false ? "bad" : "warn";
       const el = document.createElement("div");
@@ -478,14 +504,17 @@ $("runBtn").onclick = async () => {
   }
 };
 
-// Landing hand-off: when the user chose a model/brain on the landing page we
-// stored the key here, so prefill it, verify the keys, then start working.
+// Landing hand-off: when the user chose a provider/model on the landing page we
+// stored the credentials here, so prefill them, verify the keys, then run.
 (function autostart() {
   let cfg = null;
   try { cfg = JSON.parse(sessionStorage.getItem("agentgym.autostart") || "null"); } catch (e) { /* ignore */ }
-  if (!cfg || !cfg.openai_api_key) return;
+  if (!cfg || !(cfg.openai_api_key || cfg.nebius_api_key)) return;
   sessionStorage.removeItem("agentgym.autostart");
-  $("openai").value = cfg.openai_api_key;
+  if (cfg.provider) $("provider").value = cfg.provider;
+  if (cfg.openai_api_key) $("openai").value = cfg.openai_api_key;
+  if (cfg.nebius_api_key) $("nebius").value = cfg.nebius_api_key;
+  if (cfg.base_url) $("baseUrl").value = cfg.base_url;
   if (cfg.model) $("model").value = cfg.model;
   if (cfg.goal) $("goal").value = cfg.goal;
   $("checkBtn").click();

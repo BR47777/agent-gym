@@ -918,7 +918,10 @@ def run_evaluation(keys: Dict[str, str], model: str, state: Dict[str, Any],
         "judge_brain": state.get("evaluation"),
     }
 
-    llm = ChatOpenAI(model=model, api_key=keys["openai_api_key"])
+    llm_kwargs: Dict[str, Any] = {"model": model, "api_key": keys["openai_api_key"]}
+    if (keys.get("base_url") or "").strip():
+        llm_kwargs["base_url"] = keys["base_url"].strip()
+    llm = ChatOpenAI(**llm_kwargs)
     config: RunnableConfig = {"run_name": "llm-as-a-judge"}
     if judge_handler is not None:
         config["callbacks"] = [judge_handler]
@@ -962,7 +965,10 @@ def run_pipeline(keys: Dict[str, str], model: str = "gpt-4o-mini", rounds: int =
     `Runner` over an in-memory session. Every ADK event raised by a brain is
     mapped back to the app's `node` / `round` / `final` SSE frames.
     """
-    llm = ChatOpenAI(model=model, api_key=keys["openai_api_key"])
+    llm_kwargs: Dict[str, Any] = {"model": model, "api_key": keys["openai_api_key"]}
+    if (keys.get("base_url") or "").strip():
+        llm_kwargs["base_url"] = keys["base_url"].strip()
+    llm = ChatOpenAI(**llm_kwargs)
     events: List[str] = []
     errors: List[str] = []
     runtime: RunnableConfig = {

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Knowledge Hub · BAZAI PARADISE</title>
+<style>
+  :root {
+    --bg: #090b12; --panel: #141a24; --panel-2: #1b2432; --border: #263041;
+    --text: #e8eef7; --muted: #93a2b8; --accent: #4f8cff; --accent-2: #a25cff;
+    --accent-3: #24d3a5; --ok: #2ecc71; --bad: #e74c3c; --warn: #f1c40f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background:
+      radial-gradient(1000px 460px at 12% -160px, rgba(79,140,255,.18), transparent 60%),
+      radial-gradient(860px 460px at 94% -120px, rgba(162,92,255,.16), transparent 60%),
+      var(--bg);
+    color: var(--text); font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
+  header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px);
+    background: rgba(9,11,18,.85); border-bottom: 1px solid var(--border);
+    padding: 13px 26px; display: flex; align-items: center; gap: 16px; }
+  .brand { font-size: 16px; font-weight: 800; letter-spacing: .5px; }
+  .brand .b2 { background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header .crumb { font-size: 12.5px; color: var(--muted); }
+  .spacer { flex: 1; }
+  header .nav a { font-size: 12.5px; color: var(--muted); padding: 6px 10px; border-radius: 8px; }
+  header .nav a:hover { color: var(--text); background: var(--panel); }
+  .wrap { display: grid; grid-template-columns: 400px 1fr; gap: 20px; padding: 22px 26px 60px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 980px) { .wrap { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--muted); margin: 0 0 14px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+  input, select, textarea { width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; font-size: 13px; font-family: inherit; }
+  textarea { resize: vertical; min-height: 70px; }
+  .row { display: flex; gap: 10px; } .row > div { flex: 1; }
+  button { margin-top: 14px; padding: 11px 14px; border: 0; border-radius: 9px; font-size: 13.5px;
+    font-weight: 650; cursor: pointer; color: #fff; background: linear-gradient(90deg, var(--accent), var(--accent-2)); width: 100%; }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .status { margin-top: 12px; display: grid; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .badge { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  .answer { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; white-space: pre-wrap; word-break: break-word; font-size: 13.5px; }
+  .answer h3 { margin: 14px 0 6px; font-size: 13px; color: var(--accent-3); text-transform: uppercase; letter-spacing: .06em; }
+  .answer h3:first-child { margin-top: 0; }
+  .src { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .src .hd { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .src .txt { font-size: 12.5px; color: #c9d5e1; white-space: pre-wrap; max-height: 190px; overflow: auto; }
+  .bundle { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; font-size: 12.5px; margin-top: 8px; }
+  .bundle button { width: auto; margin: 0; padding: 5px 9px; font-size: 11.5px; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.35);
+    border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -2px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .kpi .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .kpi .v { font-size: 18px; font-weight: 700; margin-top: 3px; }
+  .ocrbox { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 12px 12px 6px; background: rgba(79,140,255,.05); }
+  .ocrbox .toggle { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--text); }
+  .ocrbox .toggle input { width: auto; }
+  .ocrbox .hint { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .ocrbox[hidden] { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><span class="b1">BAZAI</span> <span class="b2">PARADISE</span></span>
+  <span class="crumb">/ Knowledge Hub — RAG Engine</span>
+  <span class="spacer"></span>
+  <span class="nav">
+    <a href="/">← Home</a>
+    <a href="/console">Console</a>
+  </span>
+</header>
+
+<div class="wrap">
+  <div class="panel">
+    <h2>1 · Provider &amp; documents</h2>
+    <label>Nebius Token Factory API key (required)</label>
+    <input id="nbKey" type="password" placeholder="Nebius token" autocomplete="off" />
+    <label>Base URL (optional)</label>
+    <input id="nbBase" placeholder="https://api.tokenfactory.nebius.com/v1/" autocomplete="off" />
+    <div class="row">
+      <div>
+        <label>Embedding model</label>
+        <input id="embModel" value="Qwen/Qwen3-Embedding-8B" />
+      </div>
+      <div>
+        <label>Chat model</label>
+        <input id="chatModel" value="Qwen/Qwen3-30B-A3B-Instruct-2507" />
+      </div>
+    </div>
+    <div class="row">
+      <div><label>Chunk size (chars)</label><input id="maxChars" type="number" value="2400" /></div>
+      <div><label>Overlap (chars)</label><input id="overlap" type="number" value="300" /></div>
+    </div>
+
+    <div class="ocrbox">
+      <label class="toggle" style="margin:0">
+        <input id="ocrEnabled" type="checkbox" />
+        <span>PaddleOCR — recognise scanned PDFs &amp; images</span>
+      </label>
+      <div class="hint" id="ocrHint">Reads documents with no text layer (scans, photos).</div>
+      <div id="ocrFields" hidden>
+        <div class="row">
+          <div>
+            <label>OCR backend</label>
+            <select id="ocrBackend">
+              <option value="service">service (PaddleX HTTP)</option>
+              <option value="local">local (PaddleOCR pkg)</option>
+            </select>
+          </div>
+          <div><label>Language</label><input id="ocrLang" value="ch" /></div>
+        </div>
+        <label>OCR service URL</label>
+        <input id="ocrServiceUrl" placeholder="http://127.0.0.1:8080/ocr" autocomplete="off" />
+        <div class="row">
+          <div><label>OCR API key (optional)</label><input id="ocrKey" type="password" placeholder="token" autocomplete="off" /></div>
+          <div style="flex:0 0 120px"><label>Min chars/page</label><input id="ocrMinChars" type="number" value="20" /></div>
+        </div>
+        <div class="status" id="ocrBackends"></div>
+      </div>
+    </div>
+
+    <label>Documents (PDF, DOCX, TXT, MD, CSV, JSON · images via OCR)</label>
+    <input id="files" type="file" multiple accept=".pdf,.docx,.txt,.md,.csv,.json,.log,.png,.jpg,.jpeg,.bmp,.tif,.tiff,.webp,.gif" />
+    <button id="ingestBtn">Ingest &amp; index →</button>
+    <div class="status" id="ingestStatus"></div>
+
+    <h2 style="margin-top:24px">Knowledge bundles</h2>
+    <div id="bundles"><div class="muted">No bundles yet.</div></div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>2 · Ask grounded questions</h2>
+      <div class="kpis" id="kpis"></div>
+      <label>Question</label>
+      <textarea id="question" placeholder="e.g. What is the annual leave entitlement and what conditions apply?"></textarea>
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:0 0 130px"><label>Top-k sources</label><input id="topK" type="number" value="5" min="1" max="20" /></div>
+        <div style="flex:1"><button id="askBtn" disabled>Ask the Knowledge Hub</button></div>
+      </div>
+      <div class="status" id="askStatus"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Answer</h2>
+      <div id="answerBox"><div class="muted">Ingest documents, then ask a question to see the grounded answer with citations.</div></div>
+      <div class="status" id="usage"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Retrieved sources</h2>
+      <div id="sources"><div class="muted">—</div></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Extraction quality</h2>
+      <div id="quality"><div class="muted">—</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let bundleId = null;
+let bundles = [];
+
+function statusLine(box, kind, text) {
+  const el = document.createElement("div");
+  el.className = "badge";
+  el.innerHTML = `<span class="dot ${kind}"></span><span></span>`;
+  el.querySelector("span:last-child").textContent = text;
+  box.appendChild(el);
+}
+
+function setBusy(box, text) {
+  box.innerHTML = `<div class="badge"><span class="spin"></span><span>${text}</span></div>`;
+}
+
+function b64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(",")[1] || "");
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+function provider() {
+  return {
+    nebius_api_key: $("nbKey").value,
+    base_url: $("nbBase").value,
+    embedding_model: $("embModel").value,
+    chat_model: $("chatModel").value,
+  };
+}
+
+function ocrConfig() {
+  return {
+    ocr_enabled: $("ocrEnabled").checked,
+    ocr_backend: $("ocrBackend").value,
+    ocr_service_url: $("ocrServiceUrl").value,
+    ocr_api_key: $("ocrKey").value,
+    ocr_lang: $("ocrLang").value,
+    ocr_min_chars: +$("ocrMinChars").value || 20,
+  };
+}
+
+async function loadOcrBackends() {
+  const box = $("ocrBackends");
+  try {
+    const data = await (await fetch("/api/rag/ocr/backends")).json();
+    box.innerHTML = "";
+    const svc = data.service ? "ok" : "warn";
+    statusLine(box, svc, `service backend ${data.service ? "available" : "unavailable"} · ${data.default_service_url || ""}`);
+    statusLine(box, data.local ? "ok" : "warn",
+      `local PaddleOCR ${data.local ? "available" : "unavailable (use the Python runtime)"}`);
+  } catch (e) { box.innerHTML = ""; statusLine(box, "warn", "Could not query OCR backends."); }
+}
+
+$("ocrEnabled").onchange = () => {
+  $("ocrFields").hidden = !$("ocrEnabled").checked;
+  if ($("ocrEnabled").checked) loadOcrBackends();
+};
+
+async function refreshBundles() {
+  const box = $("bundles");
+  try {
+    const data = await (await fetch("/api/rag/bundles")).json();
+    bundles = data.bundles || [];
+    if (!bundles.length) { box.innerHTML = '<div class="muted">No bundles yet.</div>'; return; }
+    box.innerHTML = "";
+    bundles.forEach((b) => {
+      const row = document.createElement("div");
+      row.className = "bundle";
+      row.innerHTML = `<span>${b.name || b.bundle_id} · <span class="muted">${b.chunks} chunks</span></span>`;
+      const btns = document.createElement("span");
+      const exp = document.createElement("button");
+      exp.className = "secondary"; exp.textContent = "OKF";
+      exp.onclick = () => exportOkf(b.bundle_id);
+      btns.appendChild(exp);
+      row.appendChild(btns);
+      if (b.bundle_id === bundleId) row.style.borderColor = "var(--accent)";
+      box.appendChild(row);
+    });
+  } catch (e) { box.innerHTML = '<div class="muted">Could not list bundles.</div>'; }
+}
+
+$("ingestBtn").onclick = async () => {
+  const box = $("ingestStatus");
+  const input = $("files");
+  if (!input.files.length) { box.innerHTML = ""; statusLine(box, "warn", "Choose at least one document."); return; }
+  if (!$("nbKey").value.trim()) { box.innerHTML = ""; statusLine(box, "bad", "Nebius API key is required to embed."); return; }
+  setBusy(box, "Extracting, chunking and embedding…");
+  try {
+    const files = [];
+    for (const f of input.files) files.push({ filename: f.name, file_base64: await b64(f) });
+    const res = await fetch("/api/rag/ingest", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...provider(), ...ocrConfig(), files, max_chars: +$("maxChars").value, overlap_chars: +$("overlap").value }),
+    });
+    const data = await res.json();
+    box.innerHTML = "";
+    if (!data.ok) { statusLine(box, "bad", data.error || "Ingest failed"); (data.file_errors || []).forEach((e) => statusLine(box, "bad", `${e.file}: ${e.error}`)); return; }
+    bundleId = data.bundle_id;
+    statusLine(box, "ok", `Indexed ${data.chunks} chunks · ${data.dimensions} dims · ${data.embedding_model}`);
+    (data.file_errors || []).forEach((e) => statusLine(box, "warn", `${e.file}: ${e.error}`));
+    renderQuality(data.documents || []);
+    renderKpis({ chunks: data.chunks, dimensions: data.dimensions, sources: (data.documents || []).length, model: data.embedding_model });
+    $("askBtn").disabled = false;
+    refreshBundles();
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+$("askBtn").onclick = async () => {
+  const box = $("askStatus");
+  if (!bundleId) { box.innerHTML = ""; statusLine(box, "warn", "Ingest documents first."); return; }
+  if (!$("question").value.trim()) { box.innerHTML = ""; statusLine(box, "warn", "Enter a question."); return; }
+  setBusy(box, "Retrieving and answering…");
+  try {
+    const res = await fetch("/api/rag/query", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bundle_id: bundleId, ...provider(), question: $("question").value, top_k: +$("topK").value }),
+    });
+    const data = await res.json();
+    box.innerHTML = "";
+    if (!data.ok && data.status === "error") { statusLine(box, "bad", data.answer || data.error || "Query failed"); }
+    else statusLine(box, "ok", `Answered from ${data.retrieved} source(s) · ${data.model}`);
+    renderAnswer(data.answer || "");
+    renderSources(data.sources || []);
+    renderUsage(data.usage, data.model);
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+async function exportOkf(id) {
+  const res = await fetch("/api/rag/export", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ bundle_id: id }),
+  });
+  if (!res.ok) return;
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${id}.okf.zip`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function esc(s) { return String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+
+function renderAnswer(text) {
+  // Minimal markdown: "### Heading" -> h3, everything else verbatim.
+  const html = esc(text).split(/\n/).map((line) =>
+    /^#{1,6}\s+/.test(line) ? `<h3>${line.replace(/^#{1,6}\s+/, "")}</h3>` : line
+  ).join("\n");
+  $("answerBox").innerHTML = `<div class="answer">${html}</div>`;
+}
+
+function renderSources(items) {
+  const box = $("sources");
+  if (!items.length) { box.innerHTML = '<div class="muted">No sources retrieved.</div>'; return; }
+  box.innerHTML = items.map((m, i) => `
+    <div class="src">
+      <div class="hd"><span>[S${i + 1}] ${esc(m.source)}</span>
+        <span>page ${m.page ?? "N/A"} · score ${(m.score ?? 0).toFixed(3)}</span></div>
+      <div class="txt">${esc((m.text || "").slice(0, 700))}</div>
+    </div>`).join("");
+}
+
+function renderUsage(usage, model) {
+  const box = $("usage");
+  if (!usage) { box.innerHTML = model ? `Model: ${esc(model)}` : ""; return; }
+  box.textContent = `Model: ${model} · prompt ${usage.prompt_tokens ?? "?"} · completion ${usage.completion_tokens ?? "?"} · total ${usage.total_tokens ?? "?"}`;
+}
+
+function renderKpis(k) {
+  $("kpis").innerHTML = `
+    <div class="kpi"><div class="k">Chunks</div><div class="v">${k.chunks}</div></div>
+    <div class="kpi"><div class="k">Dimensions</div><div class="v">${k.dimensions}</div></div>
+    <div class="kpi"><div class="k">Sources</div><div class="v">${k.sources}</div></div>
+    <div class="kpi"><div class="k">Embedding</div><div class="v" style="font-size:11px">${esc(k.model || "").split("/").pop()}</div></div>`;
+}
+
+function renderQuality(rows) {
+  if (!rows.length) { $("quality").innerHTML = '<div class="muted">—</div>'; return; }
+  $("quality").innerHTML = `<table><thead><tr><th>Source</th><th>Elements</th><th>Chars</th><th>Words</th><th>Review</th></tr></thead><tbody>` +
+    rows.map((r) => `<tr><td>${esc(r.source)}</td><td>${r.elements}</td><td>${r.characters}</td><td>${r.words}</td><td>${r.needs_review ? "⚠ yes" : "ok"}</td></tr>`).join("") +
+    `</tbody></table>`;
+}
+
+// Landing hand-off: the Knowledge Hub / RAG tiles stash the Nebius key here.
+(function prefill() {
+  let cfg = null;
+  try { cfg = JSON.parse(sessionStorage.getItem("bazai.rag") || "null"); } catch (e) { /* ignore */ }
+  if (!cfg) return;
+  sessionStorage.removeItem("bazai.rag");
+  if (cfg.nebius_api_key) $("nbKey").value = cfg.nebius_api_key;
+  if (cfg.base_url) $("nbBase").value = cfg.base_url;
+  if (cfg.embedding_model) $("embModel").value = cfg.embedding_model;
+  if (cfg.chat_model) $("chatModel").value = cfg.chat_model;
+  // Optional PaddleOCR hand-off from the landing tiles.
+  if (cfg.ocr_enabled) {
+    $("ocrEnabled").checked = true;
+    $("ocrFields").hidden = false;
+    if (cfg.ocr_backend) $("ocrBackend").value = cfg.ocr_backend;
+    if (cfg.ocr_service_url) $("ocrServiceUrl").value = cfg.ocr_service_url;
+    if (cfg.ocr_lang) $("ocrLang").value = cfg.ocr_lang;
+    loadOcrBackends();
+  }
+})();
+
+refreshBundles();
+</script>
+</body>
+</html>

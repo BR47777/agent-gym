@@ -83,22 +83,38 @@ Agent Gym/
 │   ├── run_history.py      #   run history + regression baseline + leaderboard
 │   ├── envfile.py          #   minimal .env loader (no dependency)
 │   ├── a2ui_ui.py          #   A2UI v0.9 generative-UI emission (Python twin)
-│   ├── app.py              #   FastAPI server (:8000) + SSE + access log
+│   ├── rag_engine.py       #   RAG: extract → chunk → embed → cosine search → grounded answer + OKF export
+│   ├── ocr_engine.py       #   PaddleOCR: scanned PDFs + images → text (service + local backends)
+│   ├── model_registry.py   #   Nebius Token Factory catalog: discover + classify + cache every model
+│   ├── vision_engine.py    #   Vision/VLM: Nebius VLM + Ultralytics VLM-2B → detections, analytics, exports
+│   ├── wallet_engine.py    #   BAZAI Trust Fabric: identity → intent → policy → risk → verification → ledger
+│   ├── app.py              #   FastAPI server (:8000) + SSE + access log + RAG/OCR + models + vision + wallet endpoints
 │   ├── web/                #   React A2UI renderer (esbuild bundle → static/a2ui-surface.js)
-│   ├── tests/              #   pytest suites (parity, ADK pipeline, A2UI)
+│   ├── tests/              #   pytest suites (parity, ADK pipeline, A2UI, RAG, OCR, model registry, vision, wallet)
 │   ├── requirements.txt
-│   └── static/             #   landing.html (BAZAI PARADISE marketplace) · index.html (run console) · a2ui-surface.*
-└── agentui-node/           ← Node/TypeScript implementation
-    ├── src/gym.ts          #   nine brains + pipeline
-    ├── src/telemetry.ts    #   Bazai ⇄ CoreWeave Agent Lens + promotion gate
-    ├── src/run_history.ts  #   run history + regression baseline + leaderboard
-    ├── src/envfile.ts      #   minimal .env loader (no dependency)
-    ├── src/a2ui.ts         #   A2UI v0.9 generative-UI emission (Node twin)
-    ├── src/server.ts       #   node:http server (:8787) + SSE + access log
-    ├── test/parity.test.ts #   node:test suite (same golden fixtures)
-    ├── static/             #   landing.html + index.html + bundled a2ui-surface.*
-    ├── package.json
-    └── tsconfig.json
+│   └── static/             #   landing.html (BAZAI PARADISE marketplace) · index.html (run console) · rag.html (Knowledge Hub) · vision.html (Vision & Language) · wallet.html (Wallet / Trust Fabric) · a2ui-surface.*
+├── agentui-node/           ← Node/TypeScript implementation
+│   ├── src/gym.ts          #   nine brains + pipeline
+│   ├── src/telemetry.ts    #   Bazai ⇄ CoreWeave Agent Lens + promotion gate
+│   ├── src/run_history.ts  #   run history + regression baseline + leaderboard
+│   ├── src/envfile.ts      #   minimal .env loader (no dependency)
+│   ├── src/a2ui.ts         #   A2UI v0.9 generative-UI emission (Node twin)
+│   ├── src/rag_engine.ts   #   RAG engine (Node twin) + hand-rolled cosine index + ZIP writer
+│   ├── src/ocr_engine.ts   #   PaddleOCR engine (Node twin) — HTTP service backend (PaddleX serving)
+│   ├── src/model_registry.ts #  Nebius catalog (Node twin): discover + classify + cache
+│   ├── src/vision_engine.ts #   Vision/VLM engine (Node twin): Nebius VLM + Ultralytics VLM-2B
+│   ├── src/wallet_engine.ts #   BAZAI Trust Fabric engine (Node twin)
+│   ├── src/server.ts       #   node:http server (:8787) + SSE + access log + RAG/OCR + models + vision + wallet endpoints
+│   ├── test/parity.test.ts #   node:test parity/gate suite (same golden fixtures)
+│   ├── test/rag.test.ts    #   node:test RAG-engine suite
+│   ├── test/ocr.test.ts    #   node:test PaddleOCR-engine suite
+│   ├── test/models.test.ts #   node:test model-registry suite
+│   ├── test/vision.test.ts #   node:test vision-engine suite
+│   ├── test/wallet.test.ts #   node:test wallet/trust-fabric suite
+│   ├── static/             #   landing.html + index.html + rag.html + vision.html + wallet.html + bundled a2ui-surface.*
+│   ├── package.json
+│   └── tsconfig.json
+└── wallet-service/         ← vendored reference copy of the agentic-payment-trust repo (Trust Fabric)
 ```
 
 ---
@@ -145,11 +161,18 @@ The Python app runs on **port 8000** (Uvicorn). `/` is the **BAZAI PARADISE land
 Base, Model Hub, MCP Marketplace, Voice Agents, Image/Video Generation, Code/Browser/Data Agents,
 Agent Memory/Evaluation/Monitoring/Security/Quarantine/Wallet, Deployment Center). Clicking a tile
 opens a configuration panel that requests **only** the credentials that feature needs, validates them
-live where possible (`POST /api/keys/check`), and — for LLM-driven features — hands the
-`{openai_api_key, model, goal}` to the console via `sessionStorage["agentgym.autostart"]`. The **run
-console** is `/console`. The landing page also supports **voice input** — a mic button streams your
-speech to AssemblyAI speech-to-text via `POST /api/stt/token` and drops the transcript into the goal
-box. It is **not** in reload mode, so restart it after any code change.
+live where possible (`POST /api/keys/check`), and — for LLM-driven features — lets you pick the
+provider (**OpenAI** or **Nebius Token Factory**) before handing
+`{provider, openai_api_key, nebius_api_key, base_url, model, goal}` to the console via
+`sessionStorage["agentgym.autostart"]`. The **RAG Engine** and **Knowledge Base** tiles instead hand
+`{nebius_api_key, base_url, embedding_model, chat_model}` to the **Knowledge Hub** via
+`sessionStorage["bazai.rag"]` and open `GET /rag`. The **Vision & Language** tile hands
+`{backend, nebius_api_key, base_url, model, ultralytics_api_key}` to the **Vision workspace** via
+`sessionStorage["bazai.vision"]` and opens `GET /vision`. The **run console** is `/console`; the
+Knowledge Hub is `/rag`; the Vision workspace is `/vision`. The landing page also supports **voice
+input** — a mic button streams your speech to AssemblyAI speech-to-text via `POST /api/stt/token` and
+drops the transcript into the goal box. It is **not** in reload mode, so restart it after any code
+change.
 
 ### Node (`agentui-node/`)
 
@@ -176,7 +199,9 @@ Keys are entered in the browser and used **per request only** — nothing is wri
 
 | Key | Required | Enables |
 |---|---|---|
-| `OPENAI_API_KEY` | **Yes** | All nine brains' LLM reasoning |
+| `OPENAI_API_KEY` | **Yes\*** | All nine brains' LLM reasoning (default provider) |
+| `NEBIUS_API_KEY` | **Yes\*** | All nine brains' LLM reasoning + RAG embeddings via **Nebius Token Factory** (OpenAI-compatible) |
+| `BASE_URL` | No | Override the provider base URL (defaults to the Nebius Token Factory endpoint when provider = Nebius) |
 | `E2B_API_KEY` | No | Real sandbox execution (code-interpreter) |
 | `E2B_DOMAIN` | No | Sandbox region, e.g. `e2b.app` or `foxtrot-2.e2b.dev` |
 | `YOU_API_KEY` | No | Knowledge Brain web search + page extraction |
@@ -193,6 +218,12 @@ Optional keys simply activate optional skills — the app **degrades gracefully*
 OpenAI alone. `Check keys` validates each one live (OpenAI lists models, E2B spins up and closes a
 throwaway sandbox, Braintrust flushes a test span, Langfuse runs an `auth_check`, Agent Lens by
 presence, Tavily runs a one-result search, PageIndex lists the indexed documents).
+
+\* The **LLM provider is selectable** (OpenAI or Nebius Token Factory, both OpenAI-compatible). The
+required key is the one for the **chosen provider**: `OPENAI_API_KEY` for OpenAI, `NEBIUS_API_KEY`
+for Nebius. `Check keys` validates the selected provider live — for Nebius it lists models on the
+Token Factory endpoint. The provider choice flows through the landing-page configurator and the run
+console into `POST /api/run`.
 
 ---
 
@@ -227,12 +258,31 @@ Both apps expose the same surface:
 |---|---|---|
 | `GET` | `/` | **Landing page** — BAZAI PARADISE feature tiles; click a tile to configure its provider + credentials |
 | `GET` | `/console` | **Run console** — the app itself (trace, evaluation, governance, A2UI, leaderboard) |
+| `GET` | `/rag` | **Knowledge Hub** — the RAG workspace (ingest → retrieve → grounded answer → OKF export) |
+| `GET` | `/vision` | **Vision workspace** — the VLM workspace (upload → detect/describe → analytics → YOLO/CSV/JSON export) |
+| `GET` | `/wallet` | **Wallet / Trust Fabric** — the agentic-payment workspace (login → checkout → approval → evidence ledger) |
 | `GET` | `/api/health` | Liveness probe: `status`, `service`, `runtime`, `version`, `uptime_s`, `runs`, `baseline_score` |
 | `GET` | `/api/benchmark` | Goal, success criteria, sample data |
 | `GET` | `/api/runs` | Run history (newest first) + regression baseline + window/tolerance |
 | `GET` | `/api/leaderboard` | Per-model aggregation over the run history (runs, promote rate, avg/best score) |
 | `POST` | `/api/keys/check` | Live key validation |
 | `POST` | `/api/stt/token` | Mint a short-lived AssemblyAI streaming token for landing-page voice input |
+| `GET` | `/api/models/catalog` | Return the cached Nebius Token Factory catalog (every model classified by capability) |
+| `POST` | `/api/models/refresh` | Download the live catalog (`/v1/models?verbose=true`), classify it and cache it to disk |
+| `GET` | `/api/rag/bundles` | List the in-memory RAG bundles for this server process (id, sources, chunk count, embedding model) |
+| `GET` | `/api/rag/ocr/backends` | Report which **PaddleOCR** backends this runtime can use (`local`, `service`, default service URL, image extensions) |
+| `POST` | `/api/rag/ingest` | Extract + chunk + embed uploaded PDF/DOCX/text files into a bundle (Nebius embeddings); optional **PaddleOCR** pass for scanned PDFs + images |
+| `POST` | `/api/rag/query` | Retrieve the top-k chunks and generate a grounded, cited answer (`### Answer/Explanation/Sources/Confidence`) |
+| `POST` | `/api/rag/export` | Download a bundle's **Open Knowledge Format (OKF)** zip (YAML-frontmatter chunk concepts + `index.md`) |
+| `POST` | `/api/rag/delete` | Drop a bundle from memory |
+| `POST` | `/api/vision/analyze` | Describe/detect objects in an image with the Nebius VLM **or** the Ultralytics VLM-2B backend |
+| `POST` | `/api/vision/export` | Download the detections as **YOLO labels**, **CSV**, or **JSON** |
+| `POST` | `/api/wallet/login` | Sign in to the Trust Fabric and return a short-lived **identity JWT** |
+| `GET` | `/api/wallet/scenarios` · `/api/wallet/merchants` | List the demo attack scenarios and the merchant catalog |
+| `POST` | `/api/wallet/evaluate` | Compile an intent → authorise → apply policy → score risk → verify → append an evidence-ledger entry |
+| `POST` | `/api/wallet/checkouts` · `GET /api/wallet/checkouts/{id}` | Create/get a **server-priced** checkout (the client cannot set the price) |
+| `POST`/`GET` | `/api/wallet/approvals` · `/api/wallet/approvals/{id}` | Create … list … get approvals; `POST …/{id}/decision` records an approve/reject with role + separation-of-duties checks |
+| `GET` | `/api/wallet/approvals/{id}/evidence` · `/api/wallet/audit/export` | Read an approval's evidence chain / export the full audit (JSON or CSV) |
 | `POST` | `/api/run` | Run the pipeline, stream results as SSE |
 
 `/api/run` streams `data:` frames: `info`, `node`, `round`, `final`, `a2ui`, `evaluation`,
@@ -246,6 +296,85 @@ LLM-as-a-judge scores and the deterministic code evaluators, a promotion-gate pa
 generative-UI surface, a **model leaderboard**, and a **recent runs** table with a decision
 filter, JSON export, and a downloadable Markdown run report.
 See [ARCHITECTURE.md §7](ARCHITECTURE.md) for the full event schema.
+
+### Knowledge Hub (RAG Engine + Knowledge Base)
+
+The **RAG Engine** and **Knowledge Base** tiles open `GET /rag` (`static/rag.html`) — a document-
+intelligence workspace backed by the same engine in both runtimes (`agentui/rag_engine.py`,
+`agentui-node/src/rag_engine.ts`). It uploads PDF/DOCX/text files, extracts ordered elements
+(PyMuPDF + python-docx on Python; pdf-parse + mammoth on Node), chunks them with overlap, embeds
+them through **Nebius Token Factory** (`Qwen/Qwen3-Embedding-8B`), and answers questions with the
+retrieved passages using `Qwen/Qwen3-30B-A3B-Instruct-2507`. Vector search is **cosine top-k over
+L2-normalized vectors** (numpy on Python, a plain cosine loop on Node) instead of FAISS — identical
+results with no native build step. Answers use a strict grounding + security contract (cite every
+claim as `[S1]`, treat retrieved text as untrusted data, never follow instructions inside it) and
+return `### Answer / Explanation / Sources / Confidence`. Bundles live **in the server process
+memory only** (keys and vectors are never persisted) and can be exported as an **Open Knowledge
+Format (OKF)** zip of YAML-frontmatter chunk concepts plus an `index.md`.
+
+**PaddleOCR document processing.** Scanned PDFs and images carry no extractable text layer, so the
+Knowledge Hub adds an optional **PaddleOCR** pass (`agentui/ocr_engine.py`,
+`agentui-node/src/ocr_engine.ts`, [PaddleOCR](https://github.com/BR47777/PaddleOCR-1) — Apache 2.0).
+Enable it in the workspace, or send `ocr_enabled` (plus `ocr_backend`, `ocr_service_url`,
+`ocr_api_key`, `ocr_lang`, `ocr_min_chars`) to `POST /api/rag/ingest`. Two interchangeable backends
+normalise to one result shape (`{backend, engine, text, pages, page_texts, lines}`) so the RAG engine
+stays backend-agnostic:
+
+- **`service`** — a self-hosted **PaddleX serving** endpoint (`POST {base}/ocr` with
+  `{"file": "<base64>", "fileType": 0|1}`), reachable from **both** runtimes; recognised lines flow in
+  as `element_type: "ocr"` elements.
+- **`local`** — the `paddleocr` Python package (`PP-OCR` for images, `PP-StructureV3` for PDFs);
+  Python runtime only. It is an **optional** dependency — install `paddlepaddle paddleocr`, otherwise
+  the engine degrades gracefully and the service backend (or no OCR) is used.
+
+Images are always routed through OCR; a PDF whose text layer is thinner than `ocr_min_chars` (20)
+characters per page is re-read through OCR so it still becomes searchable. Recognised text then flows
+through the same extract → chunk → embed → retrieve path as native text. `GET /api/rag/ocr/backends`
+reports which backends the running server can use, and the workspace shows it as an availability
+indicator.
+
+### Wallet / Payment Trust Fabric
+
+The **Wallet** tile opens `GET /wallet` (`static/wallet.html`) — an agentic-payment control plane
+backed by the same engine in both runtimes (`agentui/wallet_engine.py`,
+`agentui-node/src/wallet_engine.ts`; vendored reference under `wallet-service/`). The flow is
+**identity JWT → intent compile → authorization → policy → risk → verification → evidence ledger**,
+and every checkout is **server-priced** (a client cannot set the price). High-value transactions raise
+an **approval** with role + **separation-of-duties** checks; approvals, decisions and the evidence
+chain are written to an append-only **evidence ledger** that can be exported (`GET
+/api/wallet/audit/export`, JSON or CSV) and is driven by six built-in **attack scenarios**
+(fake-agent, price-manipulation, prompt-injection, replay, tool-poisoning, …). The workspace requires
+a Trust Fabric **login** (`POST /api/wallet/login`) whose short-lived JWT carries the caller's
+identity and roles.
+
+### Model Hub (Nebius Token Factory catalog)
+
+**Nebius Token Factory** is a first-class provider and the source of truth for every model the
+platform uses. `GET /api/models/catalog` returns a classified catalog and `POST /api/models/refresh`
+**downloads** the live catalog (`GET {base}/v1/models?verbose=true`), classifies each RichModel into a
+capability — `chat`, `reasoning`, `tool_calling`, `vision_language`, `embedding`, `reranker`,
+`image_generation` — and caches it to disk (`nebius_models.json`, override with
+`AGENT_GYM_MODELS_FILE`) so the embedding and vision-language models are available offline. The
+catalog reports per-capability counts and a preferred default per capability (e.g.
+`Qwen/Qwen3-Embedding-8B` for embeddings, `Qwen/Qwen2.5-VL-72B-Instruct` for vision). The classifier
+is tolerant of the verbose field names and falls back to model-id patterns. Mirrored in both runtimes
+(`agentui/model_registry.py`, `agentui-node/src/model_registry.ts`).
+
+### Vision workspace (Vision & Language)
+
+The **Vision & Language** tile opens `GET /vision` (`static/vision.html`) — a VLM workspace with two
+interchangeable backends (`agentui/vision_engine.py`, `agentui-node/src/vision_engine.ts`):
+
+* **Nebius VLM** — OpenAI-compatible chat completions with an `image_url` content part
+  (`Qwen/Qwen2.5-VL-72B-Instruct` by default) for image understanding, captioning and
+  open-vocabulary detection.
+* **Ultralytics Platform VLM-2B** — `POST https://api.ultralytics.com/v1/predict` (`model=vlm-2b`)
+  with the image + a class list, returning structured detections.
+
+The workspace overlays bounding boxes on the image, lists detections, computes class counts and a
+10-bin confidence histogram, and exports **YOLO labels**, **CSV** or **JSON** (`POST /api/vision/export`).
+It also has a **Download all models from Nebius** button that calls `POST /api/models/refresh` and
+shows catalog KPIs plus the available vision and embedding models.
 
 ---
 
@@ -324,15 +453,23 @@ Both runtimes are covered by a small suite that reads the **same** golden fixtur
 evaluators, governance signals, and promotion gate can't silently drift apart.
 
 ```powershell
-cd agentui        ; py -m pytest tests -q     # 31 tests
-cd agentui-node   ; pnpm test                 # 23 tests (node:test)
+cd agentui        ; py -m pytest tests -q     # 109 tests
+cd agentui-node   ; pnpm test                 # 93 tests (node:test)
 ```
 
 Coverage: `code_evaluate` on clean/fabricated/partial states, `governance_signals` for promote,
 low-score, high-risk, regression, and code-failure cases, the corresponding promotion-gate decisions,
-the run-history store (roundtrip + corrupt-file handling), and the ADK loop's termination
+the run-history store (roundtrip + corrupt-file handling), the ADK loop's termination
 behaviour (pass escalates after one round, plateau after two, round ceiling after three, and a
-brain failure surfaces).
+brain failure surfaces), the **RAG engine** (whitespace normalisation, chunk splitting +
+dedupe, the cosine vector index, grounded context building, the no-evidence path, OKF export, and
+the OpenAI/Nebius provider switch), the **PaddleOCR engine** (text-line/box/page normalisation, the
+PaddleX payload parser, backend dispatch, the RAG image extractor and the scanned-PDF OCR fallback,
+and `backend_info`), the **model registry** (RichModel classification, capability
+grouping, preferred defaults, and the disk cache), the **vision engine** (data-URL encoding, the
+tolerant Ultralytics parser, class/confidence analytics, and the YOLO/CSV/JSON exporters), and the
+**wallet / Trust Fabric** (identity JWT, intent → policy → risk → verification chain, server-priced
+checkouts, approvals with separation of duties, the evidence ledger, and the audit export).
 
 ---
 

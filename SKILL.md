@@ -49,7 +49,14 @@ Helpers: Python `_verify` / `_root_cause` / `_compact_memory` / `_memory_lines`;
 
 | Skill | Provider | Activation | What it does | If unavailable |
 |---|---|---|---|---|
-| **LLM reasoning** | OpenAI | `OPENAI_API_KEY` (**required**) | JSON-mode `chat.completions` used by every brain | Pipeline cannot run |
+| **LLM reasoning** | OpenAI | `OPENAI_API_KEY` (**required** for provider = OpenAI) | JSON-mode `chat.completions` used by every brain | Pipeline cannot run |
+| **LLM reasoning** | Nebius Token Factory | `NEBIUS_API_KEY` (provider = Nebius) | The same JSON-mode `chat.completions`, routed through the OpenAI-compatible Token Factory endpoint (`Qwen/Qwen3-30B-A3B-Instruct-2507` by default) | Only the selected provider's key is needed |
+| **Document intelligence (RAG)** | Nebius Token Factory | `NEBIUS_API_KEY` (Knowledge Hub, `GET /rag`) | Extract → chunk → embed (`Qwen/Qwen3-Embedding-8B`) → cosine top-k → grounded, cited answer (`### Answer/Explanation/Sources/Confidence`) + Open Knowledge Format export | Knowledge Hub unavailable; the nine-brain pipeline is unaffected |
+| **Document OCR** | PaddleOCR (PaddleX serving / local pkg) | Knowledge Hub OCR enabled (`GET /rag`, field `ocr_enabled`; backend `service` — default — or `local`) | Recognise scanned PDFs + images that carry no text layer → `element_type: "ocr"` elements → the same chunk/embed/retrieve path; `GET /api/rag/ocr/backends` reports availability | OCR pass is skipped (native text only); engine degrades gracefully when `paddleocr` isn't installed |
+| **Payment trust (Trust Fabric)** | BAZAI Trust Fabric (in-process) | Wallet workspace, `GET /wallet` (login → identity JWT) | identity JWT → intent compile → authorization → policy → risk → verification → append-only evidence ledger; server-priced checkouts; approvals with role + separation-of-duties; 6 attack scenarios; audit export (JSON/CSV) | Wallet workspace unavailable; the nine-brain pipeline is unaffected |
+| **Model catalog** | Nebius Token Factory | `NEBIUS_API_KEY` (Model Hub, `GET /api/models/catalog`) | Download every model (`GET {base}/v1/models?verbose=true`), classify by capability (chat, reasoning, tool-calling, vision-language, embedding, reranker, image-generation) and cache to disk | Only the cache/fallback defaults are available |
+| **Vision & language** | Nebius Token Factory | `NEBIUS_API_KEY` (Vision workspace, `GET /vision`, backend = Nebius) | OpenAI-compatible `chat.completions` with an `image_url` part (`Qwen/Qwen2.5-VL-72B-Instruct` by default) → caption/detection | Nebius VLM backend unavailable; switch to Ultralytics |
+| **Vision & language** | Ultralytics Platform | `ULTRALYTICS_API_KEY` (Vision workspace, backend = Ultralytics) | `POST https://api.ultralytics.com/v1/predict` (`model=vlm-2b`) → structured detections + YOLO/CSV/JSON export | Ultralytics backend unavailable; switch to Nebius |
 | **Web search** | You.com | `YOU_API_KEY` | `GET /search?query=…` → top results | Knowledge Brain uses local evidence only |
 | **Page extraction** | You.com | `YOU_API_KEY` | `POST /v1/extract` → page markdown | Search snippet is used as-is |
 | **Web search** | Tavily | `TAVILY_API_KEY` | `POST /search` → answer + top results | Tavily evidence step is skipped |
@@ -63,7 +70,10 @@ Helpers: Python `_verify` / `_root_cause` / `_compact_memory` / `_memory_lines`;
 ### Required vs optional
 
 ```
-OPENAI_API_KEY       required  — no run without it
+OPENAI_API_KEY       required* — all nine brains (default provider)
+NEBIUS_API_KEY       required* — all nine brains via Nebius Token Factory (provider = Nebius) + RAG + Model Hub + Nebius VLM
+ULTRALYTICS_API_KEY  optional  — Vision & Language (Ultralytics Platform VLM-2B backend, `GET /vision`)
+BASE_URL             optional  — provider base URL override (defaults to the Nebius endpoint)
 E2B_API_KEY          optional  — real sandbox execution
 E2B_DOMAIN           optional  — E2B region, e.g. e2b.app or foxtrot-2.e2b.dev
 YOU_API_KEY          optional  — external knowledge (You.com search + extract)
@@ -76,10 +86,11 @@ LANGFUSE_BASE_URL    optional  — Langfuse host (defaults to https://cloud.lang
 AGENT_LENS_API_KEY   optional  — CoreWeave Agent Lens / W&B tracing (OTLP/protobuf); entity/project route the trace
 ```
 
-The `/api/keys/check` endpoint validates each one live: OpenAI lists models, E2B creates and
-closes a throwaway sandbox, Braintrust flushes a test span, Langfuse runs an `auth_check`, Agent
-Lens is checked for presence, Tavily runs a one-result search, PageIndex lists the indexed
-documents, and You.com is checked for presence.
+\* Supply exactly the key for the **selected provider** — `OPENAI_API_KEY` for OpenAI or
+`NEBIUS_API_KEY` for Nebius Token Factory. The `/api/keys/check` endpoint validates each one live:
+the selected provider lists models, E2B creates and closes a throwaway sandbox, Braintrust flushes a
+test span, Langfuse runs an `auth_check`, Agent Lens is checked for presence, Tavily runs a
+one-result search, PageIndex lists the indexed documents, and You.com is checked for presence.
 
 ---
 
@@ -207,7 +218,10 @@ downloadable Markdown report, so decisions are auditable.
 
 | Skill | Where | What it does |
 |---|---|---|
-| **Landing / marketplace** | `static/landing.html` (`GET /`) | The **BAZAI PARADISE** entry page — an Agent Marketplace + management console. All 21 platform features render as clickable tiles (Agent Builder, Marketplace, Swarms, LangGraph Studio, RAG, Knowledge Base, Model Hub, MCP, Voice/Image/Video, Code/Browser/Data agents, Memory, Evaluation, Monitoring, Security, Quarantine, Wallet, Deployment Center) plus capability chips, enterprise capabilities and the discover→activate journey. Clicking a tile opens the *feature configurator*: it asks only for that feature's credentials, validates the OpenAI key live (`POST /api/keys/check`), and on activation stores `{openai_api_key, model, goal}` in `sessionStorage` (`agentgym.autostart`) then goes to `/console`. Credentials are kept per feature in `sessionStorage` (`bazai.creds.<id>`, session-only). Also hosts a **mic button** in the goal box: it captures the microphone, resamples to 16 kHz mono PCM in an `AudioWorklet`, and streams it to AssemblyAI streaming STT (`POST /api/stt/token` mints the short-lived token server-side), dropping interim + final `Turn` transcripts into the goal box. |
-| **Run console** | `static/index.html` (`GET /console`) | The app itself. On load it reads `agentgym.autostart`, prefills the key + model + goal, runs `/api/keys/check`, and auto-starts the run once the key verifies. Also hosts the node cards, evaluation, governance, leaderboard and recent-runs panels. |
+| **Landing / marketplace** | `static/landing.html` (`GET /`) | The **BAZAI PARADISE** entry page — an Agent Marketplace + management console. All 21 platform features render as clickable tiles (Agent Builder, Marketplace, Swarms, LangGraph Studio, RAG, Knowledge Base, Model Hub, MCP, Voice/Image/Video, Code/Browser/Data agents, Memory, Evaluation, Monitoring, Security, Quarantine, Wallet, Deployment Center) plus capability chips, enterprise capabilities and the discover→activate journey. Clicking a tile opens the *feature configurator*: it asks only for that feature's credentials, lets LLM features pick a **provider** (OpenAI or Nebius Token Factory) and validates the selected key live (`POST /api/keys/check`), and on activation stores `{provider, openai_api_key, nebius_api_key, base_url, model, goal}` in `sessionStorage` (`agentgym.autostart`) then goes to `/console`. The **RAG Engine**/**Knowledge Base** tiles instead store `{nebius_api_key, base_url, embedding_model, chat_model}` under `bazai.rag` and open `/rag`; the **Vision & Language** tile stores `{backend, nebius_api_key, base_url, model, ultralytics_api_key}` under `bazai.vision` and opens `/vision`. Credentials are kept per feature in `sessionStorage` (`bazai.creds.<id>`, session-only). Also hosts a **mic button** in the goal box: it captures the microphone, resamples to 16 kHz mono PCM in an `AudioWorklet`, and streams it to AssemblyAI streaming STT (`POST /api/stt/token` mints the short-lived token server-side), dropping interim + final `Turn` transcripts into the goal box. |
+| **Run console** | `static/index.html` (`GET /console`) | The app itself. On load it reads `agentgym.autostart`, prefills the provider + key + model + goal, runs `/api/keys/check`, and auto-starts the run once the key verifies. Also hosts the node cards, evaluation, governance, leaderboard and recent-runs panels. |
+| **Knowledge Hub (RAG)** | `static/rag.html` (`GET /rag`) | The RAG engine workspace (`agentui/rag_engine.py` / `agentui-node/src/rag_engine.ts`). Uploads PDF/DOCX/text files, ingests them into an in-memory bundle (extract → chunk → embed through Nebius Token Factory), asks questions and shows the grounded, cited answer plus the retrieved source cards and an extraction-quality table, and exports the bundle as an **Open Knowledge Format** zip. An optional **PaddleOCR** panel (enable toggle → backend `service`/`local`, service URL, key, language, min-chars) recognises scanned PDFs + images that carry no text layer, with a live backend-availability indicator from `GET /api/rag/ocr/backends`. Prefills its Nebius credentials from `sessionStorage` (`bazai.rag`). |
+| **Vision workspace (VLM)** | `static/vision.html` (`GET /vision`) | The vision-language workspace (`agentui/vision_engine.py` / `agentui-node/src/vision_engine.ts`). Two backends — **Nebius VLM** (OpenAI-compatible `image_url` chat) and **Ultralytics Platform VLM-2B** (`POST /v1/predict`). Uploads an image, overlays bounding boxes, lists detections, computes class counts + a confidence histogram, and exports **YOLO labels** / **CSV** / **JSON**. A **Download all models from Nebius** button calls `POST /api/models/refresh` and shows catalog KPIs plus the available vision + embedding models. Prefills from `sessionStorage` (`bazai.vision`). |
+| **Wallet / Trust Fabric** | `static/wallet.html` (`GET /wallet`) | The agentic-payment workspace (`agentui/wallet_engine.py` / `agentui-node/src/wallet_engine.ts`). Logs in (identity JWT), runs the **identity → intent → authorization → policy → risk → verification → evidence-ledger** chain on a server-priced checkout, surfaces the six built-in attack scenarios, raises **approvals** (role + separation-of-duties) with an evidence chain, and exports the audit (JSON/CSV). Prefills from `sessionStorage` (`bazai.wallet`). |
 | **Generative UI (A2UI)** | `a2ui_ui.py` / `src/a2ui.ts` → `static/a2ui-surface.{js,css}` | Describes the run as A2UI **v0.9** data (`createSurface` / `updateComponents` / `updateDataModel`, surface `agent-run`) and streams it as `a2ui` SSE frames. A React bundle (`agentui/web/`, `@a2ui/react`) renders it; components bind with plain `{"path": "/…"}` pointers. Both runtimes emit byte-identical JSON, pinned by `tests/fixtures/a2ui_golden.json`. |
 

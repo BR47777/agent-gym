@@ -29,6 +29,14 @@ opentelemetry-api>=1.39,<=1.42.1
 opentelemetry-sdk>=1.39,<=1.42.1
 opentelemetry-exporter-otlp-proto-http>=1.39,<=1.42.1
 
+# RAG Engine / Knowledge Base: document parsing + vector similarity.
+# PyMuPDF reads PDF text, python-docx reads Word, numpy does the cosine
+# similarity (no native FAISS build required), PyYAML writes the OKF bundle.
+pymupdf
+python-docx
+numpy
+pyyaml
+
 # Optional integrations (the app degrades gracefully without them)
 e2b-code-interpreter
 

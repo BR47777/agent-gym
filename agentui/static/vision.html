@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vision &amp; Language · BAZAI PARADISE</title>
+<style>
+  :root {
+    --bg: #090b12; --panel: #141a24; --panel-2: #1b2432; --border: #263041;
+    --text: #e8eef7; --muted: #93a2b8; --accent: #4f8cff; --accent-2: #a25cff;
+    --accent-3: #24d3a5; --ok: #2ecc71; --bad: #e74c3c; --warn: #f1c40f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background:
+      radial-gradient(1000px 460px at 12% -160px, rgba(79,140,255,.18), transparent 60%),
+      radial-gradient(860px 460px at 94% -120px, rgba(36,211,165,.16), transparent 60%),
+      var(--bg);
+    color: var(--text); font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
+  header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px);
+    background: rgba(9,11,18,.85); border-bottom: 1px solid var(--border);
+    padding: 13px 26px; display: flex; align-items: center; gap: 16px; }
+  .brand { font-size: 16px; font-weight: 800; letter-spacing: .5px; }
+  .brand .b2 { background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header .crumb { font-size: 12.5px; color: var(--muted); }
+  .spacer { flex: 1; }
+  header .nav a { font-size: 12.5px; color: var(--muted); padding: 6px 10px; border-radius: 8px; }
+  header .nav a:hover { color: var(--text); background: var(--panel); }
+  .wrap { display: grid; grid-template-columns: 400px 1fr; gap: 20px; padding: 22px 26px 60px; max-width: 1560px; margin: 0 auto; }
+  @media (max-width: 1020px) { .wrap { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--muted); margin: 0 0 14px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+  input, select, textarea { width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; font-size: 13px; font-family: inherit; }
+  textarea { resize: vertical; min-height: 60px; }
+  .row { display: flex; gap: 10px; } .row > div { flex: 1; }
+  button { margin-top: 14px; padding: 11px 14px; border: 0; border-radius: 9px; font-size: 13.5px;
+    font-weight: 650; cursor: pointer; color: #fff; background: linear-gradient(90deg, var(--accent), var(--accent-2)); width: 100%; }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  button.tiny { width: auto; margin: 0; padding: 5px 9px; font-size: 11.5px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .status { margin-top: 12px; display: grid; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .badge { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .kpi .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .kpi .v { font-size: 18px; font-weight: 700; margin-top: 3px; }
+  .stage { position: relative; display: inline-block; max-width: 100%; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+  .stage img { display: block; max-width: 100%; }
+  .box { position: absolute; border: 2px solid var(--accent-3); border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.5) inset; }
+  .box .tag { position: absolute; top: -19px; left: -2px; background: var(--accent-3); color: #05231b;
+    font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+  .answer { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; white-space: pre-wrap; word-break: break-word; font-size: 13.5px; }
+  .list { max-height: 230px; overflow: auto; border: 1px solid var(--border); border-radius: 9px; }
+  .mi { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; font-size: 12px;
+    border-bottom: 1px solid var(--border); cursor: pointer; }
+  .mi:last-child { border-bottom: 0; } .mi:hover { background: var(--panel-2); }
+  .mi .mm { color: var(--muted); }
+  .bars { display: grid; gap: 4px; margin-top: 10px; }
+  .bar { display: flex; align-items: center; gap: 8px; font-size: 11.5px; }
+  .bar .bl { width: 92px; color: var(--muted); } .bar .bt { flex: 1; background: var(--panel-2); height: 9px; border-radius: 5px; overflow: hidden; }
+  .bar .bf { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.35);
+    border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -2px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .hint { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><span class="b1">BAZAI</span> <span class="b2">PARADISE</span></span>
+  <span class="crumb">/ Vision &amp; Language — VLM workspace</span>
+  <span class="spacer"></span>
+  <span class="nav">
+    <a href="/">← Home</a>
+    <a href="/console">Console</a>
+    <a href="/rag">Knowledge Hub</a>
+  </span>
+</header>
+
+<div class="wrap">
+  <div>
+    <div class="panel">
+      <h2>1 · Vision backend</h2>
+      <label>Backend</label>
+      <select id="backend">
+        <option value="nebius">Nebius Token Factory VLM (describe + reason)</option>
+        <option value="ultralytics">Ultralytics Platform VLM-2B (object detection)</option>
+      </select>
+
+      <div id="nebiusFields">
+        <label>Nebius Token Factory API key (required)</label>
+        <input id="nbKey" type="password" placeholder="Nebius token" autocomplete="off" />
+        <label>Base URL (optional)</label>
+        <input id="nbBase" placeholder="https://api.tokenfactory.nebius.com/v1/" autocomplete="off" />
+        <label>Vision-language model</label>
+        <input id="vlmModel" list="vlmList" value="Qwen/Qwen2.5-VL-72B-Instruct" />
+        <datalist id="vlmList"></datalist>
+        <label>Prompt (optional)</label>
+        <textarea id="prompt" placeholder="Describe the image and list every object with a bounding box and confidence."></textarea>
+      </div>
+
+      <div id="ultraFields" style="display:none">
+        <label>Ultralytics API key (required)</label>
+        <input id="ultraKey" type="password" placeholder="Ultralytics API key" autocomplete="off" />
+        <label>Detection model</label>
+        <input id="ultraModel" value="vlm-2b" />
+      </div>
+
+      <label>Classes to detect (one per line)</label>
+      <textarea id="classes" spellcheck="false"></textarea>
+
+      <label>Image</label>
+      <input id="file" type="file" accept="image/*" />
+      <button id="runBtn">Analyze image →</button>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>2 · Nebius model catalog</h2>
+      <div class="muted">Download every model the Token Factory exposes (chat, tool-calling, vision-language, embedding, reranker) and cache it locally.</div>
+      <button id="dlBtn" class="secondary">Download all models from Nebius</button>
+      <div class="status" id="dlStatus"></div>
+      <div class="kpis" id="catKpis" style="margin-top:12px"></div>
+      <label>Vision-language models</label>
+      <div class="list" id="catVision"><div class="mi"><span class="mm">Not downloaded yet.</span></div></div>
+      <label>Embedding models</label>
+      <div class="list" id="catEmbed"><div class="mi"><span class="mm">Not downloaded yet.</span></div></div>
+      <div class="hint">Click a model to use it above.</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>Image &amp; detections</h2>
+      <div class="kpis" id="kpis"></div>
+      <div class="stage" id="stage"><div class="muted" style="padding:28px">Choose an image and run an analysis to see detections overlaid here.</div></div>
+      <div class="row" style="margin-top:12px">
+        <div><button id="yoloBtn" class="secondary" disabled>Export YOLO labels</button></div>
+        <div><button id="csvBtn" class="secondary" disabled>Export CSV</button></div>
+        <div><button id="jsonBtn" class="secondary" disabled>Export JSON</button></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Vision-language answer</h2>
+      <div id="answerBox"><div class="muted">The Nebius VLM's description and reasoning appear here.</div></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Detections</h2>
+      <div id="dets"><div class="muted">—</div></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Analytics</h2>
+      <div id="stats"><div class="muted">—</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const DEFAULT_CLASSES = ["person","safety helmet","high visibility safety vest","safety gloves",
+  "safety glasses","face","ear","hand","tool"];
+const PALETTE = ["#24d3a5","#4f8cff","#a25cff","#f1c40f","#ff6b6b","#22d3ee","#f472b6","#84cc16","#fb923c"];
+let imageDataUrl = null;
+let imageNatural = { w: 0, h: 0 };
+let lastResult = null;
+
+$("classes").value = DEFAULT_CLASSES.join("\n");
+
+function statusLine(box, kind, text) {
+  const el = document.createElement("div");
+  el.className = "badge";
+  el.innerHTML = '<span class="dot ' + kind + '"></span><span></span>';
+  el.querySelector("span:last-child").textContent = text;
+  box.appendChild(el);
+}
+function setBusy(box, text) { box.innerHTML = '<div class="badge"><span class="spin"></span><span>' + text + '</span></div>'; }
+function esc(s) { return String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+
+function classList() {
+  return $("classes").value.split(/\n/).map((s) => s.trim()).filter(Boolean);
+}
+
+$("backend").onchange = () => {
+  const isNebius = $("backend").value === "nebius";
+  $("nebiusFields").style.display = isNebius ? "" : "none";
+  $("ultraFields").style.display = isNebius ? "none" : "";
+};
+
+$("file").onchange = () => {
+  const f = $("file").files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    imageDataUrl = String(reader.result);
+    const img = new Image();
+    img.onload = () => {
+      imageNatural = { w: img.naturalWidth, h: img.naturalHeight };
+      renderStage(img.src, []);
+      $("yoloBtn").disabled = $("csvBtn").disabled = $("jsonBtn").disabled = true;
+      lastResult = null;
+    };
+    img.src = imageDataUrl;
+  };
+  reader.readAsDataURL(f);
+};
+
+function renderStage(src, detections) {
+  const stage = $("stage");
+  stage.innerHTML = "";
+  const img = document.createElement("img");
+  img.src = src;
+  stage.appendChild(img);
+  const w = imageNatural.w || 1;
+  const h = imageNatural.h || 1;
+  (detections || []).forEach((d, i) => {
+    const box = d.box || {};
+    const el = document.createElement("div");
+    el.className = "box";
+    el.style.left = (box.x1 / w * 100) + "%";
+    el.style.top = (box.y1 / h * 100) + "%";
+    el.style.width = Math.max(0, (box.x2 - box.x1)) / w * 100 + "%";
+    el.style.height = Math.max(0, (box.y2 - box.y1)) / h * 100 + "%";
+    el.style.borderColor = PALETTE[i % PALETTE.length];
+    const conf = d.confidence != null ? " " + Number(d.confidence).toFixed(2) : "";
+    el.innerHTML = '<span class="tag" style="background:' + PALETTE[i % PALETTE.length] + '">' +
+      esc(d.name) + conf + "</span>";
+    stage.appendChild(el);
+  });
+}
+
+$("runBtn").onclick = async () => {
+  const box = $("status");
+  box.innerHTML = "";
+  const cls = classList();
+  const backend = $("backend").value;
+  if (!imageDataUrl) { statusLine(box, "warn", "Choose an image first."); return; }
+  if (backend === "nebius" && !$("nbKey").value.trim()) { statusLine(box, "bad", "Nebius API key is required."); return; }
+  if (backend === "ultralytics" && !$("ultraKey").value.trim()) { statusLine(box, "bad", "Ultralytics API key is required."); return; }
+
+  setBusy(box, backend === "nebius" ? "Asking the vision-language model…" : "Running VLM-2B detection…");
+  const body = {
+    backend,
+    classes: cls,
+    image_base64: (imageDataUrl.split(",")[1] || ""),
+    image_width: imageNatural.w,
+    image_height: imageNatural.h,
+    nebius_api_key: $("nbKey").value,
+    base_url: $("nbBase").value,
+    model: $("vlmModel").value,
+    prompt: $("prompt").value,
+    ultralytics_api_key: $("ultraKey").value,
+    ultralytics_model: $("ultraModel").value,
+  };
+  try {
+    const data = await (await fetch("/api/vision/analyze", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    })).json();
+    box.innerHTML = "";
+    if (!data.ok) { statusLine(box, "bad", data.error || "Analysis failed"); return; }
+    lastResult = data;
+    statusLine(box, "ok", "Backend: " + data.backend + (data.model ? " · " + data.model : ""));
+
+    if (data.backend === "nebius") {
+      $("answerBox").innerHTML = '<div class="answer">' + esc(data.text || "(no text returned)") + "</div>";
+      $("dets").innerHTML = '<div class="muted">The Nebius VLM returns a description; switch to Ultralytics VLM-2B for structured boxes.</div>';
+      $("stats").innerHTML = '<div class="muted">—</div>';
+      renderStage(imageDataUrl, []);
+      $("kpis").innerHTML = "";
+      return;
+    }
+
+    if (data.image_width) imageNatural = { w: data.image_width, h: data.image_height || imageNatural.h };
+    $("answerBox").innerHTML = '<div class="muted">Detection backend — see the boxes and table below.</div>';
+    renderStage(imageDataUrl, data.detections || []);
+    renderDetections(data.detections || []);
+    renderAnalytics(data.analytics || {});
+    $("yoloBtn").disabled = $("csvBtn").disabled = $("jsonBtn").disabled = false;
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+function renderDetections(dets) {
+  if (!dets.length) { $("dets").innerHTML = '<div class="muted">No objects detected.</div>'; return; }
+  $("dets").innerHTML = "<table><thead><tr><th>#</th><th>Class</th><th>Confidence</th><th>Box (x1,y1,x2,y2)</th></tr></thead><tbody>" +
+    dets.map((d, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(d.name) + '</td><td>' +
+      Number(d.confidence).toFixed(3) + '</td><td>' +
+      [d.box.x1, d.box.y1, d.box.x2, d.box.y2].map((n) => Math.round(n)).join(", ") + '</td></tr>').join("") +
+    "</tbody></table>";
+}
+
+function renderAnalytics(a) {
+  const counts = a.class_counts || {};
+  const rows = Object.entries(counts).sort((x, y) => y[1] - x[1]);
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  const c = a.confidence || {};
+  $("stats").innerHTML =
+    '<div class="kpis">' +
+      '<div class="kpi"><div class="k">Objects</div><div class="v">' + (a.total || 0) + '</div></div>' +
+      '<div class="kpi"><div class="k">Mean conf</div><div class="v">' + (c.mean != null ? c.mean.toFixed(2) : "—") + '</div></div>' +
+      '<div class="kpi"><div class="k">Min</div><div class="v">' + (c.min != null ? c.min.toFixed(2) : "—") + '</div></div>' +
+      '<div class="kpi"><div class="k">Max</div><div class="v">' + (c.max != null ? c.max.toFixed(2) : "—") + '</div></div>' +
+    '</div><div class="bars">' +
+    rows.map((r) => '<div class="bar"><span class="bl">' + esc(r[0]) + '</span>' +
+      '<span class="bt"><span class="bf" style="width:' + (r[1] / max * 100) + '%"></span></span>' +
+      '<span style="width:26px;text-align:right">' + r[1] + '</span></div>').join("") + '</div>';
+}
+
+$("kpis").innerHTML = "";
+
+async function doExport(format) {
+  if (!lastResult) return;
+  const body = {
+    format,
+    classes: lastResult.classes || classList(),
+    detections: lastResult.detections || [],
+    raw: lastResult.raw || {},
+    image_width: imageNatural.w,
+    image_height: imageNatural.h,
+  };
+  const res = await fetch("/api/vision/export", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (!res.ok) return;
+  const ext = format === "csv" ? "csv" : format === "json" ? "json" : "txt";
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "detections." + ext;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+$("yoloBtn").onclick = () => doExport("yolo");
+$("csvBtn").onclick = () => doExport("csv");
+$("jsonBtn").onclick = () => doExport("json");
+
+// ---- Nebius model catalog (download all models) ---------------------------
+function renderCatalog(cat) {
+  const counts = cat.counts || {};
+  $("catKpis").innerHTML =
+    '<div class="kpi"><div class="k">Models</div><div class="v">' + (cat.count || 0) + '</div></div>' +
+    '<div class="kpi"><div class="k">Vision</div><div class="v">' + (counts.vision_language || 0) + '</div></div>' +
+    '<div class="kpi"><div class="k">Embedding</div><div class="v">' + (counts.embedding || 0) + '</div></div>' +
+    '<div class="kpi"><div class="k">Tool-calling</div><div class="v">' + (counts.tool_calling || 0) + '</div></div>';
+
+  const byCap = cat.by_capability || {};
+  const fill = (elId, items) => {
+    const el = $(elId);
+    if (!items || !items.length) { el.innerHTML = '<div class="mi"><span class="mm">None found.</span></div>'; return; }
+    el.innerHTML = items.map((m) =>
+      '<div class="mi" data-model="' + esc(m.id) + '"><span>' + esc(m.id) + '</span>' +
+      '<span class="mm">' + (m.tools ? "tools · " : "") + (m.capabilities || []).join(", ") + '</span></div>').join("");
+    el.querySelectorAll(".mi").forEach((row) => {
+      row.onclick = () => { $("vlmModel").value = row.dataset.model; $("backend").value = "nebius"; $("backend").onchange(); };
+    });
+  };
+  fill("catVision", byCap.vision_language || []);
+  fill("catEmbed", byCap.embedding || []);
+  const vlmList = $("vlmList");
+  vlmList.innerHTML = (byCap.vision_language || []).map((m) => '<option value="' + esc(m.id) + '"></option>').join("");
+}
+
+async function loadCatalog() {
+  try {
+    const data = await (await fetch("/api/models/catalog")).json();
+    if (data && data.ok) renderCatalog(data);
+  } catch (e) { /* ignore */ }
+}
+
+$("dlBtn").onclick = async () => {
+  const box = $("dlStatus");
+  box.innerHTML = "";
+  if (!$("nbKey").value.trim()) { statusLine(box, "bad", "Enter your Nebius API key first."); return; }
+  setBusy(box, "Downloading the full catalog from Token Factory…");
+  try {
+    const data = await (await fetch("/api/models/refresh", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nebius_api_key: $("nbKey").value, base_url: $("nbBase").value }),
+    })).json();
+    box.innerHTML = "";
+    if (!data.ok) { statusLine(box, "bad", data.error || "Download failed"); return; }
+    renderCatalog(data);
+    statusLine(box, "ok", "Downloaded " + data.count + " models · cached to " + (data.cached_path || "disk"));
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+// Landing hand-off: the Vision & Language tile stashes credentials here.
+(function prefill() {
+  let cfg = null;
+  try { cfg = JSON.parse(sessionStorage.getItem("bazai.vision") || "null"); } catch (e) { /* ignore */ }
+  if (!cfg) return;
+  sessionStorage.removeItem("bazai.vision");
+  if (cfg.backend) $("backend").value = cfg.backend;
+  if (cfg.nebius_api_key) $("nbKey").value = cfg.nebius_api_key;
+  if (cfg.base_url) $("nbBase").value = cfg.base_url;
+  if (cfg.model) $("vlmModel").value = cfg.model;
+  if (cfg.ultralytics_api_key) $("ultraKey").value = cfg.ultralytics_api_key;
+  if (cfg.classes && cfg.classes.length) $("classes").value = cfg.classes.join("\n");
+  $("backend").onchange();
+})();
+
+loadCatalog();
+</script>
+</body>
+</html>

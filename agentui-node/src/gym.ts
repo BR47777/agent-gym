@@ -15,6 +15,9 @@ import { SURFACE_ID, buildRunMessages } from "./a2ui.js";
 
 export interface Keys {
   openaiApiKey: string;
+  provider?: string;
+  baseUrl?: string;
+  nebiusApiKey?: string;
   e2bApiKey?: string;
   e2bDomain?: string;
   braintrustApiKey?: string;
@@ -783,7 +786,10 @@ export interface RunOptions {
 
 export async function* runPipeline(opts: RunOptions): AsyncGenerator<any> {
   const ctx: Ctx = {
-    client: new OpenAI({ apiKey: opts.keys.openaiApiKey }),
+    client: new OpenAI({
+      apiKey: opts.keys.openaiApiKey,
+      ...(opts.keys.baseUrl ? { baseURL: opts.keys.baseUrl } : {}),
+    }),
     model: opts.model,
     keys: opts.keys,
     events: [],

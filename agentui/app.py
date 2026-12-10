@@ -5,13 +5,14 @@ nothing is written to disk except the run history (the promotion-gate outcome
 of each evaluation, used as the regression baseline).
 """
 import json
+import re
 import time
 import uuid
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from openai import OpenAI
@@ -22,11 +23,37 @@ envfile.load_env()  # load .env before run_history reads AGENT_GYM_RUNS_FILE
 
 import agent_gym  # noqa: E402
 import a2ui_ui  # noqa: E402
+import model_registry  # noqa: E402
+import ocr_engine  # noqa: E402
+import rag_engine  # noqa: E402
 import run_history  # noqa: E402
+import vision_engine  # noqa: E402
+import wallet_engine  # noqa: E402
 
 SERVICE_NAME = "bazai-agent-paradise"
-SERVICE_VERSION = "1.2.0"
+SERVICE_VERSION = "1.6.0"
 _START = time.time()
+
+# Nebius Token Factory is OpenAI-compatible; the provider selectbox in the UI
+# switches the base URL + which key is used for the run.
+NEBIUS_BASE_URL = "https://api.tokenfactory.nebius.com/v1/"
+NEBIUS_CHAT_MODEL = "Qwen/Qwen3-30B-A3B-Instruct-2507"
+NEBIUS_EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-8B"
+NEBIUS_VISION_MODEL = "Qwen/Qwen2.5-VL-72B-Instruct"
+OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
+
+
+def resolve_llm(provider: str, openai_key: str, nebius_key: str,
+                base_url: str, model: str) -> tuple[str, str, str]:
+    """Resolve (api_key, base_url, model) for the selected provider."""
+    provider = (provider or "openai").strip().lower()
+    if provider == "nebius":
+        return ((nebius_key or "").strip(),
+                (base_url or "").strip() or NEBIUS_BASE_URL,
+                (model or "").strip() or NEBIUS_CHAT_MODEL)
+    return ((openai_key or "").strip(),
+            (base_url or "").strip(),
+            (model or "").strip() or OPENAI_DEFAULT_MODEL)
 
 
 @asynccontextmanager
@@ -56,6 +83,10 @@ async def access_log(request: Request, call_next):
 
 class Keys(BaseModel):
     openai_api_key: str = ""
+    # Model provider: "openai" (default) or "nebius" (Token Factory, OpenAI-compatible).
+    provider: Optional[str] = "openai"
+    base_url: Optional[str] = ""
+    nebius_api_key: Optional[str] = ""
     e2b_api_key: Optional[str] = ""
     e2b_domain: Optional[str] = ""
     braintrust_api_key: Optional[str] = ""
@@ -105,6 +136,114 @@ class SttToken(BaseModel):
     assemblyai_api_key: str = ""
 
 
+class RagFile(BaseModel):
+    filename: str = ""
+    file_base64: str = ""
+
+
+class RagIngest(BaseModel):
+    nebius_api_key: str = ""
+    base_url: Optional[str] = ""
+    embedding_model: Optional[str] = ""
+    files: list[RagFile] = []
+    max_chars: Optional[int] = 2400
+    overlap_chars: Optional[int] = 300
+    # PaddleOCR: recognise scanned PDFs and images that carry no text layer.
+    ocr_enabled: Optional[bool] = False
+    ocr_backend: Optional[str] = "service"   # service | local
+    ocr_service_url: Optional[str] = ""
+    ocr_api_key: Optional[str] = ""
+    ocr_lang: Optional[str] = ""
+    ocr_min_chars: Optional[int] = 20
+
+
+class RagQuery(BaseModel):
+    bundle_id: str = ""
+    nebius_api_key: str = ""
+    base_url: Optional[str] = ""
+    chat_model: Optional[str] = ""
+    question: str = ""
+    top_k: Optional[int] = 5
+
+
+class RagBundleId(BaseModel):
+    bundle_id: str = ""
+
+
+class ModelsCatalogReq(BaseModel):
+    nebius_api_key: str = ""
+    base_url: Optional[str] = ""
+    force: Optional[bool] = False
+
+
+class VisionAnalyze(BaseModel):
+    # "nebius" runs a Token Factory VLM; "ultralytics" runs VLM-2B detection.
+    backend: Optional[str] = "nebius"
+    nebius_api_key: str = ""
+    base_url: Optional[str] = ""
+    model: Optional[str] = ""
+    prompt: Optional[str] = ""
+    ultralytics_api_key: Optional[str] = ""
+    ultralytics_model: Optional[str] = ""
+    classes: list[str] = []
+    filename: str = "image.jpg"
+    image_base64: str = ""
+    image_width: Optional[int] = 0
+    image_height: Optional[int] = 0
+
+
+class VisionExport(BaseModel):
+    format: Optional[str] = "yolo"  # yolo | csv | json
+    classes: list[str] = []
+    detections: list[dict] = []
+    raw: dict = {}
+    image_width: Optional[int] = 0
+    image_height: Optional[int] = 0
+
+
+class WalletLogin(BaseModel):
+    username: str
+    password: str
+
+
+class WalletEvaluate(BaseModel):
+    prompt: str
+    user_id: str = "user"
+    merchant: str = "example-merchant"
+    cart_total: float = 0.0
+    category: Optional[str] = None
+    max_amount: Optional[float] = None
+
+
+class WalletCheckoutItem(BaseModel):
+    product_id: str
+    quantity: int = 1
+
+
+class WalletCheckout(BaseModel):
+    merchant_id: str
+    items: list[WalletCheckoutItem] = []
+
+
+class WalletApproval(BaseModel):
+    scenario_id: str = "safe"
+    prompt: Optional[str] = None
+    merchant: Optional[str] = None
+    amount: Optional[float] = None
+    merchant_id: Optional[str] = None
+    checkout_id: Optional[str] = None
+
+
+class WalletDecision(BaseModel):
+    approved: bool = True
+    actor: str = "human"
+
+
+# In-memory Knowledge Hub registry: bundle_id -> {chunks, index, ...}. The
+# vectors live server-side only; the browser never holds embeddings or keys.
+_RAG_BUNDLES: dict = {}
+
+
 @app.get("/")
 def index():
     """The landing page: explains each brain and model, then connects a key."""
@@ -115,6 +254,24 @@ def index():
 def console():
     """The run console (the app itself) reached after a model is chosen."""
     return FileResponse("static/index.html")
+
+
+@app.get("/rag")
+def rag_workspace():
+    """Knowledge Hub workspace: ingest documents and ask grounded questions."""
+    return FileResponse("static/rag.html")
+
+
+@app.get("/vision")
+def vision_workspace():
+    """Vision / Vision-Language workspace: detect and describe in images."""
+    return FileResponse("static/vision.html")
+
+
+@app.get("/wallet")
+def wallet_workspace():
+    """BAZAI Wallet console: agentic payment trust, approvals, evidence."""
+    return FileResponse("static/wallet.html")
 
 
 @app.get("/api/benchmark")
@@ -191,9 +348,9 @@ def metrics():
 def check_keys(keys: Keys):
     results = {}
 
-    # OpenAI: live validation (required).
+    # OpenAI: live validation (required unless the Nebius provider is selected).
     if not keys.openai_api_key.strip():
-        results["openai"] = {"ok": False, "detail": "OpenAI API key is required"}
+        results["openai"] = {"ok": None, "detail": "not provided (required unless provider = nebius)"}
     else:
         try:
             client = OpenAI(api_key=keys.openai_api_key.strip())
@@ -201,6 +358,21 @@ def check_keys(keys: Keys):
             results["openai"] = {"ok": True, "detail": "API key valid"}
         except Exception as e:  # noqa: BLE001
             results["openai"] = {"ok": False, "detail": str(e)[:240]}
+
+    # Nebius Token Factory: validate the key by listing models on the endpoint.
+    if (keys.nebius_api_key or "").strip():
+        try:
+            base = (keys.base_url or "").strip() or NEBIUS_BASE_URL
+            nclient = OpenAI(api_key=keys.nebius_api_key.strip(), base_url=base)
+            ids = {m.id for m in nclient.models.list().data}
+            detail = f"API key valid ({len(ids)} models visible)"
+            if (keys.model or "").strip() and keys.model.strip() in ids:
+                detail += f"; model '{keys.model.strip()}' available"
+            results["nebius"] = {"ok": True, "detail": detail}
+        except Exception as e:  # noqa: BLE001
+            results["nebius"] = {"ok": False, "detail": str(e)[:240]}
+    else:
+        results["nebius"] = {"ok": None, "detail": "not provided (optional)"}
 
     # E2B: actually create and close a sandbox to validate the key.
     if keys.e2b_api_key and keys.e2b_api_key.strip():
@@ -313,7 +485,8 @@ def check_keys(keys: Keys):
     else:
         results["pageindex"] = {"ok": None, "detail": "not provided (optional)"}
 
-    results["ok"] = bool(results["openai"]["ok"])
+    # The console enables Run when the *selected* provider's key verifies.
+    results["ok"] = bool(results["openai"]["ok"]) or bool(results["nebius"]["ok"])
     return results
 
 
@@ -374,6 +547,353 @@ def stt_token(req: SttToken):
         return {"ok": False, "error": str(e)[:300]}
 
 
+# --------------------------------------------------------------------------- #
+# RAG Engine / Knowledge Hub                                                   #
+# --------------------------------------------------------------------------- #
+def _rag_client(nebius_key: str, base_url: str):
+    """Build an OpenAI-compatible client for Nebius (or a custom base URL)."""
+    key = (nebius_key or "").strip()
+    if not key:
+        raise ValueError("Nebius Token Factory API key is required")
+    return OpenAI(api_key=key, base_url=(base_url or "").strip() or NEBIUS_BASE_URL,
+                  timeout=90.0, max_retries=3)
+
+
+@app.get("/api/rag/bundles")
+def rag_bundles():
+    """List the in-memory knowledge bundles currently held by the server."""
+    return {"bundles": [
+        {"bundle_id": bid, "name": b["name"], "chunks": len(b["chunks"]),
+         "sources": b["sources"], "embedding_model": b["embedding_model"],
+         "dimensions": b["dimensions"], "created": b["created"]}
+        for bid, b in _RAG_BUNDLES.items()
+    ]}
+
+
+@app.get("/api/rag/ocr/backends")
+def rag_ocr_backends():
+    """Report which PaddleOCR backends this runtime can use."""
+    return ocr_engine.backend_info()
+
+
+@app.post("/api/rag/ingest")
+def rag_ingest(req: RagIngest):
+    """Extract -> chunk -> embed uploaded documents and build a search index."""
+    import base64
+
+    if not req.files:
+        return {"ok": False, "error": "No files provided"}
+    try:
+        client = _rag_client(req.nebius_api_key, req.base_url or "")
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e)}
+
+    embedding_model = (req.embedding_model or "").strip() or NEBIUS_EMBEDDING_MODEL
+    backend = (req.ocr_backend or "service").strip() or "service"
+    ocr_used = False
+
+    def _ocr(data: bytes, filename: str):
+        nonlocal ocr_used
+        ocr_used = True
+        return ocr_engine.run_ocr(
+            data, filename, backend=backend,
+            service_url=req.ocr_service_url or "",
+            api_key=req.ocr_api_key or "", lang=req.ocr_lang or "")
+
+    ocr = _ocr if req.ocr_enabled else None
+    ocr_min_chars = int(req.ocr_min_chars or 20)
+
+    elements, file_errors = [], []
+    for f in req.files:
+        try:
+            data = base64.b64decode(f.file_base64)
+            elements.extend(rag_engine.extract_file(
+                f.filename or "document", data, ocr=ocr,
+                ocr_min_chars=ocr_min_chars))
+        except Exception as e:  # noqa: BLE001
+            file_errors.append({"file": f.filename, "error": str(e)[:200]})
+
+    if not elements:
+        return {"ok": False, "error": "No readable content extracted",
+                "file_errors": file_errors}
+
+    report = rag_engine.quality_report(elements)
+    chunks = rag_engine.make_chunks(
+        elements,
+        max_chars=int(req.max_chars or rag_engine.MAX_CHARS),
+        overlap_chars=int(req.overlap_chars or rag_engine.OVERLAP_CHARS),
+    )
+    if not chunks:
+        return {"ok": False, "error": "No chunks produced", "file_errors": file_errors}
+
+    try:
+        vectors = rag_engine.embed_texts(client, embedding_model,
+                                         [c["text"] for c in chunks])
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"Embedding failed: {str(e)[:300]}"}
+
+    index = rag_engine.VectorIndex()
+    index.add(vectors, chunks)
+
+    bundle_id = uuid.uuid4().hex[:12]
+    sources = sorted({c["source"] for c in chunks})
+    name = ", ".join(sources)[:120]
+    _RAG_BUNDLES[bundle_id] = {
+        "name": name, "chunks": chunks, "index": index,
+        "embedding_model": embedding_model,
+        "dimensions": len(vectors[0]) if vectors else 0,
+        "sources": sources, "created": time.time(),
+    }
+    return {
+        "ok": True, "bundle_id": bundle_id, "name": name, "documents": report,
+        "chunks": len(chunks), "dimensions": len(vectors[0]) if vectors else 0,
+        "embedding_model": embedding_model, "file_errors": file_errors,
+    }
+
+
+@app.post("/api/rag/query")
+def rag_query(req: RagQuery):
+    """Answer a question from a bundle: embed -> cosine top-k -> grounded reply."""
+    bundle = _RAG_BUNDLES.get((req.bundle_id or "").strip())
+    if bundle is None:
+        return {"ok": False, "error": "Unknown bundle — ingest documents first"}
+    question = (req.question or "").strip()
+    if not question:
+        return {"ok": False, "error": "Question is required"}
+    try:
+        client = _rag_client(req.nebius_api_key, req.base_url or "")
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e)}
+
+    chat_model = (req.chat_model or "").strip() or NEBIUS_CHAT_MODEL
+    top_k = max(1, min(int(req.top_k or 5), 20))
+    try:
+        qvec = rag_engine.embed_texts(client, bundle["embedding_model"], [question])[0]
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"Embedding failed: {str(e)[:300]}"}
+
+    matches = bundle["index"].search(qvec, top_k)
+    result = rag_engine.answer_question(client, chat_model, question, matches)
+    return {"ok": result["status"] != "error", "top_k": top_k,
+            "retrieved": len(matches), **result}
+
+
+@app.post("/api/rag/export")
+def rag_export(req: RagBundleId):
+    """Download the bundle's chunks as an Open Knowledge Format (OKF) zip."""
+    bundle = _RAG_BUNDLES.get((req.bundle_id or "").strip())
+    if bundle is None:
+        return {"ok": False, "error": "Unknown bundle"}
+    blob = rag_engine.build_okf_zip(bundle["chunks"])
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", bundle["name"])[:60] or "bundle"
+    return Response(content=blob, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{safe}.okf.zip"'})
+
+
+@app.post("/api/rag/delete")
+def rag_delete(req: RagBundleId):
+    """Drop a bundle's index from memory."""
+    return {"ok": _RAG_BUNDLES.pop((req.bundle_id or "").strip(), None) is not None}
+
+
+# --------------------------------------------------------------------------- #
+# Model registry (Nebius Token Factory catalog)                               #
+# --------------------------------------------------------------------------- #
+@app.get("/api/models/catalog")
+def models_catalog():
+    """Return the cached Nebius catalog (all models + capabilities + defaults)."""
+    cached = model_registry.load_catalog()
+    if cached is None:
+        return {"ok": False, "cached": False,
+                "error": "No catalog cached yet — POST /api/models/refresh with a Nebius key."}
+    return {"ok": True, "cached": True, **cached}
+
+
+@app.post("/api/models/refresh")
+def models_refresh(req: ModelsCatalogReq):
+    """Download the full model catalog (verbose) from Token Factory and cache it."""
+    try:
+        catalog = model_registry.refresh(req.nebius_api_key, req.base_url or "")
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e)[:300]}
+    return {"ok": True, "cached": False, **catalog}
+
+
+# --------------------------------------------------------------------------- #
+# Vision / Vision-Language                                                     #
+# --------------------------------------------------------------------------- #
+@app.post("/api/vision/analyze")
+def vision_analyze(req: VisionAnalyze):
+    """Analyze an image with a Nebius VLM, or detect objects with Ultralytics VLM-2B."""
+    import base64
+
+    if not req.image_base64:
+        return {"ok": False, "error": "No image provided"}
+    try:
+        image_bytes = base64.b64decode(req.image_base64)
+    except Exception:  # noqa: BLE001
+        return {"ok": False, "error": "image_base64 is not valid base64"}
+
+    classes = req.classes or vision_engine.DEFAULT_CLASSES
+    backend = (req.backend or "nebius").strip().lower()
+
+    if backend == "ultralytics":
+        try:
+            payload = vision_engine.predict_ultralytics(
+                req.ultralytics_api_key or "", image_bytes, req.filename or "image.jpg",
+                classes, (req.ultralytics_model or "").strip() or vision_engine.ULTRALYTICS_MODEL)
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": f"Ultralytics failed: {str(e)[:280]}"}
+        detections = vision_engine.extract_detections(payload)
+        width = req.image_width or vision_engine._num(vision_engine._dig(payload, "width"))
+        height = req.image_height or vision_engine._num(vision_engine._dig(payload, "height"))
+        return {"ok": True, "backend": "ultralytics", "classes": classes,
+                "detections": detections, "analytics": vision_engine.analytics(detections, classes),
+                "image_width": width, "image_height": height, "raw": payload}
+
+    try:
+        client = _rag_client(req.nebius_api_key, req.base_url or "")
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e)}
+    model = (req.model or "").strip() or NEBIUS_VISION_MODEL
+    try:
+        result = vision_engine.analyze_nebius(
+            client, model, vision_engine.data_url(image_bytes), req.prompt or "")
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"Vision model failed: {str(e)[:280]}"}
+    return {"ok": True, "backend": "nebius", "classes": classes, **result}
+
+
+@app.post("/api/vision/export")
+def vision_export(req: VisionExport):
+    """Export detections as YOLO labels, CSV, or JSON."""
+    fmt = (req.format or "yolo").strip().lower()
+    classes = req.classes or vision_engine.DEFAULT_CLASSES
+    detections = req.detections or (
+        vision_engine.extract_detections(req.raw) if req.raw else [])
+    if fmt == "csv":
+        body, ext, media = vision_engine.detections_to_csv(detections), "csv", "text/csv"
+    elif fmt == "json":
+        body = vision_engine.detections_to_json(req.raw, detections, classes)
+        ext, media = "json", "application/json"
+    else:
+        size = (req.image_width or 1, req.image_height or 1)
+        body = vision_engine.export_yolo_labels(detections, classes, size)
+        ext, media = "txt", "text/plain"
+    return Response(content=body, media_type=f"{media}; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="detections.{ext}"'})
+
+
+# --------------------------------------------------------------------------- #
+# BAZAI Wallet — agentic payment trust (Trust Fabric)                          #
+# --------------------------------------------------------------------------- #
+def _wallet_identity(request: Request) -> dict:
+    """Resolve the caller's identity from a signed ``Authorization: Bearer`` token."""
+    header = request.headers.get("Authorization") or ""
+    scheme, _, token = header.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise HTTPException(status_code=401, detail="Missing bearer token")
+    payload = wallet_engine.verify_signed_identity_token(token.strip())
+    if payload is None:
+        raise HTTPException(status_code=401, detail="Invalid or expired identity token")
+    return payload
+
+
+def _wallet_call(fn, *args, **kwargs):
+    """Run a wallet-engine call, mapping WalletError to its HTTP status."""
+    try:
+        return fn(*args, **kwargs)
+    except wallet_engine.WalletError as e:
+        raise HTTPException(status_code=e.status, detail=e.detail) from e
+
+
+@app.post("/api/wallet/login")
+def wallet_login(req: WalletLogin):
+    """Issue a signed HS256 identity token for a demo user."""
+    return _wallet_call(wallet_engine.login, req.username, req.password)
+
+
+@app.get("/api/wallet/scenarios")
+def wallet_scenarios():
+    """The adversarial scenario library (safe + the 5 attack classes)."""
+    scenarios = wallet_engine.list_scenarios()
+    return {"scenarios": scenarios, "count": len(scenarios)}
+
+
+@app.get("/api/wallet/merchants")
+def wallet_merchants():
+    """The server-priced merchant catalog (prices are never trusted from clients)."""
+    return wallet_engine.STORE.list_merchants()
+
+
+@app.post("/api/wallet/evaluate")
+def wallet_evaluate(req: WalletEvaluate):
+    """Run the full intent -> policy -> risk -> authorization pipeline in one call."""
+    return wallet_engine.evaluate_transaction(
+        prompt=req.prompt, user_id=req.user_id, merchant=req.merchant,
+        cart_total=req.cart_total, category=req.category, max_amount=req.max_amount)
+
+
+@app.post("/api/wallet/checkouts")
+def wallet_create_checkout(req: WalletCheckout, request: Request):
+    """Create a server-priced checkout for the authenticated shopper."""
+    identity = _wallet_identity(request)
+    items = [item.model_dump() for item in req.items]
+    return _wallet_call(wallet_engine.STORE.create_checkout, user_id=identity["sub"],
+                        merchant_id=req.merchant_id, items=items)
+
+
+@app.get("/api/wallet/checkouts/{checkout_id}")
+def wallet_get_checkout(checkout_id: str, request: Request):
+    """Fetch a checkout the caller owns (or any, as admin)."""
+    identity = _wallet_identity(request)
+    return _wallet_call(wallet_engine.STORE.get_checkout, checkout_id, identity)
+
+
+@app.post("/api/wallet/approvals")
+def wallet_create_approval(req: WalletApproval, request: Request):
+    """Open a human-approval request (with its A2UI card + AG-UI session)."""
+    identity = _wallet_identity(request)
+    return _wallet_call(wallet_engine.STORE.create_approval, identity, req.model_dump())
+
+
+@app.get("/api/wallet/approvals")
+def wallet_list_approvals(request: Request):
+    """List approvals visible to the caller's approval groups."""
+    identity = _wallet_identity(request)
+    return _wallet_call(wallet_engine.STORE.list_approvals, identity)
+
+
+@app.get("/api/wallet/approvals/{approval_id}")
+def wallet_get_approval(approval_id: str, request: Request):
+    """Fetch one approval (with its card + AG-UI session)."""
+    identity = _wallet_identity(request)
+    return _wallet_call(wallet_engine.STORE.get_approval, approval_id, identity)
+
+
+@app.post("/api/wallet/approvals/{approval_id}/decision")
+def wallet_decide_approval(approval_id: str, req: WalletDecision, request: Request):
+    """Approve or reject; enforces separation-of-duties and group membership."""
+    identity = _wallet_identity(request)
+    return _wallet_call(wallet_engine.STORE.decide_approval, approval_id, identity, req.approved)
+
+
+@app.get("/api/wallet/approvals/{approval_id}/evidence")
+def wallet_evidence(approval_id: str, request: Request):
+    """The tamper-evident hash-chained evidence for an approval."""
+    identity = _wallet_identity(request)
+    return _wallet_call(wallet_engine.STORE.get_evidence, approval_id, identity)
+
+
+@app.get("/api/wallet/audit/export")
+def wallet_audit_export(request: Request, format: str = "json"):
+    """Export the audit trail as JSON or CSV (auditor/admin only)."""
+    identity = _wallet_identity(request)
+    body, media, filename = _wallet_call(wallet_engine.STORE.export_audit, identity, format)
+    return Response(content=body, media_type=f"{media}; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
 @app.post("/api/run")
 def run(keys: Keys):
     def sse(obj):
@@ -417,8 +937,12 @@ def run(keys: Keys):
                 lens = None
                 yield sse({"type": "info", "message": f"Agent Lens disabled: {e}"})
 
+        llm_key, llm_base, llm_model = resolve_llm(
+            keys.provider or "openai", keys.openai_api_key or "",
+            keys.nebius_api_key or "", keys.base_url or "", keys.model or "")
         run_keys = {
-            "openai_api_key": keys.openai_api_key.strip(),
+            "openai_api_key": llm_key,
+            "base_url": llm_base,
             "e2b_api_key": (keys.e2b_api_key or "").strip(),
             "e2b_domain": (keys.e2b_domain or "").strip(),
             "braintrust_api_key": (keys.braintrust_api_key or "").strip(),
@@ -427,7 +951,7 @@ def run(keys: Keys):
             "pageindex_api_key": (keys.pageindex_api_key or "").strip(),
             "pageindex_doc_id": (keys.pageindex_doc_id or "").strip(),
         }
-        model = (keys.model or "gpt-4o-mini").strip()
+        model = llm_model
         rounds = int(keys.rounds or 3)
         goal = (keys.goal or "").strip()
 

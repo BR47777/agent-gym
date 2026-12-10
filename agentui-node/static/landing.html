@@ -308,6 +308,20 @@ const MODELS = ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1", "o4-mini"];
 const OPENAI_FIELD = { name: "openai_api_key", label: "API key", type: "password",
   placeholder: "sk-...", required: true, hint: "Used to run the agent pipeline. Validated live." };
 
+// Per-provider credential fields for the LLM-driven features. OpenAI is the
+// default; Nebius Token Factory is OpenAI-compatible, so the runtime swaps the
+// key + base URL instead of the SDK.
+const PROVIDER_FIELDS = {
+  openai: [OPENAI_FIELD],
+  nebius: [
+    { name: "nebius_api_key", label: "Nebius Token Factory API key", type: "password", placeholder: "Nebius token",
+      required: true, hint: "Token Factory is OpenAI-compatible; validated live against the endpoint." },
+    { name: "base_url", label: "Base URL (optional)", type: "text",
+      placeholder: "https://api.tokenfactory.nebius.com/v1/", required: false },
+  ],
+};
+const PROVIDER_MODELS = { openai: "gpt-4o-mini", nebius: "Qwen/Qwen3-30B-A3B-Instruct-2507" };
+
 const FEATURES = [
   { id: "ai-agent-builder", ico: "🧱", name: "AI Agent Builder", provides: "Create custom AI agents",
     creds: "LLM API key", live: true, llm: true, goal: true, fields: [OPENAI_FIELD] },
@@ -318,11 +332,26 @@ const FEATURES = [
   { id: "langgraph-studio", ico: "🧭", name: "LangGraph Studio", provides: "Build agent workflows",
     creds: "LLM API key", live: true, llm: true, goal: true, fields: [OPENAI_FIELD] },
   { id: "rag-engine", ico: "📑", name: "RAG Engine", provides: "Document-based intelligence",
-    creds: "Embedding API key", live: true, fields: [
-      { name: "embedding_api_key", label: "Embedding API key", type: "password", placeholder: "sk-...", required: true }] },
+    creds: "Nebius Token Factory key", live: true, rag: true, fields: [
+      { name: "nebius_api_key", label: "Nebius Token Factory API key", type: "password", placeholder: "Nebius token", required: true,
+        hint: "Embeddings + grounded answers run through Token Factory (OpenAI-compatible)." },
+      { name: "base_url", label: "Base URL (optional)", type: "text", placeholder: "https://api.tokenfactory.nebius.com/v1/", required: false },
+      { name: "embedding_model", label: "Embedding model", type: "text", placeholder: "Qwen/Qwen3-Embedding-8B", required: false },
+      { name: "chat_model", label: "Chat model", type: "text", placeholder: "Qwen/Qwen3-30B-A3B-Instruct-2507", required: false }] },
   { id: "knowledge-base", ico: "📚", name: "Knowledge Base", provides: "Upload and index documents",
-    creds: "Storage credentials", live: true, fields: [
-      { name: "pageindex_api_key", label: "Document index key (PageIndex)", type: "password", placeholder: "pi-...", required: true }] },
+    creds: "Nebius Token Factory key", live: true, rag: true, fields: [
+      { name: "nebius_api_key", label: "Nebius Token Factory API key", type: "password", placeholder: "Nebius token", required: true,
+        hint: "Opens the Knowledge Hub: ingest PDFs/DOCX, index, and ask grounded questions." },
+      { name: "base_url", label: "Base URL (optional)", type: "text", placeholder: "https://api.tokenfactory.nebius.com/v1/", required: false }] },
+  { id: "vision-language", ico: "👁️", name: "Vision & Language", provides: "Detect and describe images",
+    creds: "Nebius or Ultralytics key", live: true, vision: true, fields: [
+      { name: "backend", label: "Backend", type: "select", options: ["nebius", "ultralytics"], required: true,
+        hint: "Nebius Token Factory VLM (describe + reason) or Ultralytics Platform VLM-2B (object detection)." },
+      { name: "nebius_api_key", label: "Nebius Token Factory API key", type: "password", placeholder: "Nebius token", required: false },
+      { name: "base_url", label: "Base URL (optional)", type: "text", placeholder: "https://api.tokenfactory.nebius.com/v1/", required: false },
+      { name: "model", label: "Vision-language model", type: "text", placeholder: "Qwen/Qwen2.5-VL-72B-Instruct", required: false,
+        hint: "Pick any vision model from the downloaded Nebius catalog." },
+      { name: "ultralytics_api_key", label: "Ultralytics API key", type: "password", placeholder: "Ultralytics key", required: false }] },
   { id: "model-hub", ico: "🔌", name: "Model Hub", provides: "Connect OpenAI, Gemini, Claude, Llama",
     creds: "Provider API keys", live: true, llm: true, fields: [OPENAI_FIELD] },
   { id: "mcp-marketplace", ico: "🧩", name: "MCP Marketplace", provides: "Connect MCP servers",
@@ -360,16 +389,21 @@ const FEATURES = [
     creds: "Security configuration", live: true, fields: [] },
   { id: "agent-quarantine", ico: "☣️", name: "Agent Quarantine", provides: "Isolate suspicious agents",
     creds: "Security configuration", live: true, fields: [] },
-  { id: "agent-wallet", ico: "👛", name: "Agent Wallet", provides: "Agent budgets and transactions",
-    creds: "Wallet configuration", live: false, fields: [
-      { name: "wallet_limit", label: "Per-agent budget (USD)", type: "text", placeholder: "100", required: true }] },
+  { id: "agent-wallet", ico: "👛", name: "Agent Wallet", provides: "Payment trust: approvals, policy, evidence",
+    creds: "Demo identities included", live: true, wallet: true, fields: [
+      { name: "user", label: "Sign in as", type: "select", required: false,
+        options: ["shopper", "approver", "risk-reviewer", "security-reviewer", "auditor", "admin"],
+        hint: "Pre-fills the console: a shopper proposes a payment, approvers decide it." },
+      { name: "scenario", label: "Scenario", type: "select", required: false,
+        options: ["safe", "prompt_injection", "price_manipulation", "merchant_mismatch", "replay_attack", "fake_agent"],
+        hint: "The adversarial payment scenarios the Trust Fabric is tested against." }] },
   { id: "deployment-center", ico: "🚀", name: "Deployment Center", provides: "Deploy agents to cloud",
     creds: "AWS/Azure/GCP credentials", live: false, fields: [
       { name: "cloud_provider", label: "Cloud provider", type: "select", options: ["AWS", "Azure", "GCP", "Kubernetes"], required: true },
       { name: "cloud_credentials", label: "Cloud credentials", type: "password", placeholder: "access key / token", required: true }] },
 ];
 
-const CHIPS = ["ai-agent-builder", "multi-agent-swarms", "knowledge-base", "mcp-marketplace",
+const CHIPS = ["ai-agent-builder", "multi-agent-swarms", "knowledge-base", "vision-language", "mcp-marketplace",
   "voice-agents", "agent-security", "agent-monitoring", "deployment-center"];
 
 const ENTERPRISE = [
@@ -446,6 +480,29 @@ function fieldMarkup(field) {
     (field.hint ? `<div class="field-hint">${esc(field.hint)}</div>` : "");
 }
 
+function savedCreds(f) {
+  try { return JSON.parse(sessionStorage.getItem("bazai.creds." + f.id) || "null") || {}; }
+  catch (e) { return {}; }
+}
+
+function restoreCreds(f) {
+  // Restore any previously entered (session-scoped) credentials for this feature.
+  const saved = savedCreds(f);
+  document.querySelectorAll("#mFields [data-field]").forEach((el) => {
+    if (saved[el.dataset.field] != null) el.value = saved[el.dataset.field];
+  });
+}
+
+function renderProviderFields(f) {
+  const box = $("provFields");
+  if (!box) return;
+  const prov = ($("cfgProvider") || {}).value || "openai";
+  const fields = (PROVIDER_FIELDS[prov] || []).concat([
+    { name: "model", label: "Model (optional)", type: "text", placeholder: PROVIDER_MODELS[prov] || "", required: false },
+  ]);
+  box.innerHTML = fields.map(fieldMarkup).join("");
+}
+
 function openConfig(id) {
   const f = FEATURE_BY_ID[id];
   if (!f) return;
@@ -464,14 +521,16 @@ function openConfig(id) {
   let html = "";
   if (f.llm) {
     html += `<label>LLM Provider</label>
-      <select data-field="provider">
-        <option>OpenAI</option>
+      <select data-field="provider" id="cfgProvider">
+        <option value="openai">OpenAI</option>
+        <option value="nebius">Nebius Token Factory</option>
         <option disabled>Google Gemini (roadmap)</option>
         <option disabled>Anthropic Claude (roadmap)</option>
-        <option disabled>Meta Llama (roadmap)</option>
-      </select>`;
+      </select>
+      <div id="provFields"></div>`;
+  } else {
+    html += f.fields.map((field) => fieldMarkup(field)).join("");
   }
-  html += f.fields.map((field) => fieldMarkup(field)).join("");
 
   if (f.goal) {
     html += `<label>Goal / task for your agent</label>
@@ -491,18 +550,19 @@ function openConfig(id) {
 
   $("mFields").innerHTML = html;
 
-  // Restore any previously entered (session-scoped) credentials for this feature.
-  try {
-    const saved = JSON.parse(sessionStorage.getItem("bazai.creds." + f.id) || "null") || {};
-    document.querySelectorAll("#mFields [data-field]").forEach((el) => {
-      if (saved[el.dataset.field] != null) el.value = saved[el.dataset.field];
-    });
-  } catch (e) { /* storage may be blocked */ }
+  if (f.llm) {
+    // Restore the saved provider first so the matching credential fields render.
+    const saved = savedCreds(f);
+    if (saved.provider) $("cfgProvider").value = saved.provider;
+    renderProviderFields(f);
+    $("cfgProvider").onchange = () => { renderProviderFields(f); restoreCreds(f); };
+  }
+  restoreCreds(f);
 
   if (f.goal && $("cfgMic")) { $("cfgMic").onclick = () => toggleVoice(); }
 
   // No-validation-needed features can be activated straight away.
-  $("mStart").disabled = !(!f.fields.length && !f.llm);
+  $("mStart").disabled = !(!f.fields.length && !f.llm && !f.rag && !f.vision && !f.wallet);
   $("overlay").classList.add("open");
 }
 
@@ -514,6 +574,29 @@ function collect() {
   return out;
 }
 
+async function validateProviderKey(prov, body) {
+  $("mStatus").textContent = "Validating with the provider…";
+  try {
+    const res = await (await fetch("/api/keys/check", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })).json();
+    const check = res[prov];
+    if (!check || !check.ok) {
+      $("mStatus").className = "m-status bad";
+      $("mStatus").textContent = "Validation failed: " + ((check && check.detail) || "invalid key");
+      return false;
+    }
+    $("mStatus").className = "m-status ok";
+    $("mStatus").textContent = "Configuration validated — the provider accepted these credentials.";
+    return true;
+  } catch (e) {
+    $("mStatus").className = "m-status bad";
+    $("mStatus").textContent = "Validation error: " + (e.message || e);
+    return false;
+  }
+}
+
 async function validateConfig() {
   const f = current;
   if (!f) return;
@@ -521,35 +604,39 @@ async function validateConfig() {
   $("mErr").textContent = "";
   $("mStatus").className = "m-status";
 
-  // Required-field check.
-  for (const field of f.fields) {
-    if (field.required && !data[field.name]) {
-      $("mErr").textContent = `${field.label} is required.`;
-      return;
-    }
-  }
-
+  // LLM features validate the *selected* provider's key live.
   if (f.llm) {
-    if (!data.openai_api_key) { $("mErr").textContent = "An OpenAI API key is required."; return; }
-    $("mStatus").textContent = "Validating with the provider…";
-    try {
-      const res = await (await fetch("/api/keys/check", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ openai_api_key: data.openai_api_key }),
-      })).json();
-      if (!res.openai || !res.openai.ok) {
-        $("mStatus").className = "m-status bad";
-        $("mStatus").textContent = "Validation failed: " + ((res.openai && res.openai.detail) || "invalid key");
+    const prov = data.provider || "openai";
+    for (const field of (PROVIDER_FIELDS[prov] || []).filter((x) => x.required)) {
+      if (!data[field.name]) { $("mErr").textContent = `${field.label} is required.`; return; }
+    }
+    const body = { provider: prov, model: data.model || PROVIDER_MODELS[prov], base_url: data.base_url || "" };
+    if (prov === "nebius") body.nebius_api_key = data.nebius_api_key;
+    else body.openai_api_key = data.openai_api_key;
+    if (!(await validateProviderKey(prov, body))) return;
+  } else if (f.rag) {
+    if (!data.nebius_api_key) { $("mErr").textContent = "A Nebius Token Factory API key is required."; return; }
+    if (!(await validateProviderKey("nebius", { nebius_api_key: data.nebius_api_key, base_url: data.base_url || "" }))) return;
+  } else if (f.vision) {
+    if ((data.backend || "nebius") === "nebius") {
+      if (!data.nebius_api_key) { $("mErr").textContent = "A Nebius Token Factory API key is required for the Nebius VLM backend."; return; }
+      if (!(await validateProviderKey("nebius", { nebius_api_key: data.nebius_api_key, base_url: data.base_url || "" }))) return;
+    } else {
+      if (!data.ultralytics_api_key) { $("mErr").textContent = "An Ultralytics API key is required for the VLM-2B backend."; return; }
+      $("mStatus").className = "m-status ok";
+      $("mStatus").textContent = "Ultralytics VLM-2B selected — the key is validated on the first detection.";
+    }
+  } else if (f.wallet) {
+    $("mStatus").className = "m-status ok";
+    $("mStatus").textContent = "Demo identities are built in — sign in from the wallet console.";
+  } else {
+    // Required-field check for plain credential features.
+    for (const field of f.fields) {
+      if (field.required && !data[field.name]) {
+        $("mErr").textContent = `${field.label} is required.`;
         return;
       }
-      $("mStatus").className = "m-status ok";
-      $("mStatus").textContent = "Configuration validated — the provider accepted these credentials.";
-    } catch (e) {
-      $("mStatus").className = "m-status bad";
-      $("mStatus").textContent = "Validation error: " + (e.message || e);
-      return;
     }
-  } else {
     // Features without a live provider check: verify the shape of each credential.
     $("mStatus").className = "m-status ok";
     $("mStatus").textContent = data && Object.keys(data).length
@@ -571,13 +658,62 @@ function activate() {
   saveCreds();
   const data = collect();
 
+  // RAG Engine / Knowledge Base open the Knowledge Hub workspace, handing off
+  // the Nebius Token Factory credentials (session-scoped).
+  if (f.rag) {
+    try {
+      sessionStorage.setItem("bazai.rag", JSON.stringify({
+        nebius_api_key: data.nebius_api_key || "",
+        base_url: data.base_url || "",
+        embedding_model: data.embedding_model || "Qwen/Qwen3-Embedding-8B",
+        chat_model: data.chat_model || "Qwen/Qwen3-30B-A3B-Instruct-2507",
+      }));
+    } catch (e) { /* the workspace still lets the user paste the key */ }
+    window.location.href = "/rag";
+    return;
+  }
+
+  // Vision & Language opens the VLM workspace, handing off the selected
+  // backend (Nebius VLM or Ultralytics VLM-2B) and its credentials.
+  if (f.vision) {
+    try {
+      sessionStorage.setItem("bazai.vision", JSON.stringify({
+        backend: data.backend || "nebius",
+        nebius_api_key: data.nebius_api_key || "",
+        base_url: data.base_url || "",
+        model: data.model || "Qwen/Qwen2.5-VL-72B-Instruct",
+        ultralytics_api_key: data.ultralytics_api_key || "",
+        classes: [],
+      }));
+    } catch (e) { /* the workspace still lets the user paste the key */ }
+    window.location.href = "/vision";
+    return;
+  }
+
+  // Agent Wallet opens the payment trust console, handing off the demo identity
+  // and the adversarial scenario to start from.
+  if (f.wallet) {
+    try {
+      sessionStorage.setItem("bazai.wallet", JSON.stringify({
+        user: data.user || "shopper",
+        scenario: data.scenario || "safe",
+      }));
+    } catch (e) { /* the console still works without it */ }
+    window.location.href = "/wallet";
+    return;
+  }
+
   // Features driven by the nine-brain runtime open the console workspace,
-  // handing off the OpenAI key + model + goal (session-scoped).
-  if (f.llm && data.openai_api_key) {
+  // handing off the provider + key + model + goal (session-scoped).
+  if (f.llm && (data.openai_api_key || data.nebius_api_key)) {
+    const prov = data.provider || "openai";
     try {
       sessionStorage.setItem("agentgym.autostart", JSON.stringify({
-        openai_api_key: data.openai_api_key,
-        model: (data.model || "gpt-4o-mini"),
+        provider: prov,
+        openai_api_key: data.openai_api_key || "",
+        nebius_api_key: data.nebius_api_key || "",
+        base_url: data.base_url || "",
+        model: data.model || PROVIDER_MODELS[prov],
         goal: data.goal || "",
       }));
     } catch (e) { /* the console still lets the user paste the key */ }

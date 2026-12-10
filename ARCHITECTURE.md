@@ -224,14 +224,33 @@ Both expose the identical HTTP surface (see §7) so the two front-ends are inter
 |---|---|---|
 | `GET` | `/` | Serve `landing.html` — the BAZAI PARADISE feature-tile marketplace; clicking a tile opens a configurator that requests only that feature's credentials |
 | `GET` | `/console` | Serve `index.html` — the run console (the app itself), reached after a model is chosen |
+| `GET` | `/rag` | Serve `rag.html` — the **Knowledge Hub** (RAG engine workspace): ingest → retrieve → grounded answer → OKF export |
+| `GET` | `/vision` | Serve `vision.html` — the **Vision workspace** (VLM): upload → detect/describe → analytics → YOLO/CSV/JSON export |
+| `GET` | `/wallet` | Serve `wallet.html` — the **Wallet / Trust Fabric** workspace: login → checkout → approval → evidence ledger |
 | `GET` | `/api/health` | Liveness probe: `{status, service, runtime, version, uptime_s, runs, baseline_score}` |
 | `GET` | `/api/benchmark` | Return `goal`, `success_criteria`, `sample_data` |
 | `GET` | `/api/runs` | Return the newest-first run history + the regression baseline (`baseline_score`, `regression_window`, `regression_tolerance`) |
 | `GET` | `/api/leaderboard` | Return the run history aggregated **per model** (`runs`, `promoted`, `blocked`, `avg_score`, `best_score`, `promote_rate`), best score first |
-| `POST` | `/api/keys/check` | Validate keys live (OpenAI always; E2B by creating a sandbox; Braintrust by flushing a test span; Langfuse by `auth_check`; Agent Lens by presence; Tavily by a one-result search; PageIndex by listing documents; You.com by presence) |
+| `POST` | `/api/keys/check` | Validate keys live (the selected provider — OpenAI or Nebius — always; E2B by creating a sandbox; Braintrust by flushing a test span; Langfuse by `auth_check`; Agent Lens by presence; Tavily by a one-result search; PageIndex by listing documents; You.com by presence) |
 | `POST` | `/api/pageindex/upload` | Upload a PDF to PageIndex Cloud (`POST /doc`) and return its document id |
 | `POST` | `/api/stt/token` | Mint a short-lived AssemblyAI streaming token (`GET https://streaming.assemblyai.com/v3/token`) so the voice key never rides in a client WebSocket URL |
-| `POST` | `/api/run` | Run the pipeline and stream results as Server-Sent Events |
+| `GET` | `/api/rag/bundles` | List the in-process RAG bundles (`id`, sources, chunk count, embedding model) |
+| `GET` | `/api/rag/ocr/backends` | Report which **PaddleOCR** backends this runtime can use (`local`, `service`, default service URL, image extensions) |
+| `POST` | `/api/rag/ingest` | Extract + chunk + embed uploaded PDF/DOCX/text files into a bundle (Nebius embeddings); optional **PaddleOCR** pass (`ocr_enabled` + `ocr_backend`/`ocr_service_url`/`ocr_api_key`/`ocr_lang`/`ocr_min_chars`) for scanned PDFs + images |
+| `POST` | `/api/rag/query` | Retrieve the top-k chunks and generate a grounded, cited answer |
+| `POST` | `/api/rag/export` | Return a bundle's **Open Knowledge Format (OKF)** zip (YAML-frontmatter chunk concepts + `index.md`) |
+| `POST` | `/api/rag/delete` | Drop a bundle from process memory |
+| `GET` | `/api/models/catalog` | Return the cached Nebius Token Factory catalog (every model classified by capability) |
+| `POST` | `/api/models/refresh` | Download the live catalog (`GET {base}/v1/models?verbose=true`), classify it and cache it to disk (`nebius_models.json`) |
+| `POST` | `/api/vision/analyze` | Describe/detect objects in an image with the Nebius VLM (OpenAI-compatible `image_url` part) **or** the Ultralytics Platform VLM-2B backend |
+| `POST` | `/api/vision/export` | Return the detections as **YOLO labels**, **CSV**, or **JSON** |
+| `POST` | `/api/wallet/login` | Sign in to the **Trust Fabric** and return a short-lived identity JWT (`{token, expires_in_seconds}`) |
+| `GET` | `/api/wallet/scenarios` · `/api/wallet/merchants` | List the demo attack scenarios and the merchant catalog |
+| `POST` | `/api/wallet/evaluate` | Compile an intent → authorise → apply policy → score risk → verify → append an evidence-ledger entry |
+| `POST` | `/api/wallet/checkouts` · `GET /api/wallet/checkouts/{id}` | Create/get a **server-priced** checkout (Bearer identity JWT) |
+| `POST` | `/api/wallet/approvals` · `GET /api/wallet/approvals` · `GET /api/wallet/approvals/{id}` | Create/list/get approvals (role + separation-of-duties enforced); `POST /api/wallet/approvals/{id}/decision` records approve/reject |
+| `GET` | `/api/wallet/approvals/{id}/evidence` · `/api/wallet/audit/export` | Read an approval's evidence chain / export the full audit as JSON or CSV |
+| `POST` | `/api/run` | Run the pipeline and stream results as Server-Sent Events (the request names the `provider`, so OpenAI or Nebius Token Factory drives the brains) |
 
 Every response is also written to the server console as a one-line access log
 (`[agentui] GET /api/runs -> 200 (3 ms)`), added as a FastAPI `@app.middleware("http")` on the
@@ -292,12 +311,20 @@ journey.
 
 Clicking a tile opens a **feature configurator** (`Bazai Paradise – Feature Configuration`) that
 requests only the credentials *that* feature needs — never every key up front. For LLM-driven
-features it asks for the OpenAI key and validates it live via `POST /api/keys/check`; on activation it
-writes `{openai_api_key, model, goal}` to `sessionStorage` under `agentgym.autostart` and navigates to
-`GET /console` (`index.html`). The console reads that payload, prefills key + model + goal, runs the
-`/api/keys/check` verification, and auto-starts the run once the key verifies — so a click leads
-straight into working. Credentials entered in the configurator are kept per feature in `sessionStorage`
-(`bazai.creds.<id>`) for the browser session only.
+features it presents a **provider** selector (**OpenAI** or **Nebius Token Factory**), reveals just
+that provider's fields (key + optional base URL), and validates the key live via
+`POST /api/keys/check`; on activation it writes
+`{provider, openai_api_key, nebius_api_key, base_url, model, goal}` to `sessionStorage` under
+`agentgym.autostart` and navigates to `GET /console` (`index.html`). The console reads that payload,
+prefills provider + key + model + goal, runs the `/api/keys/check` verification, and auto-starts the
+run once the key verifies — so a click leads straight into working. The **RAG Engine** and
+**Knowledge Base** tiles are special-cased: they ask for a Nebius key and write
+`{nebius_api_key, base_url, embedding_model, chat_model}` under `bazai.rag`, then open `GET /rag`. The
+**Vision & Language** tile is special-cased too: it picks a backend (**Nebius VLM** or **Ultralytics
+VLM-2B**) and writes `{backend, nebius_api_key, base_url, model, ultralytics_api_key}` under
+`bazai.vision`, then opens `GET /vision`.
+Credentials entered in the configurator are kept per feature in `sessionStorage` (`bazai.creds.<id>`)
+for the browser session only.
 
 The landing page also accepts **voice input**: a mic button captures the microphone, resamples to
 mono 16-bit PCM @ 16 kHz in an `AudioWorklet`, and streams it over a WebSocket to **AssemblyAI
@@ -390,6 +417,20 @@ to trust the model.**
   tree (`_build_tree`, Python). Keep the `_brain` suffix.
 - **Add a tool** → register it in `READ_TOOLS`/`WRITE_TOOLS`, declare it in the Tool/Action Brain,
   and add a `SecurityPolicy` rule; it is denied until a rule exists.
-- **Swap the model provider** → the Reasoning/Execution brains read the model from the request, so
-  any OpenAI-compatible endpoint can be dropped in.
+- **Swap the model provider** → the Reasoning/Execution brains read the model from the request, and
+  the request carries a `provider` + `base_url`, so any OpenAI-compatible endpoint can be dropped in.
+  **Nebius Token Factory** is already wired this way (`resolveLlm` / `resolve_llm` switches the key,
+  base URL and default model).
+- **Add a RAG extractor** → register it in `_EXTRACTORS` (Python) / the `.ext` switch in
+  `extract_file` (Node) so `POST /api/rag/ingest` can parse a new file type. PDFs and raster images
+  are routed explicitly so the optional OCR callable can be threaded through.
+- **Add an OCR backend** → extend `run_ocr` (Python) / `runOcr` (Node) in `ocr_engine.py` /
+  `ocr_engine.ts` with a new backend name; both normalise to the same
+  `{backend, engine, text, pages, page_texts, lines}` shape, so the RAG engine and UI are unchanged.
+  Serve it statically with `ocr_service` / `ocrService` (PaddleX `POST /ocr`), and report it from
+  `backend_info` / `backendInfo` (`GET /api/rag/ocr/backends`).
+- **Add a vision backend** → implement it in `vision_engine.py` / `vision_engine.ts` and branch on it
+  in `POST /api/vision/analyze`; downstream analytics and exports are backend-agnostic.
+- **Teach the catalog a new capability** → extend the classifier in `model_registry.py` /
+  `model_registry.ts` and add its key to `ALL_CAPABILITIES` (+ `PREFERRED` for its default).
 - **Add a benchmark** → edit `BENCHMARK` and `SAMPLE_DATA`; the loop is dataset-agnostic.
