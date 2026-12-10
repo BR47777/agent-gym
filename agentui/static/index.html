@@ -28,6 +28,11 @@
   .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
   .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em;
     color: var(--muted); margin: 0 0 14px; }
+  .group { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 14px; }
+  .group:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+  .glabel { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  .glabel::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
   label { display: block; font-size: 12.5px; color: var(--muted); margin: 12px 0 6px; }
   input, textarea, select { width: 100%; background: var(--panel-2); color: var(--text);
     border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
@@ -47,7 +52,11 @@
   #trace { display: grid; gap: 12px; }
   .empty { color: var(--muted); font-size: 13px; padding: 30px 0; text-align: center; }
   .card { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent);
-    border-radius: 10px; padding: 13px 15px; }
+    border-radius: 10px; padding: 13px 15px;
+    transition: border-color .14s ease, transform .14s ease, box-shadow .14s ease;
+    animation: rise .18s ease both; }
+  .card:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(0,0,0,.28); }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
   .card .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .card .name { font-weight: 650; font-size: 14px; }
   .card .round { font-size: 11.5px; color: var(--muted); }
@@ -69,6 +78,27 @@
   /* A2UI generative-UI panel blends into the console's dark theme. */
   #a2ui { min-height: 40px; }
   .agym-a2ui-empty { color: var(--muted); font-size: 13px; padding: 28px 0; text-align: center; }
+
+  /* ---------- Shared UI polish: focus, motion, scrollbars ---------- */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { transition: filter .12s ease, border-color .12s ease, transform .12s ease; }
+  button:not(:disabled):hover { filter: brightness(1.06); }
+  button:not(:disabled):active { transform: translateY(1px); }
+  button.secondary:not(:disabled):hover { border-color: var(--accent); }
+  input, select, textarea { transition: border-color .12s ease, box-shadow .12s ease; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  table tbody tr { transition: background .12s ease; }
+  table tbody tr:hover td { background: rgba(255,255,255,.025); }
+  [id] { scroll-margin-top: 76px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2b3648; border: 2px solid transparent;
+    background-clip: content-box; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3d4c65; background-clip: content-box; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
 </style>
 <link rel="stylesheet" href="/static/a2ui-surface.css" />
 </head>
@@ -91,81 +121,97 @@
 <div class="wrap">
   <div class="panel">
     <h2>1 · Configure &amp; check keys</h2>
-    <label>Model provider</label>
-    <select id="provider">
-      <option value="openai">OpenAI</option>
-      <option value="nebius">Nebius Token Factory</option>
-    </select>
 
-    <label>OpenAI API key (required for OpenAI)</label>
-    <input id="openai" type="password" placeholder="sk-..." autocomplete="off" />
+    <div class="group">
+      <div class="glabel">Model &amp; credentials</div>
+      <label>Model provider</label>
+      <select id="provider">
+        <option value="openai">OpenAI</option>
+        <option value="nebius">Nebius Token Factory</option>
+      </select>
 
-    <label>Nebius Token Factory API key (required for Nebius)</label>
-    <input id="nebius" type="password" placeholder="Nebius token" autocomplete="off" />
+      <label>OpenAI API key (required for OpenAI)</label>
+      <input id="openai" type="password" placeholder="sk-..." autocomplete="off" />
 
-    <label>Base URL (optional · OpenAI-compatible override)</label>
-    <input id="baseUrl" placeholder="https://api.tokenfactory.nebius.com/v1/" autocomplete="off" />
+      <label>Nebius Token Factory API key (required for Nebius)</label>
+      <input id="nebius" type="password" placeholder="Nebius token" autocomplete="off" />
 
-    <div class="row">
-      <div>
-        <label>Model</label>
-        <input id="model" value="gpt-4o-mini" />
-      </div>
-      <div>
-        <label>Rounds</label>
-        <input id="rounds" type="number" min="1" max="6" value="3" />
+      <label>Base URL (optional · OpenAI-compatible override)</label>
+      <input id="baseUrl" placeholder="https://api.tokenfactory.nebius.com/v1/" autocomplete="off" />
+
+      <div class="row">
+        <div>
+          <label>Model</label>
+          <input id="model" value="gpt-4o-mini" />
+        </div>
+        <div>
+          <label>Rounds</label>
+          <input id="rounds" type="number" min="1" max="6" value="3" />
+        </div>
       </div>
     </div>
 
-    <label>E2B API key (optional · sandbox)</label>
-    <input id="e2b" type="password" placeholder="e2b_..." autocomplete="off" />
+    <div class="group">
+      <div class="glabel">Execution sandbox</div>
+      <label>E2B API key (optional · sandbox)</label>
+      <input id="e2b" type="password" placeholder="e2b_..." autocomplete="off" />
 
-    <label>E2B domain (optional · e.g. e2b.app)</label>
-    <input id="e2bDomain" placeholder="e2b.app or foxtrot-2.e2b.dev" autocomplete="off" />
-
-    <label>Braintrust API key (optional · tracing)</label>
-    <input id="braintrust" type="password" placeholder="sk_..." autocomplete="off" />
-
-    <label>Langfuse public key (optional · tracing)</label>
-    <input id="langfusePublic" type="password" placeholder="pk-lf-..." autocomplete="off" />
-
-    <label>Langfuse secret key (optional · tracing)</label>
-    <input id="langfuseSecret" type="password" placeholder="sk-lf-..." autocomplete="off" />
-
-    <label>Langfuse base URL (optional · defaults to cloud.langfuse.com)</label>
-    <input id="langfuseBase" placeholder="https://cloud.langfuse.com" autocomplete="off" />
-
-    <label>CoreWeave Agent Lens / W&amp;B API key (optional · OTLP tracing)</label>
-    <input id="agentlensKey" type="password" placeholder="Forge API key" autocomplete="off" />
-
-    <label>Agent Lens entity (optional · W&amp;B team for trace routing)</label>
-    <input id="agentlensEntity" placeholder="my-team" autocomplete="off" />
-
-    <label>Agent Lens project (optional · W&amp;B project for trace routing)</label>
-    <input id="agentlensProject" placeholder="my-project" autocomplete="off" />
-
-    <label>Agent Lens OTLP endpoint (optional · defaults to trace.wandb.ai)</label>
-    <input id="agentlensEndpoint" placeholder="https://trace.wandb.ai/agents/otel/v1/traces" autocomplete="off" />
-
-    <label>You.com API key (optional · web search)</label>
-    <input id="you" type="password" placeholder="ydc-..." autocomplete="off" />
-
-    <label>Tavily API key (optional · web search)</label>
-    <input id="tavily" type="password" placeholder="tvly-..." autocomplete="off" />
-
-    <label>PageIndex API key (optional · document retrieval)</label>
-    <input id="pageindex" type="password" placeholder="pi-..." autocomplete="off" />
-
-    <label>PageIndex document id (optional · or upload a PDF)</label>
-    <input id="pageindexDoc" placeholder="pi-..." autocomplete="off" />
-    <div class="row" style="align-items:center;margin-top:8px">
-      <div><input id="pageindexFile" type="file" accept=".pdf,.docx,.pptx,.doc,.ppt" /></div>
-      <div style="flex:0 0 auto"><button id="pageindexUploadBtn" class="secondary" style="margin-top:0;width:auto">Upload &amp; get id</button></div>
+      <label>E2B domain (optional · e.g. e2b.app)</label>
+      <input id="e2bDomain" placeholder="e2b.app or foxtrot-2.e2b.dev" autocomplete="off" />
     </div>
-    <div class="status" id="pageindexStatus"></div>
 
-    <label>Goal (optional)</label>
-    <textarea id="goal" placeholder="Leave empty to use the default benchmark goal"></textarea>
+    <div class="group">
+      <div class="glabel">Observability &amp; tracing</div>
+      <label>Braintrust API key (optional · tracing)</label>
+      <input id="braintrust" type="password" placeholder="sk_..." autocomplete="off" />
+
+      <label>Langfuse public key (optional · tracing)</label>
+      <input id="langfusePublic" type="password" placeholder="pk-lf-..." autocomplete="off" />
+
+      <label>Langfuse secret key (optional · tracing)</label>
+      <input id="langfuseSecret" type="password" placeholder="sk-lf-..." autocomplete="off" />
+
+      <label>Langfuse base URL (optional · defaults to cloud.langfuse.com)</label>
+      <input id="langfuseBase" placeholder="https://cloud.langfuse.com" autocomplete="off" />
+
+      <label>CoreWeave Agent Lens / W&amp;B API key (optional · OTLP tracing)</label>
+      <input id="agentlensKey" type="password" placeholder="Forge API key" autocomplete="off" />
+
+      <label>Agent Lens entity (optional · W&amp;B team for trace routing)</label>
+      <input id="agentlensEntity" placeholder="my-team" autocomplete="off" />
+
+      <label>Agent Lens project (optional · W&amp;B project for trace routing)</label>
+      <input id="agentlensProject" placeholder="my-project" autocomplete="off" />
+
+      <label>Agent Lens OTLP endpoint (optional · defaults to trace.wandb.ai)</label>
+      <input id="agentlensEndpoint" placeholder="https://trace.wandb.ai/agents/otel/v1/traces" autocomplete="off" />
+    </div>
+
+    <div class="group">
+      <div class="glabel">Knowledge &amp; retrieval</div>
+      <label>You.com API key (optional · web search)</label>
+      <input id="you" type="password" placeholder="ydc-..." autocomplete="off" />
+
+      <label>Tavily API key (optional · web search)</label>
+      <input id="tavily" type="password" placeholder="tvly-..." autocomplete="off" />
+
+      <label>PageIndex API key (optional · document retrieval)</label>
+      <input id="pageindex" type="password" placeholder="pi-..." autocomplete="off" />
+
+      <label>PageIndex document id (optional · or upload a PDF)</label>
+      <input id="pageindexDoc" placeholder="pi-..." autocomplete="off" />
+      <div class="row" style="align-items:center;margin-top:8px">
+        <div><input id="pageindexFile" type="file" accept=".pdf,.docx,.pptx,.doc,.ppt" /></div>
+        <div style="flex:0 0 auto"><button id="pageindexUploadBtn" class="secondary" style="margin-top:0;width:auto">Upload &amp; get id</button></div>
+      </div>
+      <div class="status" id="pageindexStatus"></div>
+    </div>
+
+    <div class="group">
+      <div class="glabel">Task</div>
+      <label>Goal (optional)</label>
+      <textarea id="goal" placeholder="Leave empty to use the default benchmark goal"></textarea>
+    </div>
 
     <button id="checkBtn" class="secondary">Check keys</button>
     <div class="status" id="status"></div>

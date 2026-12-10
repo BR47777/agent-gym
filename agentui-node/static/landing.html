@@ -39,6 +39,20 @@
   .top-cta { font-size: 12.5px; font-weight: 700; color: #fff; padding: 8px 14px;
     border-radius: 9px; background: linear-gradient(90deg, var(--accent), var(--accent-2));
     white-space: nowrap; }
+  @media (max-width: 860px) {
+    header { padding: 11px 16px; gap: 12px; row-gap: 8px; }
+    .top-cta { padding: 7px 12px; }
+    .hero { padding: 56px 18px 28px; }
+    section { padding: 32px 18px; }
+    .stats { padding: 0 18px; }
+  }
+  @media (max-width: 640px) {
+    header { flex-wrap: wrap; }
+    header nav { order: 3; flex-basis: 100%; flex-wrap: nowrap; margin-left: 0;
+      overflow-x: auto; scrollbar-width: none; }
+    header nav::-webkit-scrollbar { display: none; }
+    .spacer { display: none; }
+  }
 
   /* ---------- Hero ---------- */
   .hero { padding: 72px 26px 34px; text-align: center; }
@@ -55,7 +69,8 @@
   .hero .lead { max-width: 640px; margin: 12px auto 0; color: var(--muted); font-size: 15px; }
   .hero .cta { margin-top: 28px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
   .btn { padding: 12px 22px; border-radius: 11px; font-weight: 700; font-size: 14px; cursor: pointer;
-    border: 1px solid transparent; font-family: inherit; }
+    border: 1px solid transparent; font-family: inherit;
+    transition: transform .12s ease, box-shadow .12s ease, filter .12s ease; }
   .btn.primary { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff;
     box-shadow: 0 10px 34px rgba(79,140,255,.30); }
   .btn.ghost { background: var(--panel); border-color: var(--border); color: var(--text); }
@@ -65,7 +80,9 @@
   .stats { max-width: 1160px; margin: 34px auto 0; padding: 0 26px;
     display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
   .stat { background: linear-gradient(180deg, rgba(27,36,50,.9), rgba(20,26,36,.9));
-    border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; }
+    border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px;
+    transition: transform .14s ease, border-color .14s ease; }
+  .stat:hover { transform: translateY(-2px); border-color: var(--border-2); }
   .stat .k { font-size: 30px; font-weight: 850; letter-spacing: -.5px;
     background: linear-gradient(90deg, var(--accent), var(--accent-3));
     -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -190,22 +207,40 @@
   .note { color: var(--muted-2); font-size: 11.5px; margin-top: 14px; }
   .vrow { display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
   .vrow input { flex: 1; min-width: 180px; }
+
+  /* ---------- Shared UI polish: focus, motion, scrollbars ---------- */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { transition: filter .12s ease, border-color .12s ease, transform .12s ease; }
+  button:not(:disabled):hover { filter: brightness(1.06); }
+  button:not(:disabled):active { transform: translateY(1px); }
+  button.secondary:not(:disabled):hover { border-color: var(--accent); }
+  input, select, textarea { transition: border-color .12s ease, box-shadow .12s ease; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  table tbody tr { transition: background .12s ease; }
+  table tbody tr:hover td { background: rgba(255,255,255,.025); }
+  [id] { scroll-margin-top: 76px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2b3648; border: 2px solid transparent;
+    background-clip: content-box; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3d4c65; background-clip: content-box; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
 </style>
 </head>
 <body>
 <header>
   <span class="brand"><span class="b1">BAZAI</span> <span class="b2">PARADISE</span></span>
-  <nav>
+  <nav aria-label="Primary">
     <a href="#top">Home</a>
-    <a href="#features">Agent Marketplace</a>
+    <a href="#capabilities">Capabilities</a>
+    <a href="#features">Marketplace</a>
     <a href="#" data-open="ai-agent-builder">Agent Builder</a>
-    <a href="#" data-open="multi-agent-swarms">Multi-Agent Orchestration</a>
-    <a href="#features">Integrations</a>
-    <a href="#features">Knowledge Hub</a>
-    <a href="#enterprise">Monitoring</a>
-    <a href="#enterprise">Security</a>
-    <a href="#enterprise">Wallet &amp; Billing</a>
-    <a href="#top">Settings</a>
+    <a href="#" data-open="multi-agent-swarms">Multi-Agent Swarms</a>
+    <a href="#enterprise">Enterprise</a>
+    <a href="#journey">Experience</a>
   </nav>
   <span class="spacer"></span>
   <a class="top-cta" href="/console">Console →</a>
