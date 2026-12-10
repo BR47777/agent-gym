@@ -163,6 +163,12 @@ def static_asset(filename: str, request: Request):
     return _serve_static(filename, request, max_age=3600)
 
 
+@app.get("/favicon.ico")
+def favicon(request: Request):
+    """Serve the shared SVG favicon for browsers requesting the conventional path."""
+    return _serve_static("favicon.svg", request, max_age=3600)
+
+
 @app.middleware("http")
 async def access_log(request: Request, call_next):
     """Tag each request with an id and log method, path, status, latency."""

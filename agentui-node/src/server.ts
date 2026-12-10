@@ -1311,6 +1311,10 @@ const server = http.createServer(async (req, res) => {
     serveStatic(req, res, "index.html", 0);
     return;
   }
+  if (req.method === "GET" && p === "/favicon.ico") {
+    serveStatic(req, res, "favicon.svg", 3600);
+    return;
+  }
   if (req.method === "GET" && p.startsWith("/static/")) {
     serveStatic(req, res, p.slice("/static/".length), 3600);
     return;
