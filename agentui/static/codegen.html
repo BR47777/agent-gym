@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sandbox Code Generation · BAZAI PARADISE</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b1020; --panel:#111a2e; --line:#27344e; --text:#e8eefc; --muted:#9aabc8; --accent:#6ee7b7; --bad:#fca5a5; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,sans-serif; }
+    main { width:min(1100px,calc(100% - 32px)); margin:32px auto; }
+    a { color:var(--accent); text-decoration:none; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:20px; margin-bottom:22px; }
+    h1 { margin:0; font-size:clamp(24px,4vw,36px); }
+    h2 { margin:0 0 12px; font-size:18px; }
+    p { color:var(--muted); }
+    .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px; margin:16px 0; }
+    .capabilities { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+    .cap { padding:12px; border:1px solid var(--line); border-radius:9px; color:var(--muted); }
+    .cap b { display:block; color:var(--text); margin-bottom:3px; }
+    label { display:block; margin:10px 0 6px; color:var(--muted); }
+    textarea, pre { width:100%; min-height:130px; background:#080d19; color:var(--text); border:1px solid var(--line); border-radius:9px; padding:12px; font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+    textarea { resize:vertical; }
+    pre { min-height:50px; max-height:420px; overflow:auto; }
+    button { border:0; border-radius:9px; background:var(--accent); color:#062318; padding:11px 16px; font-weight:700; cursor:pointer; }
+    button:disabled { opacity:.55; cursor:wait; }
+    .status { min-height:24px; color:var(--muted); margin:10px 0 0; }
+    .status.error { color:var(--bad); }
+    .result-head { display:flex; justify-content:space-between; gap:16px; align-items:center; }
+    .hidden { display:none; }
+    code { color:var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>🧪 Sandbox Code Generation</h1><p>Generate Python, then run it in Nebius Token Factory Sandboxes.</p></div>
+      <a href="/">← Marketplace</a>
+    </header>
+    <section class="panel">
+      <h2>Platform capabilities</h2>
+      <div id="capabilities" class="capabilities">Loading verified sandbox profile…</div>
+    </section>
+    <section class="panel">
+      <h2>Describe the code to generate</h2>
+      <p>Generated code is untrusted. It runs only in a disposable Python sandbox with guest networking disabled. Do not include secrets in your prompt.</p>
+      <label for="prompt">Code request</label>
+      <textarea id="prompt" maxlength="4000" placeholder="Example: Write a Python script that calculates the median of a list and prints the result."></textarea>
+      <button id="run">Generate &amp; run in sandbox</button>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </section>
+    <section id="results" class="panel hidden">
+      <div class="result-head"><h2>Generated Python</h2><span id="exit"></span></div>
+      <pre id="code"></pre>
+      <h2>Sandbox stdout</h2><pre id="stdout"></pre>
+      <div id="stderr-wrap" class="hidden"><h2>Sandbox stderr</h2><pre id="stderr"></pre></div>
+      <p>Operation: <code id="operation"></code></p>
+    </section>
+  </main>
+  <script>
+    const statusBox = document.getElementById("status");
+    const config = (() => {
+      try { return JSON.parse(sessionStorage.getItem("bazai.sandbox.codegen") || "null"); }
+      catch { return null; }
+    })();
+
+    fetch("/api/sandbox/capabilities")
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const rows = [
+          ["Provider", data.provider],
+          ["Runtime", data.image],
+          ["Network", data.networking],
+          ["Persistence", data.persistence],
+          ["Execution limit", `${data.timeout_seconds}s`],
+          ["Output cap", `${Number(data.max_output_bytes).toLocaleString()} bytes`],
+        ];
+        document.getElementById("capabilities").innerHTML = rows
+          .map(([name, value]) => `<div class="cap"><b>${escapeHtml(name)}</b>${escapeHtml(value)}</div>`)
+          .join("");
+      })
+      .catch((error) => {
+        document.getElementById("capabilities").textContent = `Could not load capabilities: ${error.message}`;
+      });
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (char) =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+    }
+
+    document.getElementById("run").addEventListener("click", async () => {
+      const prompt = document.getElementById("prompt").value.trim();
+      const button = document.getElementById("run");
+      document.getElementById("results").classList.add("hidden");
+      statusBox.className = "status";
+      if (!config) {
+        statusBox.className = "status error";
+        statusBox.textContent = "Sandbox credentials are missing. Return to the marketplace and configure Sandbox Code Generation.";
+        return;
+      }
+      if (!prompt) {
+        statusBox.className = "status error";
+        statusBox.textContent = "Enter a code request first.";
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Generating and running in sandbox…";
+      statusBox.textContent = "Generating code, then submitting a disposable offline sandbox operation.";
+      try {
+        const response = await fetch("/api/codegen/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...config, prompt }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
+        document.getElementById("code").textContent = result.code;
+        document.getElementById("stdout").textContent = result.execution.stdout || "(no stdout)";
+        document.getElementById("stderr").textContent = result.execution.stderr || "";
+        document.getElementById("stderr-wrap").classList.toggle("hidden", !result.execution.stderr);
+        document.getElementById("operation").textContent = result.execution.operation_id;
+        document.getElementById("exit").textContent = result.execution.ok
+          ? `Exited successfully (${result.execution.exit_code})`
+          : `Execution failed (exit ${result.execution.exit_code}${result.execution.timed_out ? ", timed out" : ""})`;
+        document.getElementById("results").classList.remove("hidden");
+        statusBox.className = result.execution.ok ? "status" : "status error";
+        statusBox.textContent = result.execution.stdout_truncated || result.execution.stderr_truncated
+          ? "Sandbox returned capped output; inspect the visible output carefully."
+          : result.execution.ok ? "Code generated and executed inside the sandbox."
+            : "The code ran inside the sandbox but returned a failure status.";
+      } catch (error) {
+        statusBox.className = "status error";
+        statusBox.textContent = `Request failed: ${error.message || error}`;
+      } finally {
+        button.disabled = false;
+        button.textContent = "Generate & run in sandbox";
+      }
+    });
+  </script>
+</body>
+</html>
