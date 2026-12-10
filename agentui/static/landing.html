@@ -357,6 +357,44 @@ const PROVIDER_FIELDS = {
 };
 const PROVIDER_MODELS = { openai: "gpt-4o-mini", nebius: "Qwen/Qwen3-30B-A3B-Instruct-2507" };
 
+// The integration registry (GET /api/integrations) makes every OpenAI-compatible
+// provider in the app selectable here, not just OpenAI and Nebius. Until it
+// loads, PROVIDER_FIELDS/PROVIDER_MODELS above are the offline fallback.
+let INTEGRATIONS = null;
+function registryProvider(key) {
+  if (!INTEGRATIONS) return null;
+  return (INTEGRATIONS.providers || []).find((p) => p.key === key) || null;
+}
+function llmProviderOptions() {
+  if (INTEGRATIONS) {
+    const llm = (INTEGRATIONS.providers || []).filter((p) => p.group === "llm");
+    if (llm.length) return llm;
+  }
+  return [{ key: "openai", label: "OpenAI" }, { key: "nebius", label: "Nebius Token Factory" }];
+}
+// Credential fields for the selected provider: the static map for OpenAI/Nebius,
+// otherwise a generic "provider key + base URL" pair from the registry.
+function providerFields(prov) {
+  if (PROVIDER_FIELDS[prov]) return PROVIDER_FIELDS[prov];
+  const spec = registryProvider(prov);
+  const label = (spec && spec.label) || prov;
+  return [
+    { name: "provider_api_key", label: `${label} API key`, type: "password", placeholder: "API key", required: true,
+      hint: spec && spec.base_url ? `OpenAI-compatible endpoint: ${spec.base_url}` : "Bring your own OpenAI-compatible base URL (set it below)." },
+    { name: "base_url", label: "Base URL (optional)", type: "text", placeholder: (spec && spec.base_url) || "https://…/v1/", required: false },
+  ];
+}
+function providerModel(prov) {
+  const spec = registryProvider(prov);
+  return PROVIDER_MODELS[prov] || (spec && spec.default_model) || "";
+}
+(async function loadIntegrations() {
+  try {
+    const r = await fetch("/api/integrations");
+    if (r.ok) INTEGRATIONS = await r.json();
+  } catch (e) { /* offline: keep the static providers */ }
+})();
+
 const FEATURES = [
   { id: "ai-agent-builder", ico: "🧱", name: "AI Agent Builder", provides: "Create custom AI agents",
     creds: "LLM API key", live: true, llm: true, goal: true, fields: [OPENAI_FIELD] },
@@ -542,8 +580,8 @@ function renderProviderFields(f) {
   const box = $("provFields");
   if (!box) return;
   const prov = ($("cfgProvider") || {}).value || "openai";
-  const fields = (PROVIDER_FIELDS[prov] || []).concat([
-    { name: "model", label: "Model (optional)", type: "text", placeholder: PROVIDER_MODELS[prov] || "", required: false },
+  const fields = providerFields(prov).concat([
+    { name: "model", label: "Model (optional)", type: "text", placeholder: providerModel(prov), required: false },
   ]);
   box.innerHTML = fields.map(fieldMarkup).join("");
 }
@@ -565,12 +603,12 @@ function openConfig(id) {
 
   let html = "";
   if (f.llm) {
+    const opts = llmProviderOptions()
+      .map((p) => `<option value="${p.key}">${p.label || p.key}${p.wired === false ? " · bring your own base URL" : ""}</option>`)
+      .join("");
     html += `<label>LLM Provider</label>
       <select data-field="provider" id="cfgProvider">
-        <option value="openai">OpenAI</option>
-        <option value="nebius">Nebius Token Factory</option>
-        <option disabled>Google Gemini (roadmap)</option>
-        <option disabled>Anthropic Claude (roadmap)</option>
+        ${opts}
       </select>
       <div id="provFields"></div>`;
   } else {
@@ -652,12 +690,13 @@ async function validateConfig() {
   // LLM features validate the *selected* provider's key live.
   if (f.llm) {
     const prov = data.provider || "openai";
-    for (const field of (PROVIDER_FIELDS[prov] || []).filter((x) => x.required)) {
+    for (const field of providerFields(prov).filter((x) => x.required)) {
       if (!data[field.name]) { $("mErr").textContent = `${field.label} is required.`; return; }
     }
-    const body = { provider: prov, model: data.model || PROVIDER_MODELS[prov], base_url: data.base_url || "" };
+    const body = { provider: prov, provider_api_key: data.provider_api_key || "",
+      model: data.model || providerModel(prov), base_url: data.base_url || "" };
     if (prov === "nebius") body.nebius_api_key = data.nebius_api_key;
-    else body.openai_api_key = data.openai_api_key;
+    else if (prov === "openai") body.openai_api_key = data.openai_api_key;
     if (!(await validateProviderKey(prov, body))) return;
   } else if (f.rag) {
     if (!data.nebius_api_key) { $("mErr").textContent = "A Nebius Token Factory API key is required."; return; }
@@ -775,15 +814,16 @@ function activate() {
 
   // Features driven by the nine-brain runtime open the console workspace,
   // handing off the provider + key + model + goal (session-scoped).
-  if (f.llm && (data.openai_api_key || data.nebius_api_key)) {
+  if (f.llm && (data.openai_api_key || data.nebius_api_key || data.provider_api_key)) {
     const prov = data.provider || "openai";
     try {
       sessionStorage.setItem("agentgym.autostart", JSON.stringify({
         provider: prov,
         openai_api_key: data.openai_api_key || "",
         nebius_api_key: data.nebius_api_key || "",
+        provider_api_key: data.provider_api_key || "",
         base_url: data.base_url || "",
-        model: data.model || PROVIDER_MODELS[prov],
+        model: data.model || providerModel(prov),
         goal: data.goal || "",
       }));
     } catch (e) { /* the console still lets the user paste the key */ }

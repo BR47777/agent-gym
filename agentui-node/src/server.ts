@@ -37,6 +37,7 @@ import {
   type LangfuseObservation,
 } from "./gym.js";
 import { SURFACE_ID, buildGovernanceMessages } from "./a2ui.js";
+import * as integrations from "./integrations.js";
 import {
   SERVICE_NAME,
   SERVICE_VERSION,
@@ -134,23 +135,39 @@ const NEBIUS_EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-8B";
 const NEBIUS_VISION_MODEL = "Qwen/Qwen2.5-VL-72B-Instruct";
 const OPENAI_DEFAULT_MODEL = "gpt-4o-mini";
 
-/** Resolve (apiKey, baseUrl, model) for the selected provider. */
+/**
+ * Resolve (apiKey, baseUrl, model) for the selected provider.
+ *
+ * OpenAI and Nebius keep their original behaviour. Any other provider in the
+ * integration registry (`integrations.json`) is resolved from its spec, with
+ * its key taken from the generic `providerKey` field (the UI's provider key).
+ */
 function resolveLlm(
   provider: string,
   openaiKey: string,
   nebiusKey: string,
   baseUrl: string,
   model: string,
+  providerKey = "",
 ): { key: string; baseUrl: string; model: string } {
-  if ((provider || "openai").trim().toLowerCase() === "nebius") {
+  const name = (provider || "openai").trim().toLowerCase();
+  if (name === "openai") {
     return {
-      key: (nebiusKey || "").trim(),
-      baseUrl: (baseUrl || "").trim() || NEBIUS_BASE_URL,
-      model: (model || "").trim() || NEBIUS_CHAT_MODEL,
+      key: (openaiKey || "").trim(),
+      baseUrl: (baseUrl || "").trim(),
+      model: (model || "").trim() || OPENAI_DEFAULT_MODEL,
     };
   }
+  const spec = integrations.resolve(name);
+  if (spec.openai_compatible) {
+    let key = (providerKey || "").trim();
+    if (!key && name === "nebius") key = (nebiusKey || "").trim();
+    const base = (baseUrl || "").trim() || spec.base_url;
+    const mdl = (model || "").trim() || spec.default_model || OPENAI_DEFAULT_MODEL;
+    return { key, baseUrl: base, model: mdl };
+  }
   return {
-    key: (openaiKey || "").trim(),
+    key: (providerKey || openaiKey || "").trim(),
     baseUrl: (baseUrl || "").trim(),
     model: (model || "").trim() || OPENAI_DEFAULT_MODEL,
   };
@@ -305,6 +322,7 @@ function keysFromBody(body: any): Keys {
   return {
     openaiApiKey: (body.openai_api_key || "").trim(),
     provider: (body.provider || "openai").trim(),
+    providerApiKey: (body.provider_api_key || "").trim(),
     baseUrl: (body.base_url || "").trim(),
     nebiusApiKey: (body.nebius_api_key || "").trim(),
     e2bApiKey: (body.e2b_api_key || "").trim(),
@@ -484,7 +502,30 @@ async function checkKeys(body: any): Promise<any> {
     results.pageindex = { ok: null, detail: "not provided (optional)" };
   }
 
-  results.ok = Boolean(results.openai.ok) || Boolean(results.nebius.ok);
+  // Any other registry provider: validate the generic provider key live.
+  const prov = (body.provider || "").trim().toLowerCase();
+  if (prov && prov !== "openai" && prov !== "nebius" && (body.provider_api_key || "").trim()) {
+    const spec = integrations.resolve(prov);
+    const base = (body.base_url || "").trim() || spec.base_url;
+    if (!base) {
+      results[prov] = {
+        ok: false,
+        detail: "no base URL known for this provider; set the Base URL field",
+      };
+    } else {
+      try {
+        await new OpenAI({ apiKey: (body.provider_api_key || "").trim(), baseURL: base }).models.list();
+        results[prov] = { ok: true, detail: `API key valid at ${base}` };
+      } catch (e) {
+        results[prov] = { ok: false, detail: errText(e) };
+      }
+    }
+  }
+
+  results.ok =
+    Boolean(results.openai.ok) ||
+    Boolean(results.nebius.ok) ||
+    (prov !== "" && prov !== "openai" && prov !== "nebius" && Boolean(results[prov]?.ok));
   return results;
 }
 
@@ -762,15 +803,18 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, bo
   // Resolve the selected provider -> (apiKey, baseUrl, model). Nebius Token
   // Factory is OpenAI-compatible, so only the key + base URL change.
   const llm = resolveLlm(body.provider || "openai", body.openai_api_key || "",
-    body.nebius_api_key || "", body.base_url || "", body.model || "");
+    body.nebius_api_key || "", body.base_url || "", body.model || "",
+    body.provider_api_key || "");
   keys.openaiApiKey = llm.key;
   keys.baseUrl = llm.baseUrl;
   const model = llm.model;
   const rounds = parseInt(String(body.rounds || 3), 10) || 3;
   const goal = (body.goal || "").trim();
 
-  if ((body.provider || "openai").trim().toLowerCase() === "nebius") {
-    sse({ type: "info", message: `Provider: Nebius Token Factory (model=${model})` });
+  const provName = (body.provider || "openai").trim().toLowerCase();
+  if (provName && provName !== "openai") {
+    const label = integrations.resolve(provName).label || provName;
+    sse({ type: "info", message: `Provider: ${label} (model=${model})` });
   }
 
   const btKey = (body.braintrust_api_key || "").trim();
@@ -1230,6 +1274,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && p === "/vision") {
     // The Vision / Vision-Language workspace.
     serveStatic(res, "vision.html");
+    return;
+  }
+  if (req.method === "GET" && p === "/api/integrations") {
+    // The integration registry: groups + providers + which are wired.
+    sendJson(res, integrations.summary());
     return;
   }
   if (req.method === "GET" && p === "/api/models/catalog") {

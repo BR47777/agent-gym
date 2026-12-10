@@ -17,6 +17,7 @@ import { codeEvaluate, verify, rootCause, compactMemory, MEMORY_WINDOW } from ".
 import { governanceSignals, promotionGate } from "../src/telemetry.js";
 import { baselineScore, loadRuns, recentRuns, recordRun, metrics } from "../src/run_history.js";
 import { SURFACE_ID, buildRunMessages, buildGovernanceMessages } from "../src/a2ui.js";
+import * as integrations from "../src/integrations.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GOLDEN = JSON.parse(
@@ -118,6 +119,37 @@ test("a2ui: surface id + tree shape", () => {
       assert.ok(order.indexOf(child) < order.indexOf(node.id), `child ${child} after parent ${node.id}`);
     }
   }
+});
+
+// --- integration registry: mirrors the Python loader --------------------------
+
+test("integrations: registry is mirrored byte-for-byte across runtimes", () => {
+  const py = readFileSync(path.resolve(__dirname, "..", "..", "agentui", "integrations.json"));
+  const node = readFileSync(path.resolve(__dirname, "..", "integrations.json"));
+  assert.ok(py.equals(node), "agentui/integrations.json and agentui-node/integrations.json differ");
+});
+
+test("integrations: summary shape + per-group counts", () => {
+  const s = integrations.summary();
+  assert.deepEqual(Object.keys(s).sort(), ["counts", "groups", "providers", "version", "wired"]);
+  assert.ok(s.version);
+  const keys = s.providers.map((p) => p.key);
+  assert.ok(keys.length > 0 && keys.length === new Set(keys).size, "provider keys must be unique");
+  for (const g of s.groups) {
+    const members = s.providers.filter((p) => p.group === g.key);
+    assert.equal(s.counts[g.key], members.length);
+  }
+});
+
+test("integrations: llm providers resolve to OpenAI-compatible specs", () => {
+  for (const p of integrations.llmProviders()) {
+    const spec = integrations.resolve(p.key);
+    assert.equal(spec.key, p.key);
+    assert.equal(spec.openai_compatible, true);
+  }
+  const fallback = integrations.resolve("totally-unknown");
+  assert.equal(fallback.openai_compatible, true);
+  assert.equal(fallback.base_url, "");
 });
 
 // --- optimization helpers: pre-stop verification / dependency graph / memory --

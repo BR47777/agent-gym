@@ -136,6 +136,9 @@
       <label>Nebius Token Factory API key (required for Nebius)</label>
       <input id="nebius" type="password" placeholder="Nebius token" autocomplete="off" />
 
+      <label>Provider API key (for any other provider selected above)</label>
+      <input id="providerKey" type="password" placeholder="API key for the selected provider" autocomplete="off" />
+
       <label>Base URL (optional · OpenAI-compatible override)</label>
       <input id="baseUrl" placeholder="https://api.tokenfactory.nebius.com/v1/" autocomplete="off" />
 
@@ -256,6 +259,7 @@ function payload() {
     provider: $("provider").value,
     openai_api_key: $("openai").value,
     nebius_api_key: $("nebius").value,
+    provider_api_key: $("providerKey").value,
     base_url: $("baseUrl").value,
     e2b_api_key: $("e2b").value,
     e2b_domain: $("e2bDomain").value,
@@ -279,16 +283,48 @@ function payload() {
 
 const LABELS = { openai: "OpenAI", nebius: "Nebius", e2b: "E2B", braintrust: "Braintrust", langfuse: "Langfuse", agentlens: "Agent Lens", you: "You.com", tavily: "Tavily", pageindex: "PageIndex" };
 
-// Switching provider updates the model default and pre-fills the Nebius base URL.
-$("provider").onchange = () => {
-  const p = $("provider").value;
-  if (p === "nebius") {
+// The integration registry (GET /api/integrations) drives the provider picker:
+// every OpenAI-compatible provider becomes selectable, and its default model +
+// base URL come from the registry. The static <option>s are the offline
+// fallback used before the registry has loaded.
+let INTEGRATIONS = null;
+function providerSpec(key) {
+  if (!INTEGRATIONS) return null;
+  return (INTEGRATIONS.providers || []).find((p) => p.key === key) || null;
+}
+
+// Switching provider updates the model default and pre-fills the base URL.
+function applyProviderDefaults(key) {
+  const spec = providerSpec(key);
+  if (spec) {
+    if (spec.default_model) $("model").value = spec.default_model;
+    if (spec.base_url && !$("baseUrl").value) $("baseUrl").value = spec.base_url;
+    return;
+  }
+  if (key === "nebius") {
     $("model").value = "Qwen/Qwen3-30B-A3B-Instruct-2507";
     if (!$("baseUrl").value) $("baseUrl").value = "https://api.tokenfactory.nebius.com/v1/";
   } else {
     $("model").value = "gpt-4o-mini";
   }
-};
+}
+$("provider").onchange = () => applyProviderDefaults($("provider").value);
+
+(async function loadIntegrations() {
+  try {
+    const r = await fetch("/api/integrations");
+    if (!r.ok) return;
+    INTEGRATIONS = await r.json();
+    const llm = (INTEGRATIONS.providers || []).filter((p) => p.group === "llm");
+    if (!llm.length) return;
+    const sel = $("provider");
+    const current = sel.value;
+    sel.innerHTML = llm
+      .map((p) => `<option value="${p.key}">${p.label || p.key}${p.wired ? "" : " · bring your own base URL"}</option>`)
+      .join("");
+    sel.value = llm.some((p) => p.key === current) ? current : "openai";
+  } catch (e) { /* offline: keep the static options */ }
+})();
 
 $("checkBtn").onclick = async () => {
   const box = $("status");
@@ -300,12 +336,17 @@ $("checkBtn").onclick = async () => {
     });
     const data = await r.json();
     box.innerHTML = "";
-    ["openai", "nebius", "e2b", "braintrust", "langfuse", "agentlens", "you", "tavily", "pageindex"].forEach((k) => {
+    const rows = ["openai", "nebius", "e2b", "braintrust", "langfuse", "agentlens", "you", "tavily", "pageindex"];
+    const activeProvider = $("provider").value;
+    if (activeProvider && !rows.includes(activeProvider)) rows.splice(2, 0, activeProvider);
+    rows.forEach((k) => {
       const v = data[k];
+      if (!v) return;
       const cls = v.ok === true ? "ok" : v.ok === false ? "bad" : "warn";
+      const label = LABELS[k] || (providerSpec(k) || {}).label || k;
       const el = document.createElement("div");
       el.className = "badge";
-      el.innerHTML = `<span class="dot ${cls}"></span><b style="color:var(--text)">${LABELS[k]}</b> — ${v.detail}`;
+      el.innerHTML = `<span class="dot ${cls}"></span><b style="color:var(--text)">${label}</b> — ${v.detail}`;
       box.appendChild(el);
     });
     keysOk = !!data.ok;
@@ -571,11 +612,14 @@ $("runBtn").onclick = async () => {
 (function autostart() {
   let cfg = null;
   try { cfg = JSON.parse(sessionStorage.getItem("agentgym.autostart") || "null"); } catch (e) { /* ignore */ }
-  if (!cfg || !(cfg.openai_api_key || cfg.nebius_api_key)) return;
+  if (!cfg || !(cfg.openai_api_key || cfg.nebius_api_key || cfg.provider_api_key)) return;
   sessionStorage.removeItem("agentgym.autostart");
-  if (cfg.provider) $("provider").value = cfg.provider;
+  if (cfg.provider && Array.from($("provider").options).some((o) => o.value === cfg.provider)) {
+    $("provider").value = cfg.provider;
+  }
   if (cfg.openai_api_key) $("openai").value = cfg.openai_api_key;
   if (cfg.nebius_api_key) $("nebius").value = cfg.nebius_api_key;
+  if (cfg.provider_api_key) $("providerKey").value = cfg.provider_api_key;
   if (cfg.base_url) $("baseUrl").value = cfg.base_url;
   if (cfg.model) $("model").value = cfg.model;
   if (cfg.goal) $("goal").value = cfg.goal;

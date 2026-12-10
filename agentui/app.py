@@ -24,6 +24,7 @@ envfile.load_env()  # load .env before run_history reads AGENT_GYM_RUNS_FILE
 import agent_gym  # noqa: E402
 import a2ui_ui  # noqa: E402
 import decision_engine  # noqa: E402
+import integrations  # noqa: E402
 import model_registry  # noqa: E402
 import ocr_engine  # noqa: E402
 import rag_engine  # noqa: E402
@@ -46,15 +47,26 @@ OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
 
 
 def resolve_llm(provider: str, openai_key: str, nebius_key: str,
-                base_url: str, model: str) -> tuple[str, str, str]:
-    """Resolve (api_key, base_url, model) for the selected provider."""
-    provider = (provider or "openai").strip().lower()
-    if provider == "nebius":
-        return ((nebius_key or "").strip(),
-                (base_url or "").strip() or NEBIUS_BASE_URL,
-                (model or "").strip() or NEBIUS_CHAT_MODEL)
-    return ((openai_key or "").strip(),
-            (base_url or "").strip(),
+                base_url: str, model: str, provider_key: str = "") -> tuple[str, str, str]:
+    """Resolve (api_key, base_url, model) for the selected provider.
+
+    OpenAI and Nebius keep their original behaviour. Any other provider in the
+    integration registry (`integrations.json`) is resolved from its spec, with
+    its key taken from the generic `provider_key` field (the UI's provider key).
+    """
+    name = (provider or "openai").strip().lower()
+    if name == "openai":
+        return ((openai_key or "").strip(), (base_url or "").strip(),
+                (model or "").strip() or OPENAI_DEFAULT_MODEL)
+    spec = integrations.resolve(name)
+    if spec["openai_compatible"]:
+        key = (provider_key or "").strip()
+        if not key and name == "nebius":
+            key = (nebius_key or "").strip()
+        base = (base_url or "").strip() or spec["base_url"]
+        mdl = (model or "").strip() or spec["default_model"] or OPENAI_DEFAULT_MODEL
+        return key, base, mdl
+    return ((provider_key or openai_key or "").strip(), (base_url or "").strip(),
             (model or "").strip() or OPENAI_DEFAULT_MODEL)
 
 
@@ -87,6 +99,7 @@ class Keys(BaseModel):
     openai_api_key: str = ""
     # Model provider: "openai" (default) or "nebius" (Token Factory, OpenAI-compatible).
     provider: Optional[str] = "openai"
+    provider_api_key: Optional[str] = ""
     base_url: Optional[str] = ""
     nebius_api_key: Optional[str] = ""
     e2b_api_key: Optional[str] = ""
@@ -394,6 +407,12 @@ def metrics():
                     media_type="text/plain; version=0.0.4; charset=utf-8")
 
 
+@app.get("/api/integrations")
+def integrations_catalog():
+    """Return the integration registry: groups + providers + which are wired."""
+    return integrations.summary()
+
+
 @app.post("/api/keys/check")
 def check_keys(keys: Keys):
     results = {}
@@ -423,6 +442,22 @@ def check_keys(keys: Keys):
             results["nebius"] = {"ok": False, "detail": str(e)[:240]}
     else:
         results["nebius"] = {"ok": None, "detail": "not provided (optional)"}
+
+    # Any other registry provider: validate the generic provider key live.
+    prov = (keys.provider or "").strip().lower()
+    if prov not in ("", "openai", "nebius") and (keys.provider_api_key or "").strip():
+        spec = integrations.resolve(prov)
+        base = (keys.base_url or "").strip() or spec["base_url"]
+        if not base:
+            results[prov] = {"ok": False,
+                             "detail": "no base URL known for this provider; set the Base URL field"}
+        else:
+            try:
+                pclient = OpenAI(api_key=keys.provider_api_key.strip(), base_url=base)
+                pclient.models.list()
+                results[prov] = {"ok": True, "detail": f"API key valid at {base}"}
+            except Exception as e:  # noqa: BLE001
+                results[prov] = {"ok": False, "detail": str(e)[:240]}
 
     # E2B: actually create and close a sandbox to validate the key.
     if keys.e2b_api_key and keys.e2b_api_key.strip():
@@ -536,7 +571,9 @@ def check_keys(keys: Keys):
         results["pageindex"] = {"ok": None, "detail": "not provided (optional)"}
 
     # The console enables Run when the *selected* provider's key verifies.
-    results["ok"] = bool(results["openai"]["ok"]) or bool(results["nebius"]["ok"])
+    results["ok"] = (bool(results["openai"]["ok"]) or bool(results["nebius"]["ok"])
+                     or (prov not in ("", "openai", "nebius")
+                         and bool(results.get(prov, {}).get("ok"))))
     return results
 
 
@@ -1099,7 +1136,8 @@ def run(keys: Keys):
 
         llm_key, llm_base, llm_model = resolve_llm(
             keys.provider or "openai", keys.openai_api_key or "",
-            keys.nebius_api_key or "", keys.base_url or "", keys.model or "")
+            keys.nebius_api_key or "", keys.base_url or "", keys.model or "",
+            keys.provider_api_key or "")
         run_keys = {
             "openai_api_key": llm_key,
             "base_url": llm_base,

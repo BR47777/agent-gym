@@ -1,0 +1,85 @@
+{
+  "version": "1.0.0",
+  "note": "Single source of truth for the services the Agent Gym can talk to. Byte-identical between agentui/integrations.json and agentui-node/integrations.json (asserted by the parity tests). 'wired' means a runtime adapter exists today; 'openai_compatible' means the service speaks the OpenAI /chat/completions shape. Where base_url is null the endpoint is not published here on purpose: supply it in the configurator's Base URL field (never guess an endpoint).",
+  "groups": [
+    { "key": "llm", "label": "Model providers (LLM)" },
+    { "key": "voice_stt", "label": "Speech-to-text" },
+    { "key": "voice_tts", "label": "Text-to-speech" },
+    { "key": "search", "label": "Web search & research" },
+    { "key": "sandbox", "label": "Code sandbox" },
+    { "key": "doc", "label": "Document parsing & OCR" },
+    { "key": "vector", "label": "Vector store & retrieval" },
+    { "key": "image", "label": "Image generation" },
+    { "key": "video", "label": "Video & media" },
+    { "key": "observability", "label": "Observability & tracing" },
+    { "key": "deploy", "label": "Deployment & CI" },
+    { "key": "workflow", "label": "Workflow & orchestration" }
+  ],
+  "providers": [
+    { "key": "openai", "label": "OpenAI", "group": "llm", "openai_compatible": true, "base_url": "https://api.openai.com/v1/", "default_model": "gpt-4o-mini", "env": "OPENAI_API_KEY", "docs": "https://platform.openai.com/api-keys", "wired": true },
+    { "key": "nebius", "label": "Nebius Token Factory", "group": "llm", "openai_compatible": true, "base_url": "https://api.tokenfactory.nebius.com/v1/", "default_model": "Qwen/Qwen3-30B-A3B-Instruct-2507", "env": "NEBIUS_API_KEY", "docs": "https://console.nebius.ai", "wired": true },
+    { "key": "mistral", "label": "Mistral AI", "group": "llm", "openai_compatible": true, "base_url": "https://api.mistral.ai/v1/", "default_model": "mistral-large-latest", "env": "MISTRAL_API_KEY", "docs": "https://console.mistral.ai/", "wired": true },
+    { "key": "fireworks", "label": "Fireworks AI", "group": "llm", "openai_compatible": true, "base_url": "https://api.fireworks.ai/inference/v1", "default_model": "accounts/fireworks/models/llama-v3p1-70b-instruct", "env": "FIREWORKS_API_KEY", "docs": "https://app.fireworks.ai/dashboard/serverless", "wired": true },
+    { "key": "you", "label": "You.com", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "YOU_API_KEY", "docs": "https://you.com/platform/playground/web-search", "wired": false, "note": "Search is wired; for chat, set the OpenAI-compatible base URL from your You.com dashboard." },
+    { "key": "dify", "label": "Dify", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "DIFY_API_KEY", "docs": "https://dify.ai/", "wired": false, "note": "Bring your own Dify app base URL (…/v1)." },
+    { "key": "qwen", "label": "Qwen (DashScope)", "group": "llm", "openai_compatible": true, "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "default_model": "qwen-plus", "env": "DASHSCOPE_API_KEY", "docs": "https://www.qwencloud.com/models/qwen-audio-3.1-live", "wired": false },
+    { "key": "tokenrouter", "label": "TokenRouter", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "TOKENROUTER_API_KEY", "docs": "https://www.tokenrouter.com/", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "harnessrouter", "label": "Harness Router", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "HARNESSROUTER_API_KEY", "docs": "https://app.harnessrouter.ai/", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "waku", "label": "Waku", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "WAKU_API_KEY", "docs": "https://www.waku.one/", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "blatent", "label": "Blatent", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "BLATENT_API_KEY", "docs": "https://api.blatent.ai", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "clod", "label": "Clod.io", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "CLOD_API_KEY", "docs": "https://app.clod.io/user/models", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "plurai", "label": "Plurai", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "PLURAI_API_KEY", "docs": "https://app.plurai.ai/", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "aisa", "label": "AISA", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "AISA_API_KEY", "docs": "https://console.aisa.one/get-started", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "pythe", "label": "Pyth", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "PYTH_API_KEY", "docs": "https://app.pyth.com/products", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "subq", "label": "SubQ", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "SUBQ_API_KEY", "docs": "https://console.subq.ai/", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "egbe", "label": "Egbe AI", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "EGBE_API_KEY", "docs": "https://dashboard.egbe.ai/", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "cubecloud", "label": "CubeCloud", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "CUBECLOUD_API_KEY", "docs": "https://bazai.cubecloud.dev/", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "cyberwave", "label": "CyberWave", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "CYBERWAVE_API_KEY", "docs": "https://cyberwave.com/models", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+    { "key": "openbot", "label": "Open.bot", "group": "llm", "openai_compatible": true, "base_url": null, "default_model": "", "env": "OPENBOT_API_KEY", "docs": "https://my.open.bot/", "wired": false, "note": "Bring your own OpenAI-compatible base URL." },
+
+    { "key": "assemblyai", "label": "AssemblyAI", "group": "voice_stt", "base_url": "https://api.assemblyai.com", "env": "ASSEMBLYAI_API_KEY", "docs": "https://www.assemblyai.com/", "wired": true },
+    { "key": "deepgram", "label": "Deepgram", "group": "voice_stt", "base_url": "https://api.deepgram.com", "default_model": "nova-3", "env": "DEEPGRAM_API_KEY", "docs": "https://deepgram.com/", "wired": false },
+    { "key": "elevenlabs", "label": "ElevenLabs", "group": "voice_stt", "base_url": "https://api.elevenlabs.io", "env": "ELEVENLABS_API_KEY", "docs": "https://elevenlabs.io/", "wired": false },
+    { "key": "smallest", "label": "Smallest.ai", "group": "voice_stt", "base_url": null, "env": "SMALLEST_API_KEY", "docs": "https://app.smallest.ai/dashboard", "wired": false, "note": "Bring your own base URL." },
+    { "key": "gradium", "label": "Gradium", "group": "voice_stt", "base_url": null, "env": "GRADIUM_API_KEY", "docs": "https://studio.gradium.ai/", "wired": false, "note": "Bring your own base URL." },
+    { "key": "olva", "label": "Olva", "group": "voice_stt", "base_url": null, "env": "OLVA_API_KEY", "docs": "https://olva.ai/account", "wired": false, "note": "Meeting capture; bring your own base URL." },
+
+    { "key": "cartesia", "label": "Cartesia", "group": "voice_tts", "base_url": "https://api.cartesia.ai", "default_model": "sonic-2", "env": "CARTESIA_API_KEY", "docs": "https://play.cartesia.ai/", "wired": false },
+    { "key": "elevenlabs_tts", "label": "ElevenLabs (TTS)", "group": "voice_tts", "base_url": "https://api.elevenlabs.io", "default_model": "eleven_multilingual_v2", "env": "ELEVENLABS_API_KEY", "docs": "https://elevenlabs.io/", "wired": false },
+    { "key": "deepgram_tts", "label": "Deepgram (TTS)", "group": "voice_tts", "base_url": "https://api.deepgram.com", "default_model": "aura-2", "env": "DEEPGRAM_API_KEY", "docs": "https://deepgram.com/", "wired": false },
+    { "key": "smallest_tts", "label": "Smallest.ai (TTS)", "group": "voice_tts", "base_url": null, "default_model": "lightning-v2", "env": "SMALLEST_API_KEY", "docs": "https://app.smallest.ai/dashboard", "wired": false, "note": "Bring your own base URL." },
+
+    { "key": "you_search", "label": "You.com (search)", "group": "search", "base_url": "https://api.ydc-index.io", "env": "YOU_API_KEY", "docs": "https://you.com/platform/playground/web-search", "wired": true },
+    { "key": "tavily", "label": "Tavily", "group": "search", "base_url": "https://api.tavily.com", "env": "TAVILY_API_KEY", "docs": "https://tavily.com/", "wired": true },
+    { "key": "tinyfish", "label": "Tinyfish", "group": "search", "base_url": null, "env": "TINYFISH_API_KEY", "docs": "https://tinyfish.ai/", "wired": false, "note": "Web agent; bring your own base URL." },
+
+    { "key": "e2b", "label": "E2B", "group": "sandbox", "base_url": "https://api.e2b.dev", "env": "E2B_API_KEY", "docs": "https://console.e2b.dev/", "wired": true },
+    { "key": "daytona", "label": "Daytona", "group": "sandbox", "base_url": null, "env": "DAYTONA_API_KEY", "docs": "https://app.daytona.io/", "wired": false, "note": "Bring your own base URL." },
+
+    { "key": "pageindex", "label": "PageIndex", "group": "doc", "base_url": "https://api.pageindex.ai", "env": "PAGEINDEX_API_KEY", "docs": "https://developer.pageindex.ai/api-keys", "wired": true },
+    { "key": "nutrient", "label": "Nutrient", "group": "doc", "base_url": "https://api.nutrient.io", "env": "NUTRIENT_API_KEY", "docs": "https://dashboard.nutrient.io/", "wired": false },
+    { "key": "llamaparse", "label": "LlamaParse (LlamaIndex)", "group": "doc", "base_url": "https://api.cloud.llamaindex.ai", "env": "LLAMA_CLOUD_API_KEY", "docs": "https://cloud.llamaindex.ai/", "wired": false },
+    { "key": "parsebench", "label": "ParseBench", "group": "doc", "base_url": null, "env": "PARSEBENCH_API_KEY", "docs": "https://www.parsebench.ai/", "wired": false, "note": "Bring your own base URL." },
+
+    { "key": "clickhouse", "label": "ClickHouse", "group": "vector", "base_url": null, "env": "CLICKHOUSE_URL", "docs": "https://console.clickhouse.cloud/", "wired": false, "note": "Vector store; provide your instance URL." },
+    { "key": "faiss", "label": "FAISS (e_means)", "group": "vector", "base_url": null, "env": "", "docs": "https://github.com/facebookresearch/faiss/tree/main/contrib/e_means", "wired": false, "note": "Local library (in-process index), not a network service." },
+
+    { "key": "ideogram", "label": "Ideogram", "group": "image", "base_url": "https://api.ideogram.ai", "default_model": "V_2", "env": "IDEOGRAM_API_KEY", "docs": "https://ideogram.ai/", "wired": false },
+    { "key": "bfl", "label": "Black Forest Labs (FLUX)", "group": "image", "base_url": "https://api.bfl.ai", "default_model": "flux-pro-1.1", "env": "BFL_API_KEY", "docs": "https://dashboard.bfl.ai/", "wired": false },
+    { "key": "nebius_image", "label": "Nebius (image)", "group": "image", "base_url": "https://api.tokenfactory.nebius.com/v1/", "default_model": "", "env": "NEBIUS_API_KEY", "docs": "https://console.nebius.ai", "wired": false },
+
+    { "key": "spaitial", "label": "Spaitial", "group": "video", "base_url": null, "env": "SPAITIAL_API_KEY", "docs": "https://app.spaitial.ai/", "wired": false, "note": "World models; bring your own base URL." },
+    { "key": "cutbay", "label": "Cutbay", "group": "video", "base_url": null, "env": "CUTBAY_API_KEY", "docs": "https://app.cutbay.ai/", "wired": false, "note": "Bring your own base URL." },
+    { "key": "misterblocks", "label": "Misterblocks", "group": "video", "base_url": null, "env": "MISTERBLOCKS_API_KEY", "docs": "https://misterblocks.com/", "wired": false, "note": "Bring your own base URL." },
+    { "key": "treg", "label": "Treg", "group": "video", "base_url": null, "env": "TREG_API_KEY", "docs": "https://treg.to/app", "wired": false, "note": "Bring your own base URL." },
+    { "key": "wistia", "label": "Wistia", "group": "video", "base_url": "https://api.wistia.com", "env": "WISTIA_API_KEY", "docs": "https://wistia.com/", "wired": false },
+
+    { "key": "braintrust", "label": "Braintrust", "group": "observability", "base_url": "https://api.braintrust.dev", "env": "BRAINTRUST_API_KEY", "docs": "https://www.braintrust.dev/", "wired": true },
+    { "key": "langfuse", "label": "Langfuse", "group": "observability", "base_url": "https://cloud.langfuse.com", "env": "LANGFUSE_PUBLIC_KEY", "docs": "https://langfuse.com/", "wired": true },
+    { "key": "coreweave", "label": "CoreWeave Agent Lens", "group": "observability", "base_url": null, "env": "AGENTLENS_API_KEY", "docs": "https://forge.coreweave.com/wandb/home", "wired": true },
+    { "key": "inngest", "label": "Inngest", "group": "workflow", "base_url": "https://api.inngest.com", "env": "INNGEST_EVENT_KEY", "docs": "https://app.inngest.com/billing", "wired": false },
+
+    { "key": "flyio", "label": "Fly.io", "group": "deploy", "base_url": "https://api.machines.dev", "env": "FLY_API_TOKEN", "docs": "https://fly.io/dashboard/bazeed-shaik/billing", "wired": false },
+    { "key": "vercel", "label": "Vercel", "group": "deploy", "base_url": "https://api.vercel.com", "env": "VERCEL_TOKEN", "docs": "https://vercel.com/", "wired": false }
+  ]
+}

@@ -236,7 +236,8 @@ Both expose the identical HTTP surface (see §7) so the two front-ends are inter
 | `GET` | `/api/benchmark` | Return `goal`, `success_criteria`, `sample_data` |
 | `GET` | `/api/runs` | Return the newest-first run history + the regression baseline (`baseline_score`, `regression_window`, `regression_tolerance`) |
 | `GET` | `/api/leaderboard` | Return the run history aggregated **per model** (`runs`, `promoted`, `blocked`, `avg_score`, `best_score`, `promote_rate`), best score first |
-| `POST` | `/api/keys/check` | Validate keys live (the selected provider — OpenAI or Nebius — always; E2B by creating a sandbox; Braintrust by flushing a test span; Langfuse by `auth_check`; Agent Lens by presence; Tavily by a one-result search; PageIndex by listing documents; You.com by presence) |
+| `POST` | `/api/keys/check` | Validate keys live (the selected provider — OpenAI, Nebius, or any other OpenAI-compatible provider in the integration registry — plus E2B by creating a sandbox; Braintrust by flushing a test span; Langfuse by `auth_check`; Agent Lens by presence; Tavily by a one-result search; PageIndex by listing documents; You.com by presence) |
+| `GET` | `/api/integrations` | Return the integration registry (`integrations.json`): groups, every provider (`key`, `label`, `group`, `openai_compatible`, `base_url`, `default_model`, `env`, `docs`, `wired`), per-group counts, and the list of wired keys. Drives the console's provider picker. |
 | `POST` | `/api/pageindex/upload` | Upload a PDF to PageIndex Cloud (`POST /doc`) and return its document id |
 | `POST` | `/api/stt/token` | Mint a short-lived AssemblyAI streaming token (`GET https://streaming.assemblyai.com/v3/token`) so the voice key never rides in a client WebSocket URL |
 | `GET` | `/api/rag/bundles` | List the in-process RAG bundles (`id`, sources, chunk count, embedding model) |
@@ -433,8 +434,11 @@ to trust the model.**
   and add a `SecurityPolicy` rule; it is denied until a rule exists.
 - **Swap the model provider** → the Reasoning/Execution brains read the model from the request, and
   the request carries a `provider` + `base_url`, so any OpenAI-compatible endpoint can be dropped in.
-  **Nebius Token Factory** is already wired this way (`resolveLlm` / `resolve_llm` switches the key,
-  base URL and default model).
+  **Nebius Token Factory** and every other registry provider are wired this way: `resolveLlm` /
+  `resolve_llm` look the provider up in `integrations.json` (`integrations.ts` / `integrations.py`)
+  and swap the key, base URL and default model. Add a provider as a row in `integrations.json`
+  (byte-identical between the two runtimes) and it becomes selectable in the console — no code change.
+  A provider with `base_url: null` still works: the user supplies the endpoint in the Base URL field.
 - **Add a RAG extractor** → register it in `_EXTRACTORS` (Python) / the `.ext` switch in
   `extract_file` (Node) so `POST /api/rag/ingest` can parse a new file type. PDFs and raster images
   are routed explicitly so the optional OCR callable can be threaded through.

@@ -16,6 +16,7 @@ import { SURFACE_ID, buildRunMessages } from "./a2ui.js";
 export interface Keys {
   openaiApiKey: string;
   provider?: string;
+  providerApiKey?: string;
   baseUrl?: string;
   nebiusApiKey?: string;
   e2bApiKey?: string;

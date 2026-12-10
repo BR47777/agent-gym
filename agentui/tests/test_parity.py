@@ -17,9 +17,11 @@ if str(AGENTUI) not in sys.path:
 
 import agent_gym  # noqa: E402
 import agent_telemetry  # noqa: E402
+import integrations  # noqa: E402
 import run_history  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "golden.json"
+NODE = AGENTUI.parent / "agentui-node"
 
 with open(FIXTURES, "r", encoding="utf-8") as fh:
     GOLDEN = json.load(fh)
@@ -81,3 +83,32 @@ def test_run_history_metrics(tmp_path):
 
     assert run_history.metrics(path) == {"runs": 2, "promoted": 1, "blocked": 1,
                                          "avg_score": 0.9, "baseline_score": 1.0}
+
+
+def test_integrations_registry_is_mirrored():
+    """The integration registry must be byte-identical across both runtimes."""
+    py = (AGENTUI / "integrations.json").read_bytes()
+    node = (NODE / "integrations.json").read_bytes()
+    assert py == node, "agentui/integrations.json and agentui-node/integrations.json differ"
+
+
+def test_integrations_summary_shape():
+    summary = integrations.summary()
+    assert set(summary) == {"version", "groups", "providers", "counts", "wired"}
+    assert summary["version"]
+    keys = [p["key"] for p in summary["providers"]]
+    assert keys and len(keys) == len(set(keys)), "provider keys must be unique"
+    for group in summary["groups"]:
+        members = [p for p in summary["providers"] if p.get("group") == group["key"]]
+        assert summary["counts"][group["key"]] == len(members)
+
+
+def test_integrations_resolve_llm_providers():
+    for spec in integrations.llm_providers():
+        resolved = integrations.resolve(spec["key"])
+        assert resolved["key"] == spec["key"]
+        assert resolved["openai_compatible"] is True
+    # An unknown key falls back to an OpenAI-shaped spec so a one-off endpoint works.
+    fallback = integrations.resolve("totally-unknown")
+    assert fallback["openai_compatible"] is True
+    assert fallback["base_url"] == ""
