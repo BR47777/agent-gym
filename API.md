@@ -289,6 +289,77 @@ engine plus provider wiring for the **YuE** open music-generation model.
 
 ---
 
+## Durable Agent Runtime
+
+Tag `runtime`. A native durability layer (no external orchestrator) built on the tenant-scoped
+JSONL store — **credential vault** (B-3.1), **durable task queue + scheduler + checkpoint/resume**
+(B-3.2/3.3/3.4) and **budget governor** (B-2.5). Mirrored byte-for-byte across both runtimes.
+
+### Credential vault (B-3.1)
+
+| Method | Path | operationId | Purpose |
+|---|---|---|---|
+| `POST` | `/api/vault/put` | `vaultPut` | Encrypt a provider key at rest; only the name comes back |
+| `GET` | `/api/vault/list` | `vaultList` | The credential names on file — **never** the values |
+| `POST` | `/api/vault/delete` | `vaultDelete` | Remove a credential |
+
+**`POST /api/vault/put`** — body `{name, value}` → `{ok: true, name}`. Values are encrypted with an
+HMAC-SHA256 keyset derived from `BAZAI_VAULT_KEY` (`token = bzv1:nonce:ciphertext:tag`) and never
+returned. `GET /api/vault/list` → `{ok: true, names: [...], count}`. `POST /api/vault/delete` — body
+`{name}` → `{ok: true, deleted: bool}`. When no master key is configured the endpoints return **503**.
+
+### Durable task queue (B-3.2/3.3/3.4)
+
+All task routes resolve the caller to a **tenant** (see [Authentication](#authentication)); a missing
+tenant is a **400**. Records live in `tasks.jsonl` (override `BAZAI_TASKS_FILE`).
+
+| Method | Path | operationId | Purpose |
+|---|---|---|---|
+| `POST` | `/api/tasks` | `createTask` | Enqueue a task for the caller's tenant |
+| `GET` | `/api/tasks?state=` | `listTasks` | List the tenant's tasks, optionally by state |
+| `GET` | `/api/tasks/{task_id}` | `getTask` | Fetch one task (**404** when missing) |
+| `POST` | `/api/tasks/{task_id}/resume` | `resumeTask` | Resume an interrupted/paused task from its checkpoint |
+| `POST` | `/api/events` | `receiveEvent` | Webhook trigger — enqueue idempotently on `payload.id` |
+
+**`POST /api/tasks`** — body `TaskCreateRequest`:
+`{agent (required), goal (required), trigger?="webhook", priority?="medium", policy?, budget?}` →
+`{ok: true, task}`. **`POST /api/events`** — body `{agent, goal, payload?}`; `payload.id` doubles as the
+**idempotency key** so a redelivered webhook returns the original task instead of a duplicate.
+
+**Task record** — `schema` · `id` · `tenant` · `agent` · `trigger` (`scheduled`/`webhook`/`agent`/
+`human`) · `goal` · `state` · `checkpoint` · `attempts` · `priority` (`low`/`medium`/`high`) · `policy`
+(`{max_attempts, backoff_s}`) · `budget` · `events[]` (each `{ts, state, actor, reason?}`) · `gate` ·
+`approval` · `idempotency_key` · `lease_expires_at` · `fencing_token` · `next_run_at` · `created_at` ·
+`updated_at`.
+
+**State machine** — `queued → claimed → running → done | paused | failed → retry → dead_letter`.
+Every transition appends to `events` with actor + ts. Invariants: a task cannot reach `done` without a
+non-null `gate` (**I3**); retries stop at `max_attempts` and move to `dead_letter`; a **stale fencing
+token** is rejected; an expired **lease** is reclaimed by the scheduler.
+
+**Scheduler** — one heartbeat per runtime (Python `asyncio` task; Node `setInterval`, 5 s) sweeps due
+tasks and recovers abandoned leases. All trigger types funnel into the one queue.
+
+### Budget governor (B-2.5)
+
+| Method | Path | operationId | Purpose |
+|---|---|---|---|
+| `GET` | `/api/governor/meta` | `getGovernorMeta` | Limits, degrade ratio, prices, scopes |
+| `POST` | `/api/governor/limits` | `resolveGovernorLimits` | Resolve + tighten limits (agent can only tighten) |
+| `POST` | `/api/governor/check` | `checkGovernorBudget` | Budget gateway: `allow` / `degrade` / `pause` |
+| `POST` | `/api/governor/accrue` | `accrueGovernorUsage` | Add one call's tokens/cost/duration/retries |
+
+**`POST /api/governor/limits`** — body `{limits?, requested?}` → `{ok, limits, clamped}`. `requested`
+is clamped **down** to the platform limits, so an agent can never raise a cap. **`POST
+/api/governor/check`** — body `{usage?, limits?}` → `{ok, action, breaches, ratios, remaining}` where
+`action` is `allow` (below the degrade ratio), `degrade` (≥ `0.8` of a limit) or `pause` (at/over a
+limit). **`POST /api/governor/accrue`** — body `{usage?, delta?}` → `{ok, usage}`.
+
+Limits: `max_tokens` · `max_api_spend_usd` · `max_duration_s` · `max_retries`, at
+`tenant`/`agent`/`workflow` scope.
+
+---
+
 ## Wallet / Payment Trust Fabric
 
 Tag `wallet`.

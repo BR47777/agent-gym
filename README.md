@@ -15,6 +15,7 @@ Both run the **same** nine brains, carry the **same** state, and expose the **sa
 > **[API.md](API.md)** (the full endpoint reference) ·
 > **[DEVELOPMENT.md](DEVELOPMENT.md)** (run, test, extend and update the app) ·
 > **[AGENT-PARADISE.md](AGENT-PARADISE.md)** (architecture + invariants) ·
+> **[ENGINEERING.md](ENGINEERING.md)** (multi-agent engineering execution addendum) ·
 > **[SKILL.md](SKILL.md)** (the skill/capability inventory).
 
 ---
@@ -79,6 +80,12 @@ Agent Gym/
 ├── AGENT-PARADISE.md       ← architecture, phases and invariants
 ├── SKILL.md                ← brain skills + integration skills
 ├── BACKLOG.md              ← implementation-ready backlog
+├── ENGINEERING.md          ← multi-agent engineering execution addendum (contract-first, gates)
+├── COMPONENT_OWNERSHIP.md  ← workstream → file ownership map (the ownership gate)
+├── DEPENDENCY_MAP.md       ← sequencing rules + workstream dependency graph
+├── TEST_STRATEGY.md        ← nine test levels + mutation catalogue
+├── INTEGRATION_REPORT.md   ← per-release integration gate report
+├── DECISIONS.md            ← architecture decision record (ADR) log
 ├── .env.example            ← optional runtime config (PORT, HOST, AGENT_GYM_*_FILE)
 ├── .gitignore              ← ignores caches, node_modules, .env, runs.json
 ├── .github/workflows/ci.yml ← CI: python (pytest) · node (typecheck + test) · web (A2UI build)
@@ -89,6 +96,7 @@ Agent Gym/
 │       golden.json · a2ui_golden.json · telemetry_golden.json
 │       voice_golden.json · music_golden.json · discovery_golden.json
 │       store_golden.json · tenant_golden.json
+│       vault_golden.json · governor_golden.json · tasks_golden.json
 ├── agentui/                ← Python implementation
 │   ├── agent_gym.py        #   nine brains + Google ADK agent tree
 │   ├── agent_telemetry.py  #   Bazai ⇄ CoreWeave Agent Lens + promotion gate
@@ -106,13 +114,16 @@ Agent Gym/
 │   ├── telemetry_engine.py #   AI Systems Observability: four bounds + bottleneck classifier
 │   ├── voice_engine.py     #   Voice Intelligence: evaluation · benchmark · consent registry · capture · annotation
 │   ├── music_engine.py     #   Music Studio: deterministic song planner + generation queue + take evaluation (YuE wiring)
+│   ├── vault.py            #   Durable runtime: encrypted credential vault (B-3.1)
+│   ├── task_queue.py       #   Durable runtime: crash-safe task queue + leases + fencing + checkpoints (B-3.2/3.3/3.4)
+│   ├── resource_governor.py #  Durable runtime: budget governor + model allowlists + limits gateway (B-2.5)
 │   ├── integrations.py     #   Integration registry loader (groups / providers / wired keys)
 │   ├── discovery.py        #   Renders the agent-friendly discovery surfaces from discovery.json
 │   ├── discovery.json      #   SINGLE SOURCE OF TRUTH for the discovery surfaces (mirrored byte-identical)
 │   ├── discovery/          #   Text templates (llms.txt · auth.md · robots.txt · security.txt)
 │   ├── app.py              #   FastAPI server (:8000) + SSE + access log + REST + POST /mcp + discovery surfaces
 │   ├── web/                #   React A2UI renderer (esbuild bundle → static/a2ui-surface.js)
-│   ├── tests/              #   pytest suites (parity, ADK pipeline, A2UI, RAG, OCR, models, vision, wallet, store, identity, tenant, security, decisions, telemetry, voice, music)
+│   ├── tests/              #   pytest suites (parity, ADK pipeline, A2UI, RAG, OCR, models, vision, wallet, store, identity, tenant, security, decisions, telemetry, voice, music, vault, resources, tasks)
 │   ├── requirements.txt
 │   └── static/             #   landing.html · index.html (console) · rag.html · vision.html · wallet.html · security.html · decisions.html · observability.html · voice.html · music.html · module-chat.js · a2ui-surface.*
 ├── agentui-node/           ← Node/TypeScript implementation
@@ -132,6 +143,9 @@ Agent Gym/
 │   ├── src/telemetry_engine.ts #  AI Systems Observability engine (Node twin)
 │   ├── src/voice_engine.ts #   Voice Intelligence engine (Node twin)
 │   ├── src/music_engine.ts #   Music Studio engine (Node twin)
+│   ├── src/vault.ts        #   Durable runtime: encrypted credential vault (Node twin, B-3.1)
+│   ├── src/task_queue.ts   #   Durable runtime: crash-safe task queue (Node twin, B-3.2/3.3/3.4)
+│   ├── src/resource_governor.ts # Durable runtime: budget governor (Node twin, B-2.5)
 │   ├── src/integrations.ts #   Integration registry loader (Node twin)
 │   ├── src/discovery.ts    #   Discovery surface renderer (Node twin)
 │   ├── discovery.json      #   byte-identical copy of agentui/discovery.json
@@ -150,6 +164,9 @@ Agent Gym/
 │   ├── test/telemetry.test.ts # node:test observability suite
 │   ├── test/voice.test.ts  #   node:test voice-intelligence suite
 │   ├── test/music.test.ts  #   node:test music-studio suite
+│   ├── test/vault.test.ts  #   node:test credential-vault suite (B-3.1)
+│   ├── test/resources.test.ts # node:test budget-governor suite (B-2.5)
+│   ├── test/tasks.test.ts  #   node:test durable-task-queue suite (B-3.2/3.3/3.4)
 │   ├── static/             #   byte-identical copy of agentui/static/
 │   ├── package.json
 │   └── tsconfig.json
@@ -358,6 +375,11 @@ Both apps expose the same surface:
 | `POST` | `/api/music/generate` | Plan and enqueue a generation job |
 | `GET` | `/api/music/jobs` · `POST /api/music/jobs/{id}/advance` | List the generation queue · advance a job one stage (optionally attaching an audio URL) |
 | `POST` | `/api/music/evaluate` | Score a rendered take across the five music dimensions |
+| `POST`/`GET`/`POST` | `/api/vault/put` · `/api/vault/list` · `/api/vault/delete` | **Credential vault** — encrypt a provider key at rest · list the names (**never** the values) · delete a credential (B-3.1) |
+| `POST`/`GET` | `/api/tasks` | **Durable task queue** — enqueue a task for the caller's tenant (idempotent) · list the tenant's tasks (`?state=`) (B-3.2) |
+| `GET`/`POST` | `/api/tasks/{id}` · `/api/tasks/{id}/resume` | Fetch one task · resume an interrupted/paused task from its last checkpoint (B-3.4) |
+| `POST` | `/api/events` | **Webhook trigger** — enqueue a task idempotently on `payload.id` (B-3.3) |
+| `GET`/`POST` | `/api/governor/meta` · `/api/governor/limits` · `/api/governor/check` · `/api/governor/accrue` | **Budget governor** — describe limits/prices · resolve + tighten limits · allow/degrade/pause gateway · accrue usage (B-2.5) |
 | `GET` | `/openapi.json` · `/llms.txt` · `/auth.md` · `/robots.txt` · `/api/discovery` | **Discovery surfaces** — OpenAPI 3.1 spec · LLM-oriented index · how agents authenticate · crawler policy · JSON index of every surface |
 | `GET` | `/.well-known/ai-catalog.json` · `/.well-known/agent-card.json` · `/.well-known/mcp.json` | **Find/Use me** — machine-readable catalog · A2A agent card · MCP server manifest |
 | `GET` | `/.well-known/oauth-authorization-server` · `/.well-known/oauth-protected-resource` · `/.well-known/security.txt` | **Trust me** — OAuth 2.0 AS metadata (RFC 8414) · protected-resource metadata (RFC 9728) · vulnerability reporting (RFC 9116) |
@@ -545,6 +567,39 @@ plans a song deterministically (genre, key, tempo, structure, lyrics + a provide
 with a local engine plus provider wiring. State lives in `music_store.json` (override
 `AGENT_GYM_MUSIC_FILE`).
 
+### Durable Agent Runtime (Phase 3)
+
+Long-running agents must survive crashes without losing work, credentials, budget or execution
+state. Rather than bolt on an external orchestrator (Temporal/Inngest), this is a **native**
+durability layer built on the existing tenant-scoped store — swappable later behind the same
+interfaces. Three engines, mirrored byte-for-byte across both runtimes:
+
+- **Encrypted credential vault** (`agentui/vault.py` ⇄ `agentui-node/src/vault.ts`, B-3.1) — provider
+  API keys are encrypted at rest with an HMAC-SHA256 keyset derived from `BAZAI_VAULT_KEY`
+  (`token = bzv1:nonce:ciphertext:tag`, deterministic given a nonce so the golden fixture is exact).
+  `GET /api/vault/list` returns **names only** — a value is *never* sent to the browser or written to
+  a prompt. Bump `BAZAI_VAULT_KEY` to rotate; the vault lives in `vault.json` (override
+  `BAZAI_VAULT_FILE`).
+- **Durable task queue** (`agentui/task_queue.py` ⇄ `agentui-node/src/task_queue.ts`, B-3.2/3.3/3.4) —
+  an append-only JSONL ledger (`tasks.jsonl`, override `BAZAI_TASKS_FILE`) folded last-write-wins,
+  scoped to the caller's tenant. It pairs **five durability primitives**: **idempotency keys** (a
+  redelivered webhook cannot duplicate a side effect), **task leases** (`lease_expires_at`, reclaimed
+  by the scheduler), **fencing tokens** (bumped on every claim; a stale worker is rejected), **state
+  checkpoints** (the last completed brain step) + **resume**, and **invariant I3** (a task cannot
+  reach `done` without a non-null `gate`). State machine: `queued → claimed → running → done |
+  paused | failed → retry → dead_letter`; every transition appends to `events` with actor + ts.
+- **Budget governor / model gateway** (`agentui/resource_governor.py` ⇄
+  `agentui-node/src/resource_governor.ts`, B-2.5) — centralised limits (`max_tokens`,
+  `max_api_spend_usd`, `max_duration_s`, `max_retries`), a price table and cost estimation. `check`
+  returns `allow` / `degrade` (past 80% of a limit) / `pause` (at or over a limit), and `tighten`
+  guarantees an **agent can only ever make limits stricter** — it can never raise a platform cap.
+
+Every trigger type (scheduled, webhook, agent, human) funnels into the **one** queue. One scheduler
+heartbeat runs per runtime — an `asyncio` task on Python, a `setInterval` on Node (5 s) — claiming
+due tasks and recovering abandoned leases; the work is idempotent, so a crash mid-run simply resumes
+from the last checkpoint on restart. Both are covered by `vault_golden.json` · `governor_golden.json`
+· `tasks_golden.json` and the `test_vault` · `test_resources` · `test_tasks` suites (Python ⇄ Node).
+
 ---
 
 ## Tracing & evaluation
@@ -594,7 +649,9 @@ read from `.env`; the file only carries operational settings such as `PORT`, `HO
 `AGENT_GYM_RUNS_FILE`, `AGENT_GYM_MODELS_FILE`, `AGENT_GYM_VOICE_FILE` and `AGENT_GYM_MUSIC_FILE`.
 The cross-cutting foundations add `AGENT_GYM_STORE_ROOT` (the tenant-scoped JSONL store root, default
 `store`) and `AGENT_GYM_ALLOW_BODY_ACTOR` (set to `1` to accept a dev-only `body.actor` identity —
-off by default).
+off by default). The durable runtime adds `BAZAI_VAULT_KEY` (the master key that encrypts provider
+credentials at rest — the one secret the *server* reads from `.env`, never a prompt), `BAZAI_VAULT_FILE`
+(default `vault.json`) and `BAZAI_TASKS_FILE` (default `tasks.jsonl`).
 Each request is written to the console as a one-line access log
 (`[agentui] GET /api/runs -> 200 (3 ms)`), and `GET /api/health` returns a small liveness payload
 (service, runtime, version, uptime, run count, baseline) usable as a readiness probe.
@@ -627,10 +684,10 @@ engines, governance signals, promotion gate and discovery surfaces can't silentl
 
 ```powershell
 cd agentui
-py -m pytest tests -q            # 267 tests (pytest)
+py -m pytest tests -q            # 310 tests (pytest)
 cd ..\agentui-node
 pnpm run typecheck               # tsc --noEmit
-pnpm test                        # 243 tests (node:test)
+pnpm test                        # 285 tests (node:test)
 ```
 
 Coverage: `code_evaluate` on clean/fabricated/partial states, `governance_signals` for promote,
@@ -656,7 +713,12 @@ sessions and the annotation pipeline), the **music engine** (deterministic plann
 payloads, the job queue and take evaluation), the **tenant-scoped store** (atomic concurrent append,
 last-write-wins fold, tombstones, golden cosine/query-vector, and cross-tenant denial), the **actor
 identity** resolver (token, agent headers, key-gated body actor, 400/401), **tenant isolation**
-(overlapping ids, no existence leak, `decision:"deny"` audit), and the **discovery stack**
+(overlapping ids, no existence leak, `decision:"deny"` audit), the **durable runtime** (the
+credential vault's deterministic encrypt/decrypt + tamper/wrong-key rejection + at-rest storage, the
+budget governor's price/estimate/limits/tighten/check/accrue path, and the task queue's
+happy-path/retry-to-dead-letter/approval-pause-resume scenarios, gate + fencing-token +
+illegal-transition rejections, idempotency, priority-ordered claiming, lease reclaim, restart +
+resume, and tenant isolation), and the **discovery stack**
 (byte-identical registry +
 text templates, every JSON/text surface against the golden document, the interface/route accounting,
 and the MCP JSON-RPC envelope).

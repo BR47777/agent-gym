@@ -4,6 +4,7 @@ Keys are provided by the user in the browser and are used per-request only;
 nothing is written to disk except the run history (the promotion-gate outcome
 of each evaluation, used as the regression baseline).
 """
+import asyncio
 import gzip
 import json
 import re
@@ -23,6 +24,7 @@ import envfile
 envfile.load_env()  # load .env before run_history reads AGENT_GYM_RUNS_FILE
 
 import agent_gym  # noqa: E402
+import agent_telemetry  # noqa: E402
 import a2ui_ui  # noqa: E402
 import decision_engine  # noqa: E402
 import discovery  # noqa: E402
@@ -31,9 +33,12 @@ import model_registry  # noqa: E402
 import music_engine  # noqa: E402
 import ocr_engine  # noqa: E402
 import rag_engine  # noqa: E402
+import resource_governor  # noqa: E402
 import run_history  # noqa: E402
 import security_gateway  # noqa: E402
+import task_queue  # noqa: E402
 import telemetry_engine  # noqa: E402
+import vault as vault_mod  # noqa: E402
 import vision_engine  # noqa: E402
 import voice_engine  # noqa: E402
 import wallet_engine  # noqa: E402
@@ -41,6 +46,7 @@ import wallet_engine  # noqa: E402
 SERVICE_NAME = "bazai-agent-paradise"
 SERVICE_VERSION = "1.7.0"
 _START = time.time()
+TASKS_TICK_S = 5.0  # durable-task scheduler heartbeat: seconds between sweeps (B-3.3)
 
 # Nebius Token Factory is OpenAI-compatible; the provider selectbox in the UI
 # switches the base URL + which key is used for the run.
@@ -77,10 +83,24 @@ def resolve_llm(provider: str, openai_key: str, nebius_key: str,
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Log startup, then a graceful shutdown when the process stops."""
+    """Log startup, run the durable-task scheduler, then shut down gracefully."""
     print(f"[agentui] {SERVICE_NAME} v{SERVICE_VERSION} (python) listening", flush=True)
-    yield
-    print("[agentui] graceful shutdown complete", flush=True)
+    ticker = asyncio.create_task(_scheduler_loop())
+    try:
+        yield
+    finally:
+        ticker.cancel()
+        print("[agentui] graceful shutdown complete", flush=True)
+
+
+async def _scheduler_loop() -> None:
+    """One tick loop per runtime: claim due tasks and recover abandoned leases (B-3.3)."""
+    while True:
+        await asyncio.sleep(TASKS_TICK_S)
+        try:
+            task_queue.sweep()
+        except Exception as exc:  # noqa: BLE001 - the heartbeat must never crash the server
+            print(f"[agentui] scheduler tick failed: {exc}", flush=True)
 
 
 # The agent-facing `/openapi.json` is served from the discovery registry (see
@@ -711,6 +731,165 @@ def music_generate(req: MusicRequest):
 def music_job_advance(job_id: str, req: MusicAdvance):
     """Advance a generation job one stage (optionally attaching an audio URL)."""
     return music_engine.advance(job_id, req.model_dump())
+
+
+# --------------------------------------------------------------------------- #
+# Durable runtime — credential vault · task queue · budget governor (Phase 3)  #
+# --------------------------------------------------------------------------- #
+class VaultPut(BaseModel):
+    """A named provider credential to encrypt at rest."""
+
+    name: str
+    value: str
+
+
+class VaultDelete(BaseModel):
+    """The credential name to remove."""
+
+    name: str
+
+
+class TaskCreate(BaseModel):
+    """A durable task to enqueue for the caller's tenant."""
+
+    agent: str
+    goal: str
+    trigger: Optional[str] = "webhook"
+    priority: Optional[str] = "medium"
+    policy: Optional[dict] = None
+    budget: Optional[dict] = None
+
+
+class TaskEvent(BaseModel):
+    """A webhook trigger; `payload.id` doubles as the idempotency key."""
+
+    agent: str
+    goal: str
+    payload: Optional[dict] = None
+
+
+class GovernorLimits(BaseModel):
+    """Platform limits plus an optional agent request to clamp against them."""
+
+    limits: Optional[dict] = None
+    requested: Optional[dict] = None
+
+
+class GovernorUsage(BaseModel):
+    """A usage/limits snapshot for the budget gateway, or a delta to accrue."""
+
+    usage: Optional[dict] = None
+    limits: Optional[dict] = None
+    delta: Optional[dict] = None
+
+
+def _vault() -> "vault_mod.Vault":
+    """Open the encrypted vault, or 503 when no master key is configured (B-3.1)."""
+    try:
+        return vault_mod.Vault()
+    except vault_mod.VaultError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+
+
+def _tasks(request: Request) -> "task_queue.TaskQueue":
+    """A durable task queue scoped to the resolved actor's tenant (B-3.2)."""
+    return task_queue.TaskQueue.for_actor(_actor(request))
+
+
+def _task_call(fn, *args, **kwargs):
+    """Run a task-queue call, mapping TaskError to a 400."""
+    try:
+        return fn(*args, **kwargs)
+    except task_queue.TaskError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+@app.post("/api/vault/put")
+def vault_put(req: VaultPut):
+    """Encrypt a provider key at rest; only the name comes back."""
+    return {"ok": True, **_vault().put(req.name, req.value)}
+
+
+@app.get("/api/vault/list")
+def vault_list():
+    """The credential names on file — never the values."""
+    names = _vault().list()
+    return {"ok": True, "names": names, "count": len(names)}
+
+
+@app.post("/api/vault/delete")
+def vault_delete(req: VaultDelete):
+    """Remove a credential from the vault."""
+    return {"ok": True, **_vault().delete(req.name)}
+
+
+@app.post("/api/tasks")
+def task_create(req: TaskCreate, request: Request):
+    """Enqueue a durable task for the caller's tenant."""
+    queue = _tasks(request)
+    task = _task_call(queue.enqueue, req.agent, req.goal, trigger=req.trigger,
+                      priority=req.priority, policy=req.policy, budget=req.budget)
+    return {"ok": True, "task": task}
+
+
+@app.get("/api/tasks")
+def task_list(request: Request, state: Optional[str] = None):
+    """List the tenant's tasks, optionally filtered by state."""
+    rows = _tasks(request).list(state=state)
+    return {"ok": True, "tasks": rows, "count": len(rows)}
+
+
+@app.get("/api/tasks/{task_id}")
+def task_get(task_id: str, request: Request):
+    """Fetch one task."""
+    task = _tasks(request).get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="task not found")
+    return {"ok": True, "task": task}
+
+
+@app.post("/api/tasks/{task_id}/resume")
+def task_resume(task_id: str, request: Request):
+    """Resume an interrupted or paused task from its last checkpoint (B-3.4)."""
+    queue = _tasks(request)
+    if queue.get(task_id) is None:
+        raise HTTPException(status_code=404, detail="task not found")
+    return {"ok": True, "task": _task_call(queue.resume, task_id)}
+
+
+@app.post("/api/events")
+def events(req: TaskEvent, request: Request):
+    """Webhook trigger: enqueue a task (idempotent on `payload.id`)."""
+    queue = _tasks(request)
+    payload = req.payload or {}
+    task = _task_call(queue.enqueue, req.agent, req.goal, trigger="webhook",
+                      idempotency_key=payload.get("id"))
+    return {"ok": True, "task": task}
+
+
+@app.get("/api/governor/meta")
+def governor_meta():
+    """Describe the budget governor: limits, degrade threshold, prices (B-2.5)."""
+    return {"ok": True, **resource_governor.meta()}
+
+
+@app.post("/api/governor/limits")
+def governor_limits(req: GovernorLimits):
+    """Resolve + tighten limits. An agent can only ever make them stricter."""
+    effective = resource_governor.resolve_limits(req.limits)
+    return {"ok": True, **resource_governor.tighten(effective, req.requested)}
+
+
+@app.post("/api/governor/check")
+def governor_check(req: GovernorUsage):
+    """Budget gateway: allow / degrade / pause for the given usage."""
+    return {"ok": True, **resource_governor.check(req.usage, req.limits)}
+
+
+@app.post("/api/governor/accrue")
+def governor_accrue(req: GovernorUsage):
+    """Accumulate one call's tokens/cost/duration/retries onto the usage counters."""
+    return {"ok": True, "usage": resource_governor.accrue(req.usage, req.delta)}
 
 
 @app.get("/api/health")
@@ -1482,7 +1661,6 @@ def run(keys: Keys):
         lens = None
         if (keys.agentlens_api_key or "").strip():
             try:
-                import agent_telemetry
                 lens = agent_telemetry.init_agent_lens(
                     keys.agentlens_api_key.strip(),
                     entity=(keys.agentlens_entity or "").strip(),

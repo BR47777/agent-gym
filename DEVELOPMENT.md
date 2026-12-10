@@ -132,6 +132,8 @@ Agent Gym/
 ├── tests/fixtures/             ← shared golden fixtures (Python ⇄ Node parity)
 │     golden.json · a2ui_golden.json · telemetry_golden.json
 │     voice_golden.json · music_golden.json · discovery_golden.json
+│     store_golden.json · tenant_golden.json
+│     vault_golden.json · governor_golden.json · tasks_golden.json
 ├── agentui/                    ← Python runtime
 │   ├── app.py                  #   FastAPI server (:8000): pages, REST, SSE, /mcp, discovery
 │   ├── discovery.py            #   renders the agent-friendly discovery surfaces from discovery.json
@@ -228,6 +230,9 @@ the **server only** — API keys are still browser-supplied per request and are 
 | `AGENT_GYM_MUSIC_FILE` | `music_store.json` | Music jobs / takes state. |
 | `AGENT_GYM_STORE_ROOT` | `store` | Root directory for the tenant-scoped record store (`<root>/<tenant>.<collection>.jsonl`). |
 | `AGENT_GYM_ALLOW_BODY_ACTOR` | unset | Set to `1` to let `resolve_actor` read the dev-only `body.actor` (otherwise ignored). |
+| `BAZAI_VAULT_KEY` | unset | **Master key** that encrypts provider credentials at rest. The one secret the *server* reads from `.env` (not a browser key). Unset ⇒ the vault endpoints return **503**. |
+| `BAZAI_VAULT_FILE` | `vault.json` | Encrypted credential-vault file. |
+| `BAZAI_TASKS_FILE` | `tasks.jsonl` | Durable task-queue ledger (append-only JSONL). |
 
 Each request is written as a one-line access log, e.g.
 `[agentui] GET /api/runs -> 200 (3 ms)`. `GET /api/health` is a readiness probe.

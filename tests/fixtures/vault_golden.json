@@ -1,0 +1,22 @@
+{
+  "scheme": "bzv1",
+  "master": "bazai-test-master",
+  "wrong_master": "other-master",
+  "cases": [
+    {
+      "plaintext": "sk-live-ABC123",
+      "nonce_hex": "000102030405060708090a0b",
+      "token": "bzv1:AAECAwQFBgcICQoL:39zQ/77Cokv1xY3xo6c=:4gshn7kSo4nnmVmCAYKWVwfewJLBZ+P/4YlzzwOrLgE="
+    },
+    {
+      "plaintext": "",
+      "nonce_hex": "ffffffffffffffffffffffff",
+      "token": "bzv1:////////////////::u08arcsr7VfdEUmJVtK4I8SxEKfHV0LmOV5Fr5FP4Yc="
+    },
+    {
+      "plaintext": "unicode-Ünïcödé-🔑",
+      "nonce_hex": "00112233445566778899aabb",
+      "token": "bzv1:ABEiM0RVZneImaq7:ECosLjF+rDSfYCO3mz3oIXgbXFSPJ91l:olJ+QUb743lEgNVbj1whg49v2QWx9hxmofVytXhgcL0="
+    }
+  ]
+}

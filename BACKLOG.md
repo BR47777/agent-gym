@@ -271,6 +271,10 @@ manifest each produce a deny + audit event — this is the I2 test for the Contr
 
 ### B-2.5 — Resource governor
 
+> **Status:** **shipped** in both runtimes — `resource_governor.py` ⇄ `resource_governor.ts` with
+> `governor_golden.json`; `test_resources.py` ⇄ `resources.test.ts`; live at `GET /api/governor/meta`
+> and `POST /api/governor/{limits,check,accrue}`.
+
 | | |
 |---|---|
 | **Create (py)** | `agentui/resource_governor.py` |
@@ -297,6 +301,13 @@ pauses + raises an approval request; counters survive a restart (stored in the d
 ## Phase 3 — Durable execution
 
 **Success criterion:** interrupted tasks resume correctly.
+
+> **Status:** **shipped** in both runtimes. `vault.py` ⇄ `vault.ts` (`vault_golden.json`),
+> `task_queue.py` ⇄ `task_queue.ts` (`tasks_golden.json`), with `test_vault` · `test_tasks` ⇄
+> `vault.test.ts` · `tasks.test.ts`. Routes are live (`/api/vault/*`, `/api/tasks*`, `/api/events`)
+> and each runtime runs a scheduler heartbeat (Python `asyncio` task; Node `setInterval`) that claims
+> due tasks and reclaims expired leases. Built **natively** on the tenant-scoped store — no external
+> orchestrator (Temporal/Inngest) — so the queue can be swapped later behind the same interface.
 
 ### B-3.1 — Encrypted credential vault (prerequisite)
 
@@ -377,6 +388,23 @@ of restarting.
 from its checkpoint; no duplicated side effects.
 
 **Phase 3 acceptance.** Interrupted tasks resume correctly; the vault holds keys server-side only.
+
+> **Architecture decision (addendum H).** Durable execution is built **into** the existing runtime on
+> the tenant-scoped store rather than on an external orchestration engine. **Temporal**/**Inngest**
+> are explicitly *not* adopted: they would duplicate the orchestration the nine-brain pipeline and the
+> task queue already own, and the addendum itself warns against overlapping orchestration engines. If
+> a managed engine is ever needed, the `TaskQueue` interface is the swap point. **LangGraph**/
+> **LangChain** keep their existing roles (agent graph / model+tool integrations) and are not
+> durability layers.
+>
+> **Benchmarking (addendum I, forward).** Repeatable scenarios to add to the suite: normal execution,
+> worker crash mid-run, process restart, model-API timeout, rate limiting, budget exhaustion,
+> credential failure, approval pause, recovery after prolonged interruption, and duplicate-execution
+> prevention — measured on recovery success rate, lost state, duplicate side effects, recovery
+> latency, cost of failed vs resumed executions, and human-intervention rate.
+>
+> **Deferred (addendum G).** Execution artifacts (durable generated files + version history linked to
+> execution ids) — to land on the same store once artifact storage is needed.
 
 ---
 

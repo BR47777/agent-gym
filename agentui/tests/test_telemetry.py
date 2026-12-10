@@ -89,3 +89,18 @@ def test_meta_shape():
     assert [m["key"] for m in info["bounds"]] == te.BOUNDS
     assert info["retrieval_latency_share"] == 0.5
     assert "success_low" in info["thresholds"]
+
+
+def test_app_binds_agent_telemetry_as_module_global():
+    """Regression: `app` must resolve `agent_telemetry` as a module global.
+
+    The run generator's nested `governance_event()` calls `agent_telemetry.*`.
+    A conditionally-executed `import agent_telemetry` *inside* that generator
+    made the name a function-local, so with no Agent Lens key the nested
+    function raised "cannot access free variable 'agent_telemetry'".
+    """
+    import app  # noqa: WPS433 (import inside test, by design)
+    import agent_telemetry
+
+    assert app.agent_telemetry is agent_telemetry
+

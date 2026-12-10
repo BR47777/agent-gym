@@ -1,0 +1,258 @@
+{
+  "vocab": {
+    "states": [
+      "queued",
+      "claimed",
+      "running",
+      "done",
+      "paused",
+      "failed",
+      "dead_letter"
+    ],
+    "triggers": [
+      "scheduled",
+      "webhook",
+      "agent",
+      "human"
+    ],
+    "priorities": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "default_policy": {
+      "max_attempts": 3,
+      "backoff_s": 30
+    },
+    "default_budget": {
+      "max_tokens": 20000
+    },
+    "lease_s": 300
+  },
+  "scenarios": [
+    {
+      "name": "happy_path",
+      "task_id": "task_a1",
+      "enqueue": {
+        "agent": "planner-01",
+        "goal": "Summarise incidents",
+        "trigger": "webhook",
+        "priority": "medium"
+      },
+      "ops": [
+        {
+          "op": "claim"
+        },
+        {
+          "op": "start"
+        },
+        {
+          "op": "checkpoint",
+          "checkpoint": {
+            "step": 1,
+            "done": [
+              "intent"
+            ]
+          }
+        },
+        {
+          "op": "checkpoint",
+          "checkpoint": {
+            "step": 2,
+            "done": [
+              "intent",
+              "planning"
+            ]
+          }
+        },
+        {
+          "op": "complete",
+          "gate": {
+            "decision": "promote",
+            "score": 0.91
+          }
+        }
+      ],
+      "expect": {
+        "state": "done",
+        "attempts": 0,
+        "fencing_token": 1,
+        "events": [
+          "queued",
+          "claimed",
+          "running",
+          "done"
+        ],
+        "checkpoint": {
+          "done": [
+            "intent",
+            "planning"
+          ],
+          "step": 2
+        },
+        "gate": {
+          "decision": "promote",
+          "score": 0.91
+        }
+      }
+    },
+    {
+      "name": "retry_to_dead_letter",
+      "task_id": "task_b2",
+      "enqueue": {
+        "agent": "planner-01",
+        "goal": "Flaky job",
+        "trigger": "scheduled",
+        "policy": {
+          "max_attempts": 2,
+          "backoff_s": 0
+        }
+      },
+      "ops": [
+        {
+          "op": "claim"
+        },
+        {
+          "op": "start"
+        },
+        {
+          "op": "fail",
+          "reason": "boom"
+        },
+        {
+          "op": "retry"
+        },
+        {
+          "op": "claim"
+        },
+        {
+          "op": "start"
+        },
+        {
+          "op": "fail",
+          "reason": "boom again"
+        }
+      ],
+      "expect": {
+        "state": "dead_letter",
+        "attempts": 2,
+        "fencing_token": 2,
+        "events": [
+          "queued",
+          "claimed",
+          "running",
+          "failed",
+          "queued",
+          "claimed",
+          "running",
+          "failed",
+          "dead_letter"
+        ],
+        "failure_reason": "boom again"
+      }
+    },
+    {
+      "name": "approval_pause_resume",
+      "task_id": "task_c3",
+      "enqueue": {
+        "agent": "ops-01",
+        "goal": "Deploy",
+        "trigger": "human"
+      },
+      "ops": [
+        {
+          "op": "claim"
+        },
+        {
+          "op": "start"
+        },
+        {
+          "op": "pause",
+          "reason": "needs approval"
+        },
+        {
+          "op": "resume"
+        }
+      ],
+      "expect": {
+        "state": "running",
+        "attempts": 0,
+        "fencing_token": 1,
+        "events": [
+          "queued",
+          "claimed",
+          "running",
+          "paused",
+          "running"
+        ]
+      }
+    }
+  ],
+  "rejections": [
+    {
+      "name": "done_requires_gate",
+      "ops": [
+        {
+          "op": "claim"
+        },
+        {
+          "op": "start"
+        },
+        {
+          "op": "complete",
+          "gate": null
+        }
+      ],
+      "error": "a gate decision is required before done"
+    },
+    {
+      "name": "illegal_transition",
+      "ops": [
+        {
+          "op": "start"
+        }
+      ],
+      "error": "illegal transition: queued -> running"
+    },
+    {
+      "name": "stale_fencing_token",
+      "ops": [
+        {
+          "op": "claim"
+        },
+        {
+          "op": "start",
+          "fencing_token": 0
+        }
+      ],
+      "error": "stale fencing token"
+    }
+  ],
+  "idempotency": {
+    "key": "evt-42",
+    "first_id": "task_i1",
+    "second_id": "task_i1",
+    "count": 1
+  },
+  "tick": {
+    "order": [
+      "task_high",
+      "task_med",
+      "task_low"
+    ],
+    "all_claimed": true
+  },
+  "lease": {
+    "reclaimed_then_claimed": [
+      "task_lease"
+    ],
+    "state": "claimed",
+    "fencing_token": 2,
+    "events": [
+      "queued",
+      "claimed",
+      "queued",
+      "claimed"
+    ]
+  }
+}

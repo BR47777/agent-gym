@@ -130,12 +130,16 @@ import {
 import * as voice from "./voice_engine.js";
 import * as music from "./music_engine.js";
 import * as discovery from "./discovery.js";
+import * as taskQueueMod from "./task_queue.js";
+import * as governor from "./resource_governor.js";
+import { Vault as CredentialVault, VaultError } from "./vault.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = path.resolve(__dirname, "..", "static");
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "127.0.0.1";
 const STARTED = Date.now();
+const TASKS_TICK_MS = 5000; // durable-task scheduler heartbeat: ms between sweeps (B-3.3)
 
 // Nebius Token Factory is OpenAI-compatible; the provider selectbox in the UI
 // swaps the API key + base URL instead of the SDK. Kept in sync with the
@@ -1191,6 +1195,28 @@ function actor(req: http.IncomingMessage): any {
   return resolveActor(req.headers);
 }
 
+/** Open the encrypted vault, or write a 503 when no master key is configured (B-3.1). */
+function openVault(res: http.ServerResponse): CredentialVault | null {
+  try {
+    return new CredentialVault();
+  } catch (e: any) {
+    sendJson(res, { detail: e instanceof VaultError ? e.message : errText(e) }, 503);
+    return null;
+  }
+}
+
+/** A durable task queue scoped to the resolved actor's tenant (B-3.2). */
+function taskQueue(req: http.IncomingMessage): taskQueueMod.TaskQueue {
+  return taskQueueMod.TaskQueue.forActor(actor(req));
+}
+
+/** Map a task/actor error to its status (TaskError/WalletError -> 4xx, else 500). */
+function sendTaskError(res: http.ServerResponse, e: any): void {
+  if (e instanceof taskQueueMod.TaskError) sendJson(res, { detail: e.message }, 400);
+  else if (e instanceof WalletError) sendJson(res, { detail: e.detail }, e.status);
+  else sendJson(res, { detail: errText(e) }, 500);
+}
+
 /**
  * Render one discovery surface (JSON or text) for the request's origin.
  *
@@ -1826,6 +1852,130 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // --- Durable runtime: vault · tasks · budget governor (Phase 3) -----------
+  if (req.method === "POST" && p === "/api/vault/put") {
+    // Encrypt a provider key at rest; only the name comes back.
+    const v = openVault(res);
+    if (v) {
+      const b = await readBody(req);
+      sendJson(res, { ok: true, ...v.put(b.name, b.value) });
+    }
+    return;
+  }
+  if (req.method === "GET" && p === "/api/vault/list") {
+    // The credential names on file — never the values.
+    const v = openVault(res);
+    if (v) {
+      const names = v.list();
+      sendJson(res, { ok: true, names, count: names.length });
+    }
+    return;
+  }
+  if (req.method === "POST" && p === "/api/vault/delete") {
+    // Remove a credential from the vault.
+    const v = openVault(res);
+    if (v) {
+      const b = await readBody(req);
+      sendJson(res, { ok: true, ...v.delete(b.name) });
+    }
+    return;
+  }
+  if (req.method === "POST" && p === "/api/tasks") {
+    // Enqueue a durable task for the caller's tenant.
+    const b = await readBody(req);
+    try {
+      const task = taskQueue(req).enqueue(b.agent, b.goal, {
+        trigger: b.trigger ?? "webhook",
+        priority: b.priority ?? "medium",
+        policy: b.policy,
+        budget: b.budget,
+      });
+      sendJson(res, { ok: true, task });
+    } catch (e) {
+      sendTaskError(res, e);
+    }
+    return;
+  }
+  if (req.method === "GET" && p === "/api/tasks") {
+    // List the tenant's tasks, optionally filtered by state.
+    try {
+      const rows = taskQueue(req).list({ state: url.searchParams.get("state") });
+      sendJson(res, { ok: true, tasks: rows, count: rows.length });
+    } catch (e) {
+      sendTaskError(res, e);
+    }
+    return;
+  }
+  const taskResumeMatch = p.match(/^\/api\/tasks\/([^/]+)\/resume$/);
+  if (req.method === "POST" && taskResumeMatch) {
+    // Resume an interrupted or paused task from its last checkpoint (B-3.4).
+    const id = decodeURIComponent(taskResumeMatch[1]);
+    try {
+      const q = taskQueue(req);
+      if (q.get(id) === null) {
+        sendJson(res, { detail: "task not found" }, 404);
+        return;
+      }
+      sendJson(res, { ok: true, task: q.resume(id) });
+    } catch (e) {
+      sendTaskError(res, e);
+    }
+    return;
+  }
+  const taskGetMatch = p.match(/^\/api\/tasks\/([^/]+)$/);
+  if (req.method === "GET" && taskGetMatch) {
+    // Fetch one task.
+    try {
+      const task = taskQueue(req).get(decodeURIComponent(taskGetMatch[1]));
+      if (task === null) {
+        sendJson(res, { detail: "task not found" }, 404);
+        return;
+      }
+      sendJson(res, { ok: true, task });
+    } catch (e) {
+      sendTaskError(res, e);
+    }
+    return;
+  }
+  if (req.method === "POST" && p === "/api/events") {
+    // Webhook trigger: enqueue a task (idempotent on `payload.id`).
+    const b = await readBody(req);
+    try {
+      const task = taskQueue(req).enqueue(b.agent, b.goal, {
+        trigger: "webhook",
+        idempotencyKey: (b.payload ?? {}).id,
+      });
+      sendJson(res, { ok: true, task });
+    } catch (e) {
+      sendTaskError(res, e);
+    }
+    return;
+  }
+  if (req.method === "GET" && p === "/api/governor/meta") {
+    // Describe the budget governor: limits, degrade threshold, prices (B-2.5).
+    sendJson(res, { ok: true, ...governor.meta() });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/governor/limits") {
+    // Resolve + tighten limits. An agent can only ever make them stricter.
+    const b = await readBody(req);
+    const effective = governor.resolveLimits(b.limits);
+    sendJson(res, { ok: true, ...governor.tighten(effective, b.requested) });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/governor/check") {
+    // Budget gateway: allow / degrade / pause for the given usage.
+    const b = await readBody(req);
+    sendJson(res, { ok: true, ...governor.check(b.usage, b.limits) });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/governor/accrue") {
+    // Accumulate one call's tokens/cost/duration/retries onto the usage counters.
+    const b = await readBody(req);
+    sendJson(res, { ok: true, usage: governor.accrue(b.usage, b.delta) });
+    return;
+  }
+
   res.writeHead(404);
   res.end("not found");
 });
@@ -1834,9 +1984,23 @@ server.listen(PORT, HOST, () => {
   console.log(`AgentUI (Node) v${SERVICE_VERSION} running at http://${HOST}:${PORT}/`);
 });
 
+// Durable-task scheduler heartbeat: claim due tasks and recover abandoned leases
+// once per tick, mirroring the Python asyncio loop (B-3.3). `unref()` keeps it
+// from holding the process open on its own.
+const schedulerTimer = setInterval(() => {
+  try {
+    taskQueueMod.sweep();
+  } catch (e) {
+    // The heartbeat must never crash the server.
+    console.error(`[agentui] scheduler tick failed: ${errText(e)}`);
+  }
+}, TASKS_TICK_MS);
+schedulerTimer.unref();
+
 // Graceful shutdown: stop accepting new connections, flush telemetry, then exit.
 function shutdown(signal: string): void {
   console.log(`[agentui] ${signal} received — shutting down (graceful)`);
+  clearInterval(schedulerTimer);
   server.close(() => {
     const done = () => process.exit(0);
     if (TELEMETRY) TELEMETRY.sdk.shutdown().catch(() => {}).finally(done);

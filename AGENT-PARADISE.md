@@ -37,6 +37,12 @@ baseline the roadmap is built on — nothing below is aspirational hand-waving.
   user supplies it. Same rule applies to every new subsystem here.
 - **Governance is foundational.** The `agent-session-governance` lifecycle (`RULES.md`,
   `DECISIONS.md`, `SESSION-STATE.md`) binds any long-running work.
+- **Engineering execution is contract-first.** Parallel work follows **[ENGINEERING.md](ENGINEERING.md)**
+  — the *multi-agent engineering execution addendum* to this blueprint: bounded ownership
+  ([COMPONENT_OWNERSHIP.md](COMPONENT_OWNERSHIP.md)), frozen contracts ([API.md](API.md)), isolated
+  worktrees, independent verification ([TEST_STRATEGY.md](TEST_STRATEGY.md)) and an integration gate
+  ([INTEGRATION_REPORT.md](INTEGRATION_REPORT.md)). It is *internal methodology*, not a customer
+  feature — see [DECISIONS.md](DECISIONS.md) ADR-008.
 - **Secrets never touch the browser.** Keys are per-request today; a durable runtime requires an
   **encrypted server-side vault** (§6) — never `localStorage`.
 

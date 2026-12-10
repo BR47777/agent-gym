@@ -1,0 +1,322 @@
+{
+  "default_limits": {
+    "max_tokens": 200000,
+    "max_api_spend_usd": 5.0,
+    "max_duration_s": 3600,
+    "max_retries": 3
+  },
+  "degrade_ratio": 0.8,
+  "actions": [
+    "allow",
+    "degrade",
+    "pause"
+  ],
+  "scopes": [
+    "tenant",
+    "agent",
+    "workflow"
+  ],
+  "prices": {
+    "gpt-4o-mini": {
+      "input": 0.15,
+      "output": 0.6
+    },
+    "gpt-4o": {
+      "input": 2.5,
+      "output": 10.0
+    },
+    "meta-llama/Llama-3.3-70B-Instruct": {
+      "input": 0.13,
+      "output": 0.4
+    },
+    "Qwen/Qwen3-30B-A3B-Instruct-2507": {
+      "input": 0.2,
+      "output": 0.6
+    }
+  },
+  "default_price": {
+    "input": 1.0,
+    "output": 3.0
+  },
+  "estimate_cases": [
+    {
+      "model": "gpt-4o-mini",
+      "input_tokens": 1000000,
+      "output_tokens": 1000000,
+      "cost": 0.75
+    },
+    {
+      "model": "gpt-4o",
+      "input_tokens": 1000,
+      "output_tokens": 2000,
+      "cost": 0.0225
+    },
+    {
+      "model": "unknown-model",
+      "input_tokens": 500000,
+      "output_tokens": 0,
+      "cost": 0.5
+    },
+    {
+      "model": null,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost": 0.0
+    }
+  ],
+  "tighten_cases": [
+    {
+      "limits": {
+        "max_tokens": 200000,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600,
+        "max_retries": 3
+      },
+      "requested": {
+        "max_tokens": 500000,
+        "max_retries": 1
+      },
+      "effective": {
+        "max_tokens": 200000,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600,
+        "max_retries": 1
+      },
+      "clamped": {
+        "max_tokens": 200000
+      }
+    },
+    {
+      "limits": {
+        "max_tokens": 200000,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600,
+        "max_retries": 3
+      },
+      "requested": {
+        "max_api_spend_usd": 1.0
+      },
+      "effective": {
+        "max_tokens": 200000,
+        "max_api_spend_usd": 1.0,
+        "max_duration_s": 3600,
+        "max_retries": 3
+      },
+      "clamped": {}
+    },
+    {
+      "limits": {
+        "max_tokens": 10000,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600,
+        "max_retries": 3
+      },
+      "requested": {
+        "max_tokens": 50000
+      },
+      "effective": {
+        "max_tokens": 10000,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600,
+        "max_retries": 3
+      },
+      "clamped": {
+        "max_tokens": 10000
+      }
+    },
+    {
+      "limits": {
+        "max_tokens": 200000,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600,
+        "max_retries": 3
+      },
+      "requested": {},
+      "effective": {
+        "max_tokens": 200000,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600,
+        "max_retries": 3
+      },
+      "clamped": {}
+    }
+  ],
+  "check_cases": [
+    {
+      "usage": {
+        "tokens": 0
+      },
+      "limits": {
+        "max_tokens": 200000,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600,
+        "max_retries": 3
+      },
+      "action": "allow",
+      "breaches": [],
+      "ratios": {
+        "max_tokens": 0.0,
+        "max_api_spend_usd": 0.0,
+        "max_duration_s": 0.0,
+        "max_retries": 0.0
+      },
+      "remaining": {
+        "max_tokens": 200000.0,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600.0,
+        "max_retries": 3.0
+      }
+    },
+    {
+      "usage": {
+        "tokens": 170000
+      },
+      "limits": {
+        "max_tokens": 200000,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600,
+        "max_retries": 3
+      },
+      "action": "degrade",
+      "breaches": [],
+      "ratios": {
+        "max_tokens": 0.85,
+        "max_api_spend_usd": 0.0,
+        "max_duration_s": 0.0,
+        "max_retries": 0.0
+      },
+      "remaining": {
+        "max_tokens": 30000.0,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600.0,
+        "max_retries": 3.0
+      }
+    },
+    {
+      "usage": {
+        "cost_usd": 5.0
+      },
+      "limits": {
+        "max_tokens": 200000,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600,
+        "max_retries": 3
+      },
+      "action": "pause",
+      "breaches": [
+        {
+          "limit": "max_api_spend_usd",
+          "limit_value": 5.0,
+          "used": 5.0,
+          "ratio": 1.0
+        }
+      ],
+      "ratios": {
+        "max_tokens": 0.0,
+        "max_api_spend_usd": 1.0,
+        "max_duration_s": 0.0,
+        "max_retries": 0.0
+      },
+      "remaining": {
+        "max_tokens": 200000.0,
+        "max_api_spend_usd": 0.0,
+        "max_duration_s": 3600.0,
+        "max_retries": 3.0
+      }
+    },
+    {
+      "usage": {
+        "retries": 4
+      },
+      "limits": {
+        "max_tokens": 200000,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600,
+        "max_retries": 3
+      },
+      "action": "pause",
+      "breaches": [
+        {
+          "limit": "max_retries",
+          "limit_value": 3.0,
+          "used": 4.0,
+          "ratio": 1.333333
+        }
+      ],
+      "ratios": {
+        "max_tokens": 0.0,
+        "max_api_spend_usd": 0.0,
+        "max_duration_s": 0.0,
+        "max_retries": 1.333333
+      },
+      "remaining": {
+        "max_tokens": 200000.0,
+        "max_api_spend_usd": 5.0,
+        "max_duration_s": 3600.0,
+        "max_retries": 0.0
+      }
+    },
+    {
+      "usage": {
+        "tokens": 100,
+        "cost_usd": 0.5,
+        "duration_s": 10,
+        "retries": 0
+      },
+      "limits": {
+        "max_tokens": 1000,
+        "max_api_spend_usd": 1.0,
+        "max_duration_s": 20,
+        "max_retries": 2
+      },
+      "action": "allow",
+      "breaches": [],
+      "ratios": {
+        "max_tokens": 0.1,
+        "max_api_spend_usd": 0.5,
+        "max_duration_s": 0.5,
+        "max_retries": 0.0
+      },
+      "remaining": {
+        "max_tokens": 900.0,
+        "max_api_spend_usd": 0.5,
+        "max_duration_s": 10.0,
+        "max_retries": 2.0
+      }
+    }
+  ],
+  "accrue_cases": [
+    {
+      "usage": {
+        "tokens": 100,
+        "cost_usd": 0.1,
+        "duration_s": 1.5,
+        "retries": 0
+      },
+      "delta": {
+        "tokens": 50,
+        "cost_usd": 0.05,
+        "duration_s": 0.5,
+        "retries": 1
+      },
+      "result": {
+        "tokens": 150.0,
+        "cost_usd": 0.15,
+        "duration_s": 2.0,
+        "retries": 1
+      }
+    },
+    {
+      "usage": null,
+      "delta": {
+        "tokens": 10
+      },
+      "result": {
+        "tokens": 10.0,
+        "cost_usd": 0.0,
+        "duration_s": 0.0,
+        "retries": 0
+      }
+    }
+  ]
+}
