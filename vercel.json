@@ -1,0 +1,52 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "agentui": {
+      "root": "agentui",
+      "framework": "fastapi",
+      "entrypoint": "app:app"
+    },
+    "agentui-node": {
+      "root": "agentui-node",
+      "runtime": "container",
+      "entrypoint": "Dockerfile"
+    },
+    "wallet-service": {
+      "root": "wallet-service",
+      "framework": "fastapi",
+      "entrypoint": "apps.api.main:app"
+    },
+    "web": {
+      "root": "wallet-service/apps/web",
+      "framework": "vite"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/v1/:path*",
+      "destination": {
+        "service": "wallet-service"
+      }
+    },
+    {
+      "source": "/wallet",
+      "destination": {
+        "service": "web",
+        "path": "/"
+      }
+    },
+    {
+      "source": "/wallet/:path*",
+      "destination": {
+        "service": "web",
+        "path": "/:path*"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "agentui"
+      }
+    }
+  ]
+}

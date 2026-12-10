@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-const API_BASE = 'http://127.0.0.1:8001';
+// Use the shared site origin so Vercel can route /v1 requests to wallet-service.
+const API_BASE = '';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
