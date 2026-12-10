@@ -1,0 +1,868 @@
+{
+  "plan_cases": [
+    {
+      "name": "pop_summer_love",
+      "prompt": "An upbeat pop song about summer love and dancing",
+      "style": null,
+      "language": "en",
+      "duration_s": 120,
+      "expected": {
+        "prompt": "An upbeat pop song about summer love and dancing",
+        "genre": "pop",
+        "genre_label": "Pop",
+        "language": "en",
+        "duration_s": 120.0,
+        "bpm": 120,
+        "musical_key": "C major",
+        "style_tags": [
+          "pop",
+          "catchy",
+          "radio-ready",
+          "upbeat",
+          "romantic"
+        ],
+        "instruments": [
+          "synth",
+          "drums",
+          "bass",
+          "vocals"
+        ],
+        "seed": 874453192,
+        "structure": "intro · verse 1 · chorus 1 · verse 2 · chorus 2",
+        "sections": [
+          {
+            "name": "intro",
+            "label": "intro",
+            "start_s": 0.0,
+            "end_s": 9.6,
+            "bars": 5
+          },
+          {
+            "name": "verse",
+            "label": "verse 1",
+            "start_s": 9.6,
+            "end_s": 33.6,
+            "bars": 12
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 1",
+            "start_s": 33.6,
+            "end_s": 62.4,
+            "bars": 14
+          },
+          {
+            "name": "verse",
+            "label": "verse 2",
+            "start_s": 62.4,
+            "end_s": 86.4,
+            "bars": 12
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 2",
+            "start_s": 86.4,
+            "end_s": 120.0,
+            "bars": 17
+          }
+        ],
+        "lyrics": [
+          {
+            "section": "intro",
+            "lines": [
+              "[instrumental]"
+            ]
+          },
+          {
+            "section": "verse 1",
+            "lines": [
+              "We upbeat beneath the pop",
+              "Every song turns to gold",
+              "I hear the pop calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 1",
+            "lines": [
+              "Pop — we rise tonight",
+              "Sing it out, pop, so bright",
+              "Nothing here can hold us down",
+              "pop, we own the light"
+            ]
+          },
+          {
+            "section": "verse 2",
+            "lines": [
+              "We upbeat beneath the pop",
+              "Every song turns to gold",
+              "I hear the pop calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 2",
+            "lines": [
+              "Pop — we rise tonight",
+              "Sing it out, pop, so bright",
+              "Nothing here can hold us down",
+              "pop, we own the light"
+            ]
+          }
+        ],
+        "lyrics_text": "[intro]\n[instrumental]\n[verse 1]\nWe upbeat beneath the pop\nEvery song turns to gold\nI hear the pop calling\nAnd it never lets me go\n[chorus 1]\nPop — we rise tonight\nSing it out, pop, so bright\nNothing here can hold us down\npop, we own the light\n[verse 2]\nWe upbeat beneath the pop\nEvery song turns to gold\nI hear the pop calling\nAnd it never lets me go\n[chorus 2]\nPop — we rise tonight\nSing it out, pop, so bright\nNothing here can hold us down\npop, we own the light",
+        "backend": "runpod_yue2"
+      }
+    },
+    {
+      "name": "cinematic_hero_rise",
+      "prompt": "A cinematic epic trailer score for a hero's rise",
+      "style": null,
+      "language": "en",
+      "duration_s": 180,
+      "expected": {
+        "prompt": "A cinematic epic trailer score for a hero's rise",
+        "genre": "cinematic",
+        "genre_label": "Cinematic",
+        "language": "en",
+        "duration_s": 180.0,
+        "bpm": 96,
+        "musical_key": "G minor",
+        "style_tags": [
+          "cinematic",
+          "epic",
+          "trailer",
+          "epic"
+        ],
+        "instruments": [
+          "strings",
+          "brass",
+          "percussion"
+        ],
+        "seed": 4192744687,
+        "structure": "intro · verse 1 · chorus 1 · verse 2 · chorus 2",
+        "sections": [
+          {
+            "name": "intro",
+            "label": "intro",
+            "start_s": 0.0,
+            "end_s": 14.4,
+            "bars": 6
+          },
+          {
+            "name": "verse",
+            "label": "verse 1",
+            "start_s": 14.4,
+            "end_s": 50.4,
+            "bars": 14
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 1",
+            "start_s": 50.4,
+            "end_s": 93.6,
+            "bars": 17
+          },
+          {
+            "name": "verse",
+            "label": "verse 2",
+            "start_s": 93.6,
+            "end_s": 129.6,
+            "bars": 14
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 2",
+            "start_s": 129.6,
+            "end_s": 180.0,
+            "bars": 20
+          }
+        ],
+        "lyrics": [
+          {
+            "section": "intro",
+            "lines": [
+              "[instrumental]"
+            ]
+          },
+          {
+            "section": "verse 1",
+            "lines": [
+              "We cinematic beneath the epic",
+              "Every trailer turns to gold",
+              "I hear the epic calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 1",
+            "lines": [
+              "Epic — we rise tonight",
+              "Sing it out, epic, so bright",
+              "Nothing here can hold us down",
+              "epic, we own the light"
+            ]
+          },
+          {
+            "section": "verse 2",
+            "lines": [
+              "We cinematic beneath the epic",
+              "Every trailer turns to gold",
+              "I hear the epic calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 2",
+            "lines": [
+              "Epic — we rise tonight",
+              "Sing it out, epic, so bright",
+              "Nothing here can hold us down",
+              "epic, we own the light"
+            ]
+          }
+        ],
+        "lyrics_text": "[intro]\n[instrumental]\n[verse 1]\nWe cinematic beneath the epic\nEvery trailer turns to gold\nI hear the epic calling\nAnd it never lets me go\n[chorus 1]\nEpic — we rise tonight\nSing it out, epic, so bright\nNothing here can hold us down\nepic, we own the light\n[verse 2]\nWe cinematic beneath the epic\nEvery trailer turns to gold\nI hear the epic calling\nAnd it never lets me go\n[chorus 2]\nEpic — we rise tonight\nSing it out, epic, so bright\nNothing here can hold us down\nepic, we own the light",
+        "backend": "runpod_yue2"
+      }
+    },
+    {
+      "name": "lofi_study",
+      "prompt": "Lofi chill beats to study to",
+      "style": null,
+      "language": "en",
+      "duration_s": 60,
+      "expected": {
+        "prompt": "Lofi chill beats to study to",
+        "genre": "lo_fi",
+        "genre_label": "Lo-fi",
+        "language": "en",
+        "duration_s": 60.0,
+        "bpm": 80,
+        "musical_key": "D major",
+        "style_tags": [
+          "lo-fi",
+          "chill",
+          "study"
+        ],
+        "instruments": [
+          "vinyl keys",
+          "soft drums"
+        ],
+        "seed": 1773948363,
+        "structure": "intro · verse 1 · chorus 1 · verse 2 · chorus 2",
+        "sections": [
+          {
+            "name": "intro",
+            "label": "intro",
+            "start_s": 0.0,
+            "end_s": 4.8,
+            "bars": 2
+          },
+          {
+            "name": "verse",
+            "label": "verse 1",
+            "start_s": 4.8,
+            "end_s": 16.8,
+            "bars": 4
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 1",
+            "start_s": 16.8,
+            "end_s": 31.2,
+            "bars": 5
+          },
+          {
+            "name": "verse",
+            "label": "verse 2",
+            "start_s": 31.2,
+            "end_s": 43.2,
+            "bars": 4
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 2",
+            "start_s": 43.2,
+            "end_s": 60.0,
+            "bars": 6
+          }
+        ],
+        "lyrics": [
+          {
+            "section": "intro",
+            "lines": [
+              "[instrumental]"
+            ]
+          },
+          {
+            "section": "verse 1",
+            "lines": [
+              "We lofi beneath the chill",
+              "Every beats turns to gold",
+              "I hear the chill calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 1",
+            "lines": [
+              "Chill — we rise tonight",
+              "Sing it out, chill, so bright",
+              "Nothing here can hold us down",
+              "chill, we own the light"
+            ]
+          },
+          {
+            "section": "verse 2",
+            "lines": [
+              "We lofi beneath the chill",
+              "Every beats turns to gold",
+              "I hear the chill calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 2",
+            "lines": [
+              "Chill — we rise tonight",
+              "Sing it out, chill, so bright",
+              "Nothing here can hold us down",
+              "chill, we own the light"
+            ]
+          }
+        ],
+        "lyrics_text": "[intro]\n[instrumental]\n[verse 1]\nWe lofi beneath the chill\nEvery beats turns to gold\nI hear the chill calling\nAnd it never lets me go\n[chorus 1]\nChill — we rise tonight\nSing it out, chill, so bright\nNothing here can hold us down\nchill, we own the light\n[verse 2]\nWe lofi beneath the chill\nEvery beats turns to gold\nI hear the chill calling\nAnd it never lets me go\n[chorus 2]\nChill — we rise tonight\nSing it out, chill, so bright\nNothing here can hold us down\nchill, we own the light",
+        "backend": "runpod_yue2"
+      }
+    },
+    {
+      "name": "bollywood_dhol",
+      "prompt": "Bollywood dhol celebration",
+      "style": "bollywood",
+      "language": "hi",
+      "duration_s": 150,
+      "expected": {
+        "prompt": "Bollywood dhol celebration",
+        "genre": "bollywood",
+        "genre_label": "Bollywood",
+        "language": "hi",
+        "duration_s": 150.0,
+        "bpm": 118,
+        "musical_key": "A major",
+        "style_tags": [
+          "bollywood",
+          "filmi",
+          "dhol"
+        ],
+        "instruments": [
+          "dhol",
+          "tabla",
+          "strings",
+          "vocals"
+        ],
+        "seed": 1579784530,
+        "structure": "intro · verse 1 · chorus 1 · verse 2 · chorus 2",
+        "sections": [
+          {
+            "name": "intro",
+            "label": "intro",
+            "start_s": 0.0,
+            "end_s": 12.0,
+            "bars": 6
+          },
+          {
+            "name": "verse",
+            "label": "verse 1",
+            "start_s": 12.0,
+            "end_s": 42.0,
+            "bars": 15
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 1",
+            "start_s": 42.0,
+            "end_s": 78.0,
+            "bars": 18
+          },
+          {
+            "name": "verse",
+            "label": "verse 2",
+            "start_s": 78.0,
+            "end_s": 108.0,
+            "bars": 15
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 2",
+            "start_s": 108.0,
+            "end_s": 150.0,
+            "bars": 21
+          }
+        ],
+        "lyrics": [
+          {
+            "section": "intro",
+            "lines": [
+              "[instrumental]"
+            ]
+          },
+          {
+            "section": "verse 1",
+            "lines": [
+              "We bollywood beneath the dhol",
+              "Every celebration turns to gold",
+              "I hear the dhol calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 1",
+            "lines": [
+              "Dhol — we rise tonight",
+              "Sing it out, dhol, so bright",
+              "Nothing here can hold us down",
+              "dhol, we own the light"
+            ]
+          },
+          {
+            "section": "verse 2",
+            "lines": [
+              "We bollywood beneath the dhol",
+              "Every celebration turns to gold",
+              "I hear the dhol calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 2",
+            "lines": [
+              "Dhol — we rise tonight",
+              "Sing it out, dhol, so bright",
+              "Nothing here can hold us down",
+              "dhol, we own the light"
+            ]
+          }
+        ],
+        "lyrics_text": "[intro]\n[instrumental]\n[verse 1]\nWe bollywood beneath the dhol\nEvery celebration turns to gold\nI hear the dhol calling\nAnd it never lets me go\n[chorus 1]\nDhol — we rise tonight\nSing it out, dhol, so bright\nNothing here can hold us down\ndhol, we own the light\n[verse 2]\nWe bollywood beneath the dhol\nEvery celebration turns to gold\nI hear the dhol calling\nAnd it never lets me go\n[chorus 2]\nDhol — we rise tonight\nSing it out, dhol, so bright\nNothing here can hold us down\ndhol, we own the light",
+        "backend": "runpod_yue2"
+      }
+    }
+  ],
+  "payload_cases": [
+    {
+      "name": "runpod_default",
+      "provider": "runpod_yue2",
+      "plan": {
+        "prompt": "An upbeat pop song about summer love and dancing",
+        "genre": "pop",
+        "genre_label": "Pop",
+        "language": "en",
+        "duration_s": 120.0,
+        "bpm": 120,
+        "musical_key": "C major",
+        "style_tags": [
+          "pop",
+          "catchy",
+          "radio-ready",
+          "upbeat",
+          "romantic"
+        ],
+        "instruments": [
+          "synth",
+          "drums",
+          "bass",
+          "vocals"
+        ],
+        "seed": 874453192,
+        "structure": "intro · verse 1 · chorus 1 · verse 2 · chorus 2",
+        "sections": [
+          {
+            "name": "intro",
+            "label": "intro",
+            "start_s": 0.0,
+            "end_s": 9.6,
+            "bars": 5
+          },
+          {
+            "name": "verse",
+            "label": "verse 1",
+            "start_s": 9.6,
+            "end_s": 33.6,
+            "bars": 12
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 1",
+            "start_s": 33.6,
+            "end_s": 62.4,
+            "bars": 14
+          },
+          {
+            "name": "verse",
+            "label": "verse 2",
+            "start_s": 62.4,
+            "end_s": 86.4,
+            "bars": 12
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 2",
+            "start_s": 86.4,
+            "end_s": 120.0,
+            "bars": 17
+          }
+        ],
+        "lyrics": [
+          {
+            "section": "intro",
+            "lines": [
+              "[instrumental]"
+            ]
+          },
+          {
+            "section": "verse 1",
+            "lines": [
+              "We upbeat beneath the pop",
+              "Every song turns to gold",
+              "I hear the pop calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 1",
+            "lines": [
+              "Pop — we rise tonight",
+              "Sing it out, pop, so bright",
+              "Nothing here can hold us down",
+              "pop, we own the light"
+            ]
+          },
+          {
+            "section": "verse 2",
+            "lines": [
+              "We upbeat beneath the pop",
+              "Every song turns to gold",
+              "I hear the pop calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 2",
+            "lines": [
+              "Pop — we rise tonight",
+              "Sing it out, pop, so bright",
+              "Nothing here can hold us down",
+              "pop, we own the light"
+            ]
+          }
+        ],
+        "lyrics_text": "[intro]\n[instrumental]\n[verse 1]\nWe upbeat beneath the pop\nEvery song turns to gold\nI hear the pop calling\nAnd it never lets me go\n[chorus 1]\nPop — we rise tonight\nSing it out, pop, so bright\nNothing here can hold us down\npop, we own the light\n[verse 2]\nWe upbeat beneath the pop\nEvery song turns to gold\nI hear the pop calling\nAnd it never lets me go\n[chorus 2]\nPop — we rise tonight\nSing it out, pop, so bright\nNothing here can hold us down\npop, we own the light",
+        "backend": "runpod_yue2"
+      },
+      "expected": {
+        "provider": "runpod_yue2",
+        "input": {
+          "prompt": "pop, catchy, radio-ready, upbeat, romantic",
+          "lyrics": "[intro]\n[instrumental]\n[verse 1]\nWe upbeat beneath the pop\nEvery song turns to gold\nI hear the pop calling\nAnd it never lets me go\n[chorus 1]\nPop — we rise tonight\nSing it out, pop, so bright\nNothing here can hold us down\npop, we own the light\n[verse 2]\nWe upbeat beneath the pop\nEvery song turns to gold\nI hear the pop calling\nAnd it never lets me go\n[chorus 2]\nPop — we rise tonight\nSing it out, pop, so bright\nNothing here can hold us down\npop, we own the light",
+          "duration": 120.0,
+          "seed": 874453192,
+          "language": "en"
+        }
+      }
+    },
+    {
+      "name": "replicate_mp3",
+      "provider": "replicate_yue",
+      "plan": {
+        "prompt": "A cinematic epic trailer score for a hero's rise",
+        "genre": "cinematic",
+        "genre_label": "Cinematic",
+        "language": "en",
+        "duration_s": 180.0,
+        "bpm": 96,
+        "musical_key": "G minor",
+        "style_tags": [
+          "cinematic",
+          "epic",
+          "trailer",
+          "epic"
+        ],
+        "instruments": [
+          "strings",
+          "brass",
+          "percussion"
+        ],
+        "seed": 4192744687,
+        "structure": "intro · verse 1 · chorus 1 · verse 2 · chorus 2",
+        "sections": [
+          {
+            "name": "intro",
+            "label": "intro",
+            "start_s": 0.0,
+            "end_s": 14.4,
+            "bars": 6
+          },
+          {
+            "name": "verse",
+            "label": "verse 1",
+            "start_s": 14.4,
+            "end_s": 50.4,
+            "bars": 14
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 1",
+            "start_s": 50.4,
+            "end_s": 93.6,
+            "bars": 17
+          },
+          {
+            "name": "verse",
+            "label": "verse 2",
+            "start_s": 93.6,
+            "end_s": 129.6,
+            "bars": 14
+          },
+          {
+            "name": "chorus",
+            "label": "chorus 2",
+            "start_s": 129.6,
+            "end_s": 180.0,
+            "bars": 20
+          }
+        ],
+        "lyrics": [
+          {
+            "section": "intro",
+            "lines": [
+              "[instrumental]"
+            ]
+          },
+          {
+            "section": "verse 1",
+            "lines": [
+              "We cinematic beneath the epic",
+              "Every trailer turns to gold",
+              "I hear the epic calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 1",
+            "lines": [
+              "Epic — we rise tonight",
+              "Sing it out, epic, so bright",
+              "Nothing here can hold us down",
+              "epic, we own the light"
+            ]
+          },
+          {
+            "section": "verse 2",
+            "lines": [
+              "We cinematic beneath the epic",
+              "Every trailer turns to gold",
+              "I hear the epic calling",
+              "And it never lets me go"
+            ]
+          },
+          {
+            "section": "chorus 2",
+            "lines": [
+              "Epic — we rise tonight",
+              "Sing it out, epic, so bright",
+              "Nothing here can hold us down",
+              "epic, we own the light"
+            ]
+          }
+        ],
+        "lyrics_text": "[intro]\n[instrumental]\n[verse 1]\nWe cinematic beneath the epic\nEvery trailer turns to gold\nI hear the epic calling\nAnd it never lets me go\n[chorus 1]\nEpic — we rise tonight\nSing it out, epic, so bright\nNothing here can hold us down\nepic, we own the light\n[verse 2]\nWe cinematic beneath the epic\nEvery trailer turns to gold\nI hear the epic calling\nAnd it never lets me go\n[chorus 2]\nEpic — we rise tonight\nSing it out, epic, so bright\nNothing here can hold us down\nepic, we own the light",
+        "backend": "runpod_yue2"
+      },
+      "expected": {
+        "provider": "replicate_yue",
+        "input": {
+          "prompt": "cinematic, epic, trailer, epic",
+          "lyrics": "[intro]\n[instrumental]\n[verse 1]\nWe cinematic beneath the epic\nEvery trailer turns to gold\nI hear the epic calling\nAnd it never lets me go\n[chorus 1]\nEpic — we rise tonight\nSing it out, epic, so bright\nNothing here can hold us down\nepic, we own the light\n[verse 2]\nWe cinematic beneath the epic\nEvery trailer turns to gold\nI hear the epic calling\nAnd it never lets me go\n[chorus 2]\nEpic — we rise tonight\nSing it out, epic, so bright\nNothing here can hold us down\nepic, we own the light",
+          "duration": 180.0,
+          "seed": 4192744687,
+          "language": "en",
+          "output_format": "mp3"
+        }
+      }
+    }
+  ],
+  "eval_cases": [
+    {
+      "name": "healthy_take",
+      "take": {
+        "job_id": "take-1",
+        "language": "en",
+        "dimensions": {
+          "prompt_adherence": 0.92,
+          "structure": 0.88,
+          "mix_quality": 0.9,
+          "intelligibility": 0.86,
+          "novelty": 0.8
+        }
+      },
+      "expected": {
+        "job_id": "take-1",
+        "language": "en",
+        "score": 0.872,
+        "passed": true,
+        "dimensions": {
+          "prompt_adherence": 0.92,
+          "structure": 0.88,
+          "mix_quality": 0.9,
+          "intelligibility": 0.86,
+          "novelty": 0.8
+        },
+        "metrics": {},
+        "diagnosis": {
+          "dimension": "novelty",
+          "label": "Novelty",
+          "headline": "Novelty is the weak point: the output leans on well-worn patterns.",
+          "evidence": [
+            "weakest of five dimensions"
+          ],
+          "actions": [
+            "Vary the seed and blend two style tags.",
+            "Dedupe generated takes against known songs.",
+            "Encourage a less common instrumentation."
+          ],
+          "confidence": 0.2
+        }
+      }
+    },
+    {
+      "name": "prompt_drift",
+      "take": {
+        "job_id": "take-2",
+        "language": "hi",
+        "dimensions": {
+          "prompt_adherence": 0.42,
+          "structure": 0.8,
+          "mix_quality": 0.85,
+          "intelligibility": 0.78,
+          "novelty": 0.72
+        }
+      },
+      "expected": {
+        "job_id": "take-2",
+        "language": "hi",
+        "score": 0.714,
+        "passed": false,
+        "dimensions": {
+          "prompt_adherence": 0.42,
+          "structure": 0.8,
+          "mix_quality": 0.85,
+          "intelligibility": 0.78,
+          "novelty": 0.72
+        },
+        "metrics": {},
+        "diagnosis": {
+          "dimension": "prompt_adherence",
+          "label": "Prompt adherence",
+          "headline": "Prompt adherence is the weak point: the song drifts from the requested style or theme.",
+          "evidence": [
+            "style/theme match below target",
+            "weakest of five dimensions"
+          ],
+          "actions": [
+            "Sharpen the style tags and keep the seed fixed.",
+            "Add the genre + mood explicitly to the prompt.",
+            "Re-run and compare against the plan."
+          ],
+          "confidence": 0.58
+        }
+      }
+    },
+    {
+      "name": "muddy_mix",
+      "take": {
+        "job_id": "take-3",
+        "language": "en",
+        "dimensions": {
+          "prompt_adherence": 0.8,
+          "structure": 0.78,
+          "mix_quality": 0.5,
+          "intelligibility": 0.62,
+          "novelty": 0.7
+        }
+      },
+      "expected": {
+        "job_id": "take-3",
+        "language": "en",
+        "score": 0.68,
+        "passed": false,
+        "dimensions": {
+          "prompt_adherence": 0.8,
+          "structure": 0.78,
+          "mix_quality": 0.5,
+          "intelligibility": 0.62,
+          "novelty": 0.7
+        },
+        "metrics": {},
+        "diagnosis": {
+          "dimension": "mix_quality",
+          "label": "Mix quality",
+          "headline": "Mix quality is the weak point: the render clips, is muddy or is too quiet.",
+          "evidence": [
+            "mix quality below target",
+            "weakest of five dimensions"
+          ],
+          "actions": [
+            "Target a loudness (LUFS) window and avoid clipping.",
+            "Separate stems, then master the vocal and backing.",
+            "Lower the backing under the vocal."
+          ],
+          "confidence": 0.5
+        }
+      }
+    },
+    {
+      "name": "derivative",
+      "take": {
+        "job_id": "take-4",
+        "language": "en",
+        "dimensions": {
+          "prompt_adherence": 0.75,
+          "structure": 0.74,
+          "mix_quality": 0.7,
+          "intelligibility": 0.72,
+          "novelty": 0.4
+        }
+      },
+      "expected": {
+        "job_id": "take-4",
+        "language": "en",
+        "score": 0.662,
+        "passed": false,
+        "dimensions": {
+          "prompt_adherence": 0.75,
+          "structure": 0.74,
+          "mix_quality": 0.7,
+          "intelligibility": 0.72,
+          "novelty": 0.4
+        },
+        "metrics": {},
+        "diagnosis": {
+          "dimension": "novelty",
+          "label": "Novelty",
+          "headline": "Novelty is the weak point: the output leans on well-worn patterns.",
+          "evidence": [
+            "novelty below target",
+            "weakest of five dimensions"
+          ],
+          "actions": [
+            "Vary the seed and blend two style tags.",
+            "Dedupe generated takes against known songs.",
+            "Encourage a less common instrumentation."
+          ],
+          "confidence": 0.6
+        }
+      }
+    }
+  ]
+}

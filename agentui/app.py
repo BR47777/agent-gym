@@ -4,16 +4,17 @@ Keys are provided by the user in the browser and are used per-request only;
 nothing is written to disk except the run history (the promotion-gate outcome
 of each evaluation, used as the regression baseline).
 """
+import gzip
 import json
 import re
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from openai import OpenAI
 
@@ -24,13 +25,17 @@ envfile.load_env()  # load .env before run_history reads AGENT_GYM_RUNS_FILE
 import agent_gym  # noqa: E402
 import a2ui_ui  # noqa: E402
 import decision_engine  # noqa: E402
+import discovery  # noqa: E402
 import integrations  # noqa: E402
 import model_registry  # noqa: E402
+import music_engine  # noqa: E402
 import ocr_engine  # noqa: E402
 import rag_engine  # noqa: E402
 import run_history  # noqa: E402
 import security_gateway  # noqa: E402
+import telemetry_engine  # noqa: E402
 import vision_engine  # noqa: E402
+import voice_engine  # noqa: E402
 import wallet_engine  # noqa: E402
 
 SERVICE_NAME = "bazai-agent-paradise"
@@ -78,8 +83,64 @@ async def lifespan(_app: FastAPI):
     print("[agentui] graceful shutdown complete", flush=True)
 
 
-app = FastAPI(title="AgentUI", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# The agent-facing `/openapi.json` is served from the discovery registry (see
+# discovery.py), so the framework's own generated spec is parked out of the way;
+# `/docs` still works, it just reads the native spec.
+app = FastAPI(title="AgentUI", lifespan=lifespan, openapi_url="/api/openapi-native.json")
+
+STATIC_DIR = Path("static")
+_MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+}
+_GZIP_MIN = 1024  # only compress bodies worth compressing
+# path -> (mtime_ns, size, raw_bytes, etag); static assets are immutable at runtime.
+_STATIC_CACHE: dict[str, tuple[int, int, bytes, str]] = {}
+
+
+def _serve_static(filename: str, request: Request, max_age: int = 300) -> Response:
+    """Serve a static file with ETag/304 revalidation, gzip and Cache-Control.
+
+    Files are read once and cached by mtime+size, so repeat requests skip disk
+    I/O entirely; unchanged clients get a bare 304 with no body.
+    """
+    path = STATIC_DIR / filename
+    try:
+        st = path.stat()
+    except OSError:
+        raise HTTPException(status_code=404, detail="not found")
+    key = str(path)
+    cached = _STATIC_CACHE.get(key)
+    if cached is None or cached[0] != st.st_mtime_ns or cached[1] != st.st_size:
+        raw = path.read_bytes()
+        etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        cached = (st.st_mtime_ns, st.st_size, raw, etag)
+        _STATIC_CACHE[key] = cached
+    _, _, raw, etag = cached
+    headers = {
+        "ETag": etag,
+        "Cache-Control": ("no-cache" if max_age == 0 else f"public, max-age={max_age}"),
+        "Vary": "Accept-Encoding",
+    }
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    body = raw
+    media_type = _MIME.get(path.suffix, "application/octet-stream")
+    if len(raw) >= _GZIP_MIN and "gzip" in request.headers.get("accept-encoding", ""):
+        body = gzip.compress(raw, 6)
+        headers["Content-Encoding"] = "gzip"
+    return Response(content=body, media_type=media_type, headers=headers)
+
+
+@app.get("/static/{filename:path}")
+def static_asset(filename: str, request: Request):
+    """Static assets (js/css/img) served with long-lived caching + gzip."""
+    return _serve_static(filename, request, max_age=3600)
 
 
 @app.middleware("http")
@@ -296,45 +357,63 @@ _RAG_BUNDLES: dict = {}
 
 
 @app.get("/")
-def index():
+def index(request: Request):
     """The landing page: explains each brain and model, then connects a key."""
-    return FileResponse("static/landing.html")
+    return _serve_static("landing.html", request, max_age=0)
 
 
 @app.get("/console")
-def console():
+def console(request: Request):
     """The run console (the app itself) reached after a model is chosen."""
-    return FileResponse("static/index.html")
+    return _serve_static("index.html", request, max_age=0)
 
 
 @app.get("/rag")
-def rag_workspace():
+def rag_workspace(request: Request):
     """Knowledge Hub workspace: ingest documents and ask grounded questions."""
-    return FileResponse("static/rag.html")
+    return _serve_static("rag.html", request, max_age=0)
 
 
 @app.get("/vision")
-def vision_workspace():
+def vision_workspace(request: Request):
     """Vision / Vision-Language workspace: detect and describe in images."""
-    return FileResponse("static/vision.html")
+    return _serve_static("vision.html", request, max_age=0)
 
 
 @app.get("/wallet")
-def wallet_workspace():
+def wallet_workspace(request: Request):
     """BAZAI Wallet console: agentic payment trust, approvals, evidence."""
-    return FileResponse("static/wallet.html")
+    return _serve_static("wallet.html", request, max_age=0)
 
 
 @app.get("/security")
-def security_workspace():
+def security_workspace(request: Request):
     """Security Gateway workspace: injection detection and tool-poisoning defence."""
-    return FileResponse("static/security.html")
+    return _serve_static("security.html", request, max_age=0)
 
 
 @app.get("/decisions")
-def decisions_workspace():
+def decisions_workspace(request: Request):
     """Decision Desk workspace: typed decisions and cost-aware model routing."""
-    return FileResponse("static/decisions.html")
+    return _serve_static("decisions.html", request, max_age=0)
+
+
+@app.get("/observability")
+def observability_workspace(request: Request):
+    """AI Systems Observability: four-bound diagnosis of every agent workflow."""
+    return _serve_static("observability.html", request, max_age=0)
+
+
+@app.get("/voice")
+def voice_workspace(request: Request):
+    """Voice Intelligence: evaluate multilingual conversational agents."""
+    return _serve_static("voice.html", request, max_age=0)
+
+
+@app.get("/music")
+def music_workspace(request: Request):
+    """Music Studio: plan, generate and evaluate songs through a YuE backend."""
+    return _serve_static("music.html", request, max_age=0)
 
 
 @app.get("/api/benchmark")
@@ -360,6 +439,278 @@ def runs():
 def leaderboard():
     """Per-model aggregation of the run history (best score first)."""
     return {"rows": run_history.leaderboard(), "count": len(run_history.load_runs())}
+
+
+class TelemetryObservation(BaseModel):
+    """One agent-usage observation for the bottleneck classifier."""
+
+    agent_id: Optional[str] = None
+    model: Optional[str] = None
+    runtime: Optional[str] = None
+    task_success: Optional[bool] = None
+    evaluation_score: Optional[float] = None
+    tokens_per_task: Optional[float] = None
+    cost_per_task: Optional[float] = None
+    latency_ms: Optional[float] = None
+    retrieval_ms: Optional[float] = None
+    model_ms: Optional[float] = None
+    retrieval_quality: Optional[float] = None
+    context_used: Optional[float] = None
+    missing_knowledge: Optional[float] = None
+    queue_depth: Optional[float] = None
+    concurrency: Optional[float] = None
+    failure_type: Optional[str] = None
+
+
+@app.get("/api/telemetry/meta")
+def telemetry_meta():
+    """Describe the four bounds and the classifier thresholds."""
+    return {"ok": True, **telemetry_engine.meta()}
+
+
+@app.get("/api/telemetry/agents")
+def telemetry_agents():
+    """Per-agent telemetry across the four dimensions, with its bound diagnosis."""
+    rows = telemetry_engine.agent_summary()
+    return {"ok": True, "agents": rows, "count": len(rows)}
+
+
+@app.get("/api/telemetry/bottlenecks")
+def telemetry_bottlenecks():
+    """The actionable view: each agent's diagnosed bound, plus per-bound counts."""
+    return {"ok": True, **telemetry_engine.bottlenecks()}
+
+
+@app.post("/api/telemetry/record")
+def telemetry_record(observation: TelemetryObservation):
+    """Record one observation (explicit API for external agents / runtimes)."""
+    payload = {k: v for k, v in observation.model_dump().items() if v is not None}
+    payload.setdefault("source", "api")
+    return {"ok": True, "observation": telemetry_engine.record(payload)}
+
+
+# --------------------------------------------------------------------------- #
+# Voice Intelligence (evaluation · benchmark · consent · capture · annotation)  #
+# --------------------------------------------------------------------------- #
+class VoiceConversation(BaseModel):
+    """One two-speaker conversation to score across the five voice dimensions."""
+
+    agent_id: Optional[str] = None
+    language: Optional[str] = None
+    turns: Optional[list] = None
+
+
+class VoiceBenchmark(BaseModel):
+    """A batch of conversations for the per-language scoreboard."""
+
+    cases: Optional[list] = None
+
+
+class VoiceConsent(BaseModel):
+    """A consent/provenance record: who agreed to what, for how long."""
+
+    subject: Optional[str] = None
+    scopes: Optional[list] = None
+    purposes: Optional[list] = None
+    expires_at: Optional[str] = None
+    retention_days: Optional[int] = None
+
+
+class VoiceConsentCheck(BaseModel):
+    ids: Optional[list] = None
+    scopes: Optional[list] = None
+
+
+class VoiceConsentRevoke(BaseModel):
+    id: str
+    reason: Optional[str] = ""
+
+
+class VoiceSession(BaseModel):
+    agent_id: Optional[str] = None
+    language: Optional[str] = None
+    languages: Optional[list] = None
+    two_channel: Optional[bool] = True
+    participants: Optional[list] = None
+
+
+class VoiceUtterance(BaseModel):
+    channel: Optional[int] = 0
+    speaker: Optional[str] = None
+    start_ms: Optional[float] = None
+    end_ms: Optional[float] = None
+    text: Optional[str] = ""
+    lang: Optional[str] = None
+    asr_confidence: Optional[float] = None
+
+
+class VoiceTask(BaseModel):
+    session_id: Optional[str] = None
+    language: Optional[str] = None
+
+
+class VoiceAdvance(BaseModel):
+    to: Optional[str] = None
+    labels: Optional[dict] = None
+    reviewer: Optional[str] = None
+
+
+@app.get("/api/voice/meta")
+def voice_meta():
+    """Describe the Voice Intelligence pilot: languages, dimensions, scopes."""
+    return {"ok": True, **voice_engine.meta()}
+
+
+@app.post("/api/voice/evaluate")
+def voice_evaluate(req: VoiceConversation):
+    """Score one conversation across the five voice-agent dimensions."""
+    return {"ok": True, **voice_engine.evaluate(req.model_dump())}
+
+
+@app.post("/api/voice/benchmark")
+def voice_benchmark(req: VoiceBenchmark):
+    """Aggregate evaluations into a Telugu/Hindi/Urdu/English scoreboard."""
+    return voice_engine.benchmark(req.cases or [])
+
+
+@app.get("/api/voice/consents")
+def voice_consents():
+    """The provenance registry: every consent record on file."""
+    rows = voice_engine.load_consents()
+    return {"ok": True, "consents": rows, "count": len(rows)}
+
+
+@app.post("/api/voice/consent/grant")
+def voice_consent_grant(req: VoiceConsent):
+    """Register a consent record (hash-chained)."""
+    return {"ok": True, "consent": voice_engine.grant(req.model_dump())}
+
+
+@app.post("/api/voice/consent/check")
+def voice_consent_check(req: VoiceConsentCheck):
+    """Is every required scope covered by an active, unexpired consent?"""
+    return voice_engine.check(req.ids, req.scopes)
+
+
+@app.post("/api/voice/consent/revoke")
+def voice_consent_revoke(req: VoiceConsentRevoke):
+    """Revoke a consent record; capture/use is blocked from then on."""
+    entry = voice_engine.revoke(req.id, req.reason or "")
+    if entry is None:
+        return {"ok": False, "error": "consent not found"}
+    return {"ok": True, "consent": entry}
+
+
+@app.get("/api/voice/sessions")
+def voice_sessions():
+    """Two-channel capture sessions in progress."""
+    rows = voice_engine.load_sessions()
+    return {"ok": True, "sessions": rows, "count": len(rows)}
+
+
+@app.post("/api/voice/sessions")
+def voice_session_create(req: VoiceSession):
+    """Open a two-channel capture session; gated on recording + transcription."""
+    return voice_engine.create_session(req.model_dump())
+
+
+@app.post("/api/voice/sessions/{session_id}/utterances")
+def voice_session_utterance(session_id: str, req: VoiceUtterance):
+    """Append one timed utterance to a capture session."""
+    return voice_engine.add_utterance(session_id, req.model_dump())
+
+
+@app.post("/api/voice/sessions/{session_id}/finalize")
+def voice_session_finalize(session_id: str):
+    """Close a session and emit a conversation ready for evaluation."""
+    return voice_engine.finalize_session(session_id)
+
+
+@app.get("/api/voice/tasks")
+def voice_tasks():
+    """The annotation pipeline: tasks by stage."""
+    return {"ok": True, "tasks": voice_engine.load_tasks(),
+            "summary": voice_engine.annotation_summary()}
+
+
+@app.post("/api/voice/tasks")
+def voice_task_create(req: VoiceTask):
+    """Queue an annotation task (transcription / diarization / labels)."""
+    return voice_engine.create_task(req.model_dump())
+
+
+@app.post("/api/voice/tasks/{task_id}/advance")
+def voice_task_advance(task_id: str, req: VoiceAdvance):
+    """Advance an annotation task one stage."""
+    return voice_engine.advance(task_id, req.model_dump())
+
+
+# --------------------------------------------------------------------------- #
+# Music Studio (plan · generate · evaluate)                                    #
+# --------------------------------------------------------------------------- #
+class MusicRequest(BaseModel):
+    """A song idea plus the knobs the planner understands."""
+
+    prompt: Optional[str] = None
+    style: Optional[str] = None
+    language: Optional[str] = None
+    duration_s: Optional[float] = None
+    backend: Optional[str] = None
+
+
+class MusicTake(BaseModel):
+    """One rendered take to score across the five music dimensions."""
+
+    job_id: Optional[str] = None
+    language: Optional[str] = None
+    dimensions: Optional[dict] = None
+
+
+class MusicAdvance(BaseModel):
+    """Advance a generation job a single stage, optionally attaching audio."""
+
+    to: Optional[str] = None
+    audio_url: Optional[str] = None
+
+
+@app.get("/api/music/meta")
+def music_meta():
+    """Describe the Music Studio pilot: genres, languages, dimensions, backends."""
+    return {"ok": True, **music_engine.meta()}
+
+
+@app.post("/api/music/plan")
+def music_plan(req: MusicRequest):
+    """Turn a text idea into a structured song plan plus a backend payload."""
+    plan_obj = music_engine.plan(req.prompt, style=req.style, language=req.language,
+                                 duration_s=req.duration_s, backend=req.backend)
+    return {"ok": True, "plan": plan_obj,
+            "payload": music_engine.provider_payload(plan_obj, plan_obj["backend"])}
+
+
+@app.post("/api/music/evaluate")
+def music_evaluate(req: MusicTake):
+    """Score one rendered take across the five music dimensions."""
+    return {"ok": True, **music_engine.evaluate(req.model_dump())}
+
+
+@app.get("/api/music/jobs")
+def music_jobs():
+    """The generation queue: every job and its current stage."""
+    rows = music_engine.load_jobs()
+    return {"ok": True, "jobs": rows, "count": len(rows)}
+
+
+@app.post("/api/music/generate")
+def music_generate(req: MusicRequest):
+    """Plan a song and queue it for generation."""
+    return music_engine.create_job(req.model_dump())
+
+
+@app.post("/api/music/jobs/{job_id}/advance")
+def music_job_advance(job_id: str, req: MusicAdvance):
+    """Advance a generation job one stage (optionally attaching an audio URL)."""
+    return music_engine.advance(job_id, req.model_dump())
 
 
 @app.get("/api/health")
@@ -1004,6 +1355,17 @@ def _wallet_call(fn, *args, **kwargs):
         raise HTTPException(status_code=e.status, detail=e.detail) from e
 
 
+def _actor(request: Request) -> dict:
+    """Resolve *any* caller (token, agent headers, or key-gated body) to a tenant actor (B-0.2)."""
+    return _wallet_call(wallet_engine.resolve_actor, request.headers)
+
+
+@app.get("/api/actor")
+def get_actor(request: Request):
+    """Resolve the caller to a tenant-scoped actor; a missing tenant is a 400."""
+    return {"actor": _actor(request)}
+
+
 @app.post("/api/wallet/login")
 def wallet_login(req: WalletLogin):
     """Issue a signed HS256 identity token for a demo user."""
@@ -1273,6 +1635,19 @@ def run(keys: Keys):
                 "decision": gate["decision"],
                 "reasons": gate["reasons"],
             })
+            # Feed the AI Systems Observability engine: one observation per run,
+            # accumulated from the same signals (no second meter). The bottleneck
+            # classifier diagnoses this agent's bound from the stored stream.
+            telemetry_engine.record({
+                "agent_id": "nine-brain-agent-gym",
+                "model": model,
+                "runtime": "python",
+                "task_success": bool(gov["code_passed"]) and gov["failure_type"] == "none",
+                "evaluation_score": gov["evaluation_score"],
+                "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+                "failure_type": gov["failure_type"] or "none",
+                "source": "run",
+            })
             return {"type": "governance", "runtime": "python", "gate": gate, **gov}
 
         def governance_frames(frame):
@@ -1283,6 +1658,7 @@ def run(keys: Keys):
                            sink.get("code") or {}, sink.get("judge") or {},
                            frame.get("gate") or {})})
 
+        started = time.perf_counter()
         try:
             if lf is not None:
                 from langfuse import propagate_attributes
@@ -1352,6 +1728,166 @@ def run(keys: Keys):
 
     return StreamingResponse(event_stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# --------------------------------------------------------------------------- #
+# Agent-friendly discovery surfaces (see discovery.py / discovery.json)         #
+# --------------------------------------------------------------------------- #
+def _origin(request: Request) -> str:
+    """The public origin (scheme://host[:port]) used for absolute URLs."""
+    return str(request.base_url).rstrip("/")
+
+
+def _discovery_document(path: str, request: Request) -> Response:
+    """Render one discovery surface (JSON or text) for the request's origin.
+
+    Bodies are gzipped past ``_GZIP_MIN`` (the catalog and OpenAPI documents are
+    large), with ``Vary: Accept-Encoding`` so caches key on the encoding.
+    """
+    origin = _origin(request)
+    headers = {"Cache-Control": "public, max-age=300", "Vary": "Accept-Encoding"}
+    if path in discovery.JSON_SURFACES:
+        body = json.dumps(discovery.document(discovery.JSON_SURFACES[path], origin, SERVICE_VERSION),
+                          ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        media_type = "application/json; charset=utf-8"
+    else:
+        name, media_type, _filename = discovery.TEXT_SURFACES[path]
+        body = discovery.document(name, origin, SERVICE_VERSION).encode("utf-8")
+    if len(body) >= _GZIP_MIN and "gzip" in request.headers.get("accept-encoding", ""):
+        body = gzip.compress(body, 6)
+        headers["Content-Encoding"] = "gzip"
+    return Response(content=body, media_type=media_type, headers=headers)
+
+
+@app.get("/.well-known/ai-catalog.json")
+def well_known_ai_catalog(request: Request):
+    """Find me: the machine-readable catalog of everything this service offers."""
+    return _discovery_document("/.well-known/ai-catalog.json", request)
+
+
+@app.get("/.well-known/agent-card.json")
+def well_known_agent_card(request: Request):
+    """Find me: the A2A agent card describing capabilities and skills."""
+    return _discovery_document("/.well-known/agent-card.json", request)
+
+
+@app.get("/.well-known/mcp.json")
+def well_known_mcp(request: Request):
+    """Use me: the MCP server manifest (tools, resources and transport)."""
+    return _discovery_document("/.well-known/mcp.json", request)
+
+
+@app.get("/.well-known/oauth-authorization-server")
+def well_known_oauth_authorization_server(request: Request):
+    """Trust me: OAuth 2.0 authorization-server metadata (RFC 8414)."""
+    return _discovery_document("/.well-known/oauth-authorization-server", request)
+
+
+@app.get("/.well-known/oauth-protected-resource")
+def well_known_oauth_protected_resource(request: Request):
+    """Trust me: OAuth 2.0 protected-resource metadata (RFC 9728)."""
+    return _discovery_document("/.well-known/oauth-protected-resource", request)
+
+
+@app.get("/.well-known/security.txt")
+def well_known_security_txt(request: Request):
+    """Trust me: how to report a vulnerability (RFC 9116)."""
+    return _discovery_document("/.well-known/security.txt", request)
+
+
+@app.get("/openapi.json")
+def openapi_document(request: Request):
+    """Read me: the OpenAPI 3.1 description of the REST API."""
+    return _discovery_document("/openapi.json", request)
+
+
+@app.get("/llms.txt")
+def llms_txt(request: Request):
+    """Read me: an LLM-oriented index of the docs and key endpoints."""
+    return _discovery_document("/llms.txt", request)
+
+
+@app.get("/auth.md")
+def auth_md(request: Request):
+    """Read me: how agents authenticate (provider keys, identity token, MCP)."""
+    return _discovery_document("/auth.md", request)
+
+
+@app.get("/robots.txt")
+def robots_txt(request: Request):
+    """Read me: the crawler policy (allow agents, block mutating routes)."""
+    return _discovery_document("/robots.txt", request)
+
+
+@app.get("/api/discovery")
+def discovery_index(request: Request):
+    """A JSON index of every discovery surface this service exposes."""
+    return _discovery_document("/api/discovery", request)
+
+
+# --------------------------------------------------------------------------- #
+# MCP — Model Context Protocol JSON-RPC endpoint (`POST /mcp`)                  #
+# --------------------------------------------------------------------------- #
+def _mcp_tools(origin: str) -> dict:
+    """The read-only tools exposed over MCP, mapped to their implementations.
+
+    Each handler mirrors the body of the matching REST route so the two views
+    of the service never disagree.
+    """
+    return {
+        "get_health": lambda: health(),
+        "get_benchmark": lambda: {
+            "goal": agent_gym.BENCHMARK["goal"],
+            "success_criteria": agent_gym.BENCHMARK["success_criteria"],
+            "sample_data": agent_gym.SAMPLE_DATA,
+        },
+        "list_runs": lambda: {
+            "runs": run_history.recent_runs(50),
+            "count": len(run_history.load_runs()),
+            "baseline_score": run_history.baseline_score(),
+        },
+        "get_leaderboard": lambda: {
+            "rows": run_history.leaderboard(), "count": len(run_history.load_runs()),
+        },
+        "list_integrations": lambda: integrations.summary(),
+        "get_discovery": lambda: discovery.meta(origin, SERVICE_VERSION),
+        "get_telemetry_meta": lambda: {"ok": True, **telemetry_engine.meta()},
+        "list_telemetry_agents": lambda: {
+            "ok": True, "agents": telemetry_engine.agent_summary(),
+            "count": len(telemetry_engine.agent_summary()),
+        },
+        "get_bottlenecks": lambda: {"ok": True, **telemetry_engine.bottlenecks()},
+        "list_models": lambda: models_catalog(),
+        "get_security_policy": lambda: {"ok": True, **security_gateway.policy()},
+        "get_decisions_meta": lambda: {"ok": True, **decision_engine.meta()},
+        "get_voice_meta": lambda: {"ok": True, **voice_engine.meta()},
+        "get_music_meta": lambda: {"ok": True, **music_engine.meta()},
+    }
+
+
+def mcp_call_tool(name: str, origin: str) -> Any:
+    """Run one MCP tool by name (the handler map mirrors the REST routes)."""
+    return _mcp_tools(origin)[name]()
+
+
+@app.post("/mcp")
+async def mcp_endpoint(request: Request):
+    """Model Context Protocol JSON-RPC: initialize, ping, tools/list, tools/call."""
+    body = await request.json()
+    batch = isinstance(body, list)
+    messages = body if batch else [body]
+    origin = _origin(request)
+    replies = []
+    for message in messages:
+        if not isinstance(message, dict):
+            replies.append(discovery.mcp_error(None, -32600, "Invalid Request"))
+            continue
+        reply = discovery.mcp_message(message, origin, SERVICE_VERSION, mcp_call_tool)
+        if reply is not None:
+            replies.append(reply)
+    if not replies:
+        return Response(status_code=204)
+    return JSONResponse(content=replies if batch else replies[0])
 
 
 if __name__ == "__main__":

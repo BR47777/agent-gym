@@ -11,6 +11,7 @@
     { "key": "vector", "label": "Vector store & retrieval" },
     { "key": "image", "label": "Image generation" },
     { "key": "video", "label": "Video & media" },
+    { "key": "music", "label": "Music & audio generation" },
     { "key": "observability", "label": "Observability & tracing" },
     { "key": "deploy", "label": "Deployment & CI" },
     { "key": "workflow", "label": "Workflow & orchestration" }
@@ -73,6 +74,9 @@
     { "key": "misterblocks", "label": "Misterblocks", "group": "video", "base_url": null, "env": "MISTERBLOCKS_API_KEY", "docs": "https://misterblocks.com/", "wired": false, "note": "Bring your own base URL." },
     { "key": "treg", "label": "Treg", "group": "video", "base_url": null, "env": "TREG_API_KEY", "docs": "https://treg.to/app", "wired": false, "note": "Bring your own base URL." },
     { "key": "wistia", "label": "Wistia", "group": "video", "base_url": "https://api.wistia.com", "env": "WISTIA_API_KEY", "docs": "https://wistia.com/", "wired": false },
+
+    { "key": "runpod_yue2", "label": "YuE 2 (RunPod serverless)", "group": "music", "base_url": null, "env": "RUNPOD_API_KEY", "docs": "https://github.com/Kilo-Loco/runpod-yue2", "wired": false, "note": "YuE 2 as a RunPod serverless endpoint; supply your endpoint id + base URL." },
+    { "key": "replicate_yue", "label": "YuE (Replicate)", "group": "music", "base_url": "https://api.replicate.com/v1", "env": "REPLICATE_API_TOKEN", "docs": "https://github.com/multimodal-art-projection/YuE", "wired": false, "note": "Host the YuE weights on Replicate and call the prediction endpoint." },
 
     { "key": "braintrust", "label": "Braintrust", "group": "observability", "base_url": "https://api.braintrust.dev", "env": "BRAINTRUST_API_KEY", "docs": "https://www.braintrust.dev/", "wired": true },
     { "key": "langfuse", "label": "Langfuse", "group": "observability", "base_url": "https://cloud.langfuse.com", "env": "LANGFUSE_PUBLIC_KEY", "docs": "https://langfuse.com/", "wired": true },

@@ -115,6 +115,9 @@
     <a href="/wallet">Wallet</a>
     <a href="/security">Security</a>
     <a href="/decisions">Decisions</a>
+    <a href="/observability">Observability</a>
+    <a href="/voice">Voice</a>
+    <a href="/music">Music</a>
   </span>
 </header>
 
@@ -234,6 +237,8 @@
       <div class="summary" id="summary"></div>
       <div class="summary" id="evaluation"></div>
       <div class="summary" id="governance"></div>
+      <div class="summary" id="observability"></div>
+      <div class="summary" id="voice"></div>
       <div class="summary" id="leaderboard"></div>
       <div class="summary" id="runs"></div>
     </div>
@@ -241,6 +246,7 @@
 </div>
 
 <script src="/static/a2ui-surface.js"></script>
+<script src="/static/module-chat.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let keysOk = false;
@@ -480,6 +486,97 @@ function renderGovernance(ev) {
   $("governance").innerHTML = html;
 }
 
+function renderObservability(data) {
+  const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const d = data || { agents: [], counts: {}, total_runs: 0 };
+  const counts = d.counts || {};
+  const total = d.total_runs || 0;
+  const BOUND_COLOR = { intelligence: "var(--accent)", efficiency: "var(--warn)",
+    context: "#24d3a5", throughput: "#a25cff", none: "var(--ok)" };
+  let html = `<div class="panel"><h2>AI Systems Observability · bottleneck classifier</h2>`;
+  if (!total) {
+    html += `<div class="empty">No observations yet — run the Gym, or open the Observability desk to inject signals.</div></div>`;
+    $("observability").innerHTML = html;
+    return;
+  }
+  const dominant = ["intelligence", "efficiency", "context", "throughput", "none"]
+    .map((k) => [k, counts[k] || 0]).sort((a, b) => b[1] - a[1])[0] || ["none", 0];
+  html += `<div class="badge"><span class="dot ${dominant[1] && dominant[0] !== "none" ? "warn" : "ok"}"></span>${total} run${total === 1 ? "" : "s"} observed · dominant bound: <b style="color:var(--text)">&nbsp;${dominant[1] ? dominant[0] : "balanced"}</b></div>
+    <div class="stat" style="margin-top:10px">
+      <div class="box" style="background:var(--accent)"><div class="k">intelligence</div><div class="v">${counts.intelligence || 0}</div></div>
+      <div class="box" style="background:var(--warn)"><div class="k">efficiency</div><div class="v">${counts.efficiency || 0}</div></div>
+      <div class="box" style="background:#24d3a5"><div class="k">context</div><div class="v">${counts.context || 0}</div></div>
+      <div class="box" style="background:#a25cff"><div class="k">throughput</div><div class="v">${counts.throughput || 0}</div></div>
+    </div>`;
+  const agents = d.agents || [];
+  if (agents.length) {
+    html += `<table style="margin-top:12px"><tr><th>Agent</th><th>Bound</th><th>Diagnosis</th></tr>`
+      + agents.map((a) => `<tr><td>${esc(a.agent_id)}</td><td style="color:${BOUND_COLOR[a.bound] || "var(--accent)"}">${esc(a.label)}</td><td>${esc(a.headline)}</td></tr>`).join("")
+      + `</table>`;
+    const first = agents[0];
+    const acts = (first.actions || []).map((x) => `<li>${esc(x)}</li>`).join("");
+    if (acts) html += `<div class="badge" style="margin-top:10px;align-items:flex-start"><span class="dot warn" style="margin-top:5px"></span><span>Next for <b style="color:var(--text)">${esc(first.agent_id)}</b> — fix the bottleneck, don't just add agents:<ul style="margin:6px 0 0 16px">${acts}</ul></span></div>`;
+  }
+  html += `</div>`;
+  $("observability").innerHTML = html;
+}
+
+async function loadObservability() {
+  const data = await fetch("/api/telemetry/bottlenecks").then((r) => r.json()).catch(() => null);
+  if (data) renderObservability(data); // best-effort
+}
+
+// Voice Intelligence: a compact mirror of the /voice desk. Two demo conversations
+// (a healthy English exchange and a Telugu–English code-switched one) are scored
+// against the multilingual benchmark so the panel is useful without user input.
+const VOICE_DEMO_CASES = [
+  { agent_id: "voice-agent", language: "en", turns: [
+    { speaker: "user", channel: 0, start_ms: 0, end_ms: 1200, text: "book a table", asr_confidence: 0.95 },
+    { speaker: "agent", channel: 1, start_ms: 1350, end_ms: 2600, text: "For how many?", asr_confidence: 0.9 },
+    { speaker: "user", channel: 0, start_ms: 2750, end_ms: 3900, text: "Four at eight", asr_confidence: 0.92 },
+    { speaker: "agent", channel: 1, start_ms: 4050, end_ms: 5400, text: "Confirmed", asr_confidence: 0.93 } ] },
+  { agent_id: "voice-agent", language: "te", turns: [
+    { speaker: "user", channel: 0, start_ms: 0, end_ms: 1300, text: "naa peru Ravi", asr_confidence: 0.9, lang: "te" },
+    { speaker: "agent", channel: 1, start_ms: 1450, end_ms: 2700, text: "Hello Ravi", asr_confidence: 0.9, lang: "en" },
+    { speaker: "user", channel: 0, start_ms: 2900, end_ms: 4200, text: "flight details cheppu", asr_confidence: 0.88, lang: "te" },
+    { speaker: "agent", channel: 1, start_ms: 4400, end_ms: 5700, text: "Sure, one moment", asr_confidence: 0.9, lang: "en" } ] },
+];
+
+function renderVoice(data) {
+  const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const b = (data && data.bench) || { languages: [], runs: 0, avg_score: null, pass_rate: 0 };
+  const consentCount = (data && data.consents && data.consents.count) || 0;
+  const asPct = (v) => (v == null ? "–" : (Number(v) * 100).toFixed(0) + "%");
+  let html = `<div class="panel"><h2>BAZAI Voice Intelligence · Telugu · Hindi · Urdu · English</h2>`;
+  if (!b.runs) {
+    html += `<div class="empty">No voice evaluations yet — open the Voice desk to score conversations.</div></div>`;
+    $("voice").innerHTML = html;
+    return;
+  }
+  html += `<div class="badge"><span class="dot ${b.pass_rate >= 0.5 ? "ok" : "warn"}"></span>${b.runs} conversation${b.runs === 1 ? "" : "s"} scored · avg <b style="color:var(--text)">&nbsp;${asPct(b.avg_score)}</b>&nbsp;· pass ${asPct(b.pass_rate)}</div>
+    <div class="stat" style="margin-top:10px">
+      <div class="box" style="background:var(--accent)"><div class="k">avg score</div><div class="v">${asPct(b.avg_score)}</div></div>
+      <div class="box" style="background:var(--ok)"><div class="k">pass rate</div><div class="v">${asPct(b.pass_rate)}</div></div>
+      <div class="box" style="background:var(--panel-2)"><div class="k">consents</div><div class="v">${consentCount}</div></div>
+    </div>`;
+  const rows = (b.languages || []).map((r) =>
+    `<tr><td>${esc(r.label)}</td><td>${r.runs}</td><td>${asPct(r.avg_score)}</td><td>${asPct(r.pass_rate)}</td><td>${r.code_switched_turns}</td></tr>`).join("");
+  html += `<table style="margin-top:12px"><tr><th>Language</th><th>Runs</th><th>Avg</th><th>Pass</th><th>Code-switch</th></tr>${rows}</table>`;
+  html += `<div class="badge" style="margin-top:10px;align-items:flex-start"><span class="dot warn" style="margin-top:5px"></span><span>Recording consent never implies selling or cloning a voice — the registry enforces separate, explicit scopes.</span></div></div>`;
+  $("voice").innerHTML = html;
+}
+
+async function loadVoice() {
+  const [bench, consents] = await Promise.all([
+    fetch("/api/voice/benchmark", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cases: VOICE_DEMO_CASES }),
+    }).then((r) => r.json()).catch(() => null),
+    fetch("/api/voice/consents").then((r) => r.json()).catch(() => null),
+  ]);
+  renderVoice({ bench, consents }); // best-effort
+}
+
 let runsData = null;
 let leaderboardData = null;
 let runFilter = "ALL";
@@ -550,10 +647,16 @@ function renderLeaderboard(data) {
 }
 
 async function loadRuns() {
-  try { renderRuns(await (await fetch("/api/runs")).json()); } catch (e) { /* history is best-effort */ }
-  try { renderLeaderboard(await (await fetch("/api/leaderboard")).json()); } catch (e) { /* best-effort */ }
+  const [runs, board] = await Promise.all([
+    fetch("/api/runs").then((r) => r.json()).catch(() => null),
+    fetch("/api/leaderboard").then((r) => r.json()).catch(() => null),
+  ]);
+  if (runs) renderRuns(runs);          // history is best-effort
+  if (board) renderLeaderboard(board); // best-effort
 }
 loadRuns();
+loadObservability();
+loadVoice();
 
 $("runBtn").onclick = async () => {
   const btn = $("runBtn");
@@ -563,6 +666,8 @@ $("runBtn").onclick = async () => {
   $("summary").innerHTML = "";
   $("evaluation").innerHTML = "";
   $("governance").innerHTML = "";
+  $("observability").innerHTML = "";
+  $("voice").innerHTML = "";
   ensureA2ui()?.reset();
   try {
     const r = await fetch("/api/run", {
@@ -604,6 +709,8 @@ $("runBtn").onclick = async () => {
     btn.disabled = false;
     btn.textContent = "Run Agent Gym";
     loadRuns();
+    loadObservability();
+    loadVoice();
   }
 };
 
@@ -632,6 +739,66 @@ $("runBtn").onclick = async () => {
     else if (waited > 30000) clearInterval(t);
   }, 400);
 })();
+
+// ---- Module chat: a ChatGPT-style assistant over the Nine-Brain pipeline ----
+BazaiChat.mount({
+  module: "console",
+  title: "Nine-Brain Console",
+  subtitle: "Plan → reason → act → critic → judge → evolve",
+  fab: "Ask the Console",
+  greet: "Hi — I run the Nine-Brain Agent Gym. Describe a goal and I'll execute the full pipeline, then summarise the outcome, evaluation and promotion gate here.",
+  needLabel: "To run, I still need:",
+  prompts: [
+    "Research a topic and produce a short brief",
+    "Plan a 3-step rollout for a new feature",
+  ],
+  requirements: [
+    { id: "openai", label: "OpenAI API key", when: () => $("provider").value === "openai" },
+    { id: "nebius", label: "Nebius API key", when: () => $("provider").value === "nebius" },
+    { id: "providerKey", label: "Provider API key",
+      when: () => !["openai", "nebius"].includes($("provider").value) },
+  ],
+  send: async (text, api) => {
+    api.trace("Submitting the goal to the Agent Gym…");
+    const body = payload();
+    body.goal = text;
+    const r = await fetch("/api/run", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    if (!r.ok || !r.body) throw new Error("Run failed (HTTP " + r.status + ")");
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    let final = null, evaluation = null, governance = null;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const parts = buf.split("\n\n");
+      buf = parts.pop();
+      for (const part of parts) {
+        const line = part.trim();
+        if (!line.startsWith("data:")) continue;
+        let ev; try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { continue; }
+        if (ev.type === "node") api.trace("🧠 " + ev.name + " · round " + ev.round);
+        else if (ev.type === "final") final = ev;
+        else if (ev.type === "evaluation") evaluation = ev;
+        else if (ev.type === "governance") governance = ev;
+        else if (ev.type === "error") return { text: "Run error: " + ev.message, error: true };
+      }
+    }
+    if (!final) return "The run finished without a final frame.";
+    const result = (final.execution && final.execution.result) || "n/a";
+    const score = final.score != null ? final.score : "n/a";
+    const ev = evaluation ? (evaluation.overall ?? (evaluation.judge && evaluation.judge.overall) ?? "n/a") : "n/a";
+    const gate = governance && governance.gate ? governance.gate.decision : "n/a";
+    return "### Result\n" + result +
+      "\n\n### Summary\n" +
+      "**status:** " + (final.status || "n/a") + " · **score:** " + score +
+      "\n**evaluation:** " + ev + " · **promotion gate:** " + gate +
+      "\n\nOpen the Execution trace for the per-brain detail and A2UI surfaces.";
+  },
+});
 </script>
 </body>
 </html>

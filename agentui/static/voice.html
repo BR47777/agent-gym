@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Voice Intelligence · BAZAI PARADISE</title>
+<style>
+  :root {
+    --bg: #090b12; --panel: #141a24; --panel-2: #1b2432; --border: #263041;
+    --text: #e8eef7; --muted: #93a2b8; --accent: #4f8cff; --accent-2: #a25cff;
+    --accent-3: #24d3a5; --ok: #2ecc71; --bad: #e74c3c; --warn: #f1c40f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background:
+      radial-gradient(1000px 460px at 12% -160px, rgba(79,140,255,.18), transparent 60%),
+      radial-gradient(860px 460px at 94% -120px, rgba(162,92,255,.16), transparent 60%),
+      var(--bg);
+    color: var(--text); font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
+  header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px);
+    background: rgba(9,11,18,.85); border-bottom: 1px solid var(--border);
+    padding: 13px 26px; display: flex; align-items: center; gap: 16px; }
+  .brand { font-size: 16px; font-weight: 800; letter-spacing: .5px; }
+  .brand .b2 { background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header .crumb { font-size: 12.5px; color: var(--muted); }
+  .spacer { flex: 1; }
+  header .nav { display: flex; gap: 2px; flex-wrap: wrap; }
+  header .nav a { font-size: 12.5px; color: var(--muted); padding: 6px 10px; border-radius: 8px; }
+  header .nav a:hover { color: var(--text); background: var(--panel); }
+  header .nav a[aria-current="page"] { color: var(--text); background: var(--panel); font-weight: 650; }
+  .wrap { display: grid; grid-template-columns: 420px 1fr; gap: 20px; padding: 22px 26px 60px; max-width: 1520px; margin: 0 auto; }
+  @media (max-width: 1000px) { .wrap { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--muted); margin: 0 0 14px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+  input, select, textarea { width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; font-size: 13px; font-family: inherit; }
+  textarea { resize: vertical; min-height: 150px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; }
+  .row { display: flex; gap: 10px; } .row > div { flex: 1; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  button { margin-top: 14px; padding: 11px 14px; border: 0; border-radius: 9px; font-size: 13.5px;
+    font-weight: 650; cursor: pointer; color: #fff; background: linear-gradient(90deg, var(--accent), var(--accent-2)); width: 100%; }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .status { margin-top: 12px; display: grid; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .badge { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.35);
+    border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -2px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  .bar { height: 7px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .verdict { display: flex; align-items: center; gap: 14px; background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .verdict .big { font-size: 26px; font-weight: 800; color: var(--accent-3); }
+  .verdict .big.warn { color: var(--warn); }
+  .verdict .big.bad { color: var(--bad); }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 4px; }
+  .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .kpi .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .kpi .v { font-size: 17px; font-weight: 700; margin-top: 3px; }
+  /* ---------- dimension rows ---------- */
+  .dim { display: grid; grid-template-columns: 165px 1fr 52px; align-items: center; gap: 10px; margin: 8px 0; }
+  .dim .dn { font-size: 12.5px; }
+  .dim .dv { font-size: 12px; text-align: right; color: var(--muted); }
+  /* ---------- diagnosis card ---------- */
+  .bcard { background: var(--panel-2); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    border-radius: 12px; padding: 13px 15px; margin-top: 12px; }
+  .bcard .head2 { font-size: 13.5px; margin: 4px 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .chips span { font-size: 11px; color: var(--muted); border: 1px solid var(--border);
+    background: var(--panel); border-radius: 999px; padding: 3px 9px; }
+  .acts { margin-top: 11px; }
+  .acts ul { margin: 5px 0 0; padding-left: 18px; } .acts li { font-size: 12.5px; margin: 3px 0; }
+  .legend { display: grid; gap: 9px; }
+  .legend .lg { display: flex; align-items: flex-start; gap: 9px; font-size: 12px; }
+  .legend .sw { width: 10px; height: 10px; border-radius: 3px; margin-top: 4px; flex: 0 0 auto; }
+  .scopes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+  .scopes label { display: flex; align-items: center; gap: 7px; margin: 3px 0; font-size: 12px; color: var(--text); cursor: pointer; }
+  .scopes input { width: auto; }
+  .note { font-size: 11.5px; color: var(--warn); border: 1px solid var(--border); border-left: 3px solid var(--warn);
+    border-radius: 9px; padding: 9px 11px; margin-top: 12px; background: var(--panel-2); }
+  /* ---------- shared polish ---------- */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { transition: filter .12s ease, border-color .12s ease, transform .12s ease; }
+  button:not(:disabled):hover { filter: brightness(1.06); }
+  button:not(:disabled):active { transform: translateY(1px); }
+  button.secondary:not(:disabled):hover { border-color: var(--accent); }
+  input, select, textarea { transition: border-color .12s ease, box-shadow .12s ease; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  .kpi { transition: transform .14s ease, border-color .14s ease; }
+  .kpi:hover { transform: translateY(-2px); border-color: var(--accent); }
+  [id] { scroll-margin-top: 76px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2b3648; border: 2px solid transparent;
+    background-clip: content-box; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3d4c65; background-clip: content-box; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><span class="b1">BAZAI</span> <span class="b2">PARADISE</span></span>
+  <span class="crumb">/ Voice Intelligence — capture · understand · evaluate · improve</span>
+  <span class="spacer"></span>
+  <span class="nav" role="navigation" aria-label="Workspaces">
+    <a href="/">← Home</a>
+    <a href="/console">Console</a>
+    <a href="/rag">Knowledge Hub</a>
+    <a href="/vision">Vision</a>
+    <a href="/wallet">Wallet</a>
+    <a href="/security">Security</a>
+    <a href="/decisions">Decisions</a>
+    <a href="/observability">Observability</a>
+    <a href="/voice" aria-current="page">Voice</a>
+    <a href="/music">Music</a>
+  </span>
+</header>
+
+<div class="wrap">
+  <div>
+    <div class="panel">
+      <h2>1 · Evaluate a conversation</h2>
+      <div class="muted">A two-speaker conversation with millisecond timings and per-turn ASR confidence. The
+        engine scores interruptions, turn-taking, latency, accent robustness and conversational quality.</div>
+      <label>Conversation (JSON)</label>
+      <textarea id="vConv" spellcheck="false"></textarea>
+      <button id="evalBtn">Evaluate</button>
+      <button class="secondary" id="demoBtn">Load a demo case</button>
+      <div class="status" id="evalStatus"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>2 · Evaluating speech data in the modern voice stack</h2>
+      <div class="muted">The shift from big speech datasets to "large conversational datasets": what matters is
+        natural, consented, two-channel conversation — not hours of monologue. The five dimensions below are the
+        ones that decide whether a voice agent feels human.</div>
+      <div class="legend" id="legend" style="margin-top:12px"><div class="muted">Loading…</div></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>3 · Evaluation verdict</h2>
+      <div class="verdict" id="verdict">
+        <span class="big" id="vBig">—</span>
+        <span class="muted" id="vSub">Evaluate a conversation to see its score and diagnosed weak dimension.</span>
+      </div>
+      <div id="dims"></div>
+      <div class="kv" id="metrics" style="margin-top:12px"></div>
+      <div id="diagnosis"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>4 · Multilingual benchmark · Telugu · Hindi · Urdu · English</h2>
+      <div class="muted">A per-language scoreboard over a batch of conversations. Code-switching turns are counted
+        separately — the shortage of spontaneous multilingual data is the real gap in this market.</div>
+      <button class="secondary" id="benchBtn" style="margin-top:12px">Run benchmark over demo cases</button>
+      <div id="bench" style="margin-top:14px"><div class="muted">Run the benchmark to build the scoreboard.</div></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>5 · Voice rights &amp; consent registry</h2>
+      <div class="muted">Every recording needs documented consent per scope. Permission to record is not
+        permission to sell or to clone a voice — the registry enforces the difference.</div>
+      <label>Speaker / subject</label>
+      <input id="cSubject" placeholder="speaker-01" />
+      <label>Consent scopes</label>
+      <div class="scopes" id="cScopes"></div>
+      <div class="row" style="margin-top:10px">
+        <div><label>Expires at (optional)</label><input id="cExpires" placeholder="2027-01-01T00:00:00Z" /></div>
+        <div><label>Retention (days)</label><input id="cRetention" type="number" step="1" placeholder="365" /></div>
+      </div>
+      <button id="grantBtn">Grant consent</button>
+      <button class="secondary" id="checkBtn">Check recording + transcription + training</button>
+      <div class="status" id="cStatus"></div>
+      <div class="note">Recording consent alone never unlocks training, commercial licensing or voice cloning.
+        Those are separate, explicit opt-ins.</div>
+      <div id="consents" style="margin-top:14px"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>6 · Two-channel capture &amp; annotation pipeline</h2>
+      <div class="muted">Captured sessions move through queued → transcribed → diarized → labeled → reviewed →
+        approved. The dataset marketplace stays out of scope until demand is proven and rights are solved.</div>
+      <button class="secondary" id="seedBtn" style="margin-top:12px">Seed a full-stack demo (consent → capture → evaluate)</button>
+      <div class="status" id="seedStatus"></div>
+      <div id="sessions" style="margin-top:6px"></div>
+      <div id="tasks" style="margin-top:14px"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/module-chat.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const pct = (p) => `${(Number(p) * 100).toFixed(0)}%`;
+
+const DIM_COLOR = {
+  interruption: "#ff6b6b", turn_taking: "#ffa94d", latency: "#f1c40f",
+  accent_robustness: "#24d3a5", conversational_quality: "#4f8cff",
+};
+const DIM_LABEL = {
+  interruption: "Interruption control", turn_taking: "Turn-taking", latency: "Response latency",
+  accent_robustness: "Accent robustness", conversational_quality: "Conversational quality",
+};
+let META = null;
+
+function statusLine(box, kind, text) {
+  const el = document.createElement("div");
+  el.className = "badge";
+  el.innerHTML = `<span class="dot ${kind}"></span><span></span>`;
+  el.querySelector("span:last-child").textContent = text;
+  box.appendChild(el);
+}
+function setBusy(box, text) {
+  box.innerHTML = `<div class="badge"><span class="spin"></span><span>${esc(text)}</span></div>`;
+}
+async function post(path, body) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return res.json();
+}
+
+// ---- Demo cases (health / each of the five bounds / code-switching) -------- //
+const DEMOS = [
+  { label: "Healthy (English)", conversation: { agent_id: "voice-agent", language: "en", turns: [
+    { speaker: "user", channel: 0, start_ms: 0, end_ms: 1200, text: "book a table", asr_confidence: 0.95 },
+    { speaker: "agent", channel: 1, start_ms: 1350, end_ms: 2600, text: "For how many?", asr_confidence: 0.9 },
+    { speaker: "user", channel: 0, start_ms: 2750, end_ms: 3900, text: "Four at eight", asr_confidence: 0.92 },
+    { speaker: "agent", channel: 1, start_ms: 4050, end_ms: 5400, text: "Confirmed", asr_confidence: 0.93 } ] } },
+  { label: "Latency-bound", conversation: { agent_id: "voice-agent", language: "en", turns: [
+    { speaker: "user", channel: 0, start_ms: 0, end_ms: 1000, text: "what time is my flight", asr_confidence: 0.94 },
+    { speaker: "agent", channel: 1, start_ms: 5200, end_ms: 6400, text: "Let me check", asr_confidence: 0.9 },
+    { speaker: "user", channel: 0, start_ms: 6600, end_ms: 7500, text: "ok", asr_confidence: 0.95 },
+    { speaker: "agent", channel: 1, start_ms: 11800, end_ms: 13000, text: "It is at 6pm", asr_confidence: 0.92 } ] } },
+  { label: "Interruption-bound", conversation: { agent_id: "voice-agent", language: "en", turns: [
+    { speaker: "user", channel: 0, start_ms: 0, end_ms: 1500, text: "I want to", asr_confidence: 0.9 },
+    { speaker: "agent", channel: 1, start_ms: 1000, end_ms: 2600, text: "Sure, tell me more", asr_confidence: 0.9 },
+    { speaker: "user", channel: 0, start_ms: 2000, end_ms: 3600, text: "change my", asr_confidence: 0.9 },
+    { speaker: "agent", channel: 1, start_ms: 3000, end_ms: 4600, text: "Yes?", asr_confidence: 0.9 },
+    { speaker: "user", channel: 0, start_ms: 4000, end_ms: 5600, text: "booking", asr_confidence: 0.9 },
+    { speaker: "agent", channel: 1, start_ms: 5000, end_ms: 6600, text: "Got it", asr_confidence: 0.9 } ] } },
+  { label: "Turn-taking-bound", conversation: { agent_id: "voice-agent", language: "en", turns: [
+    { speaker: "user", channel: 0, start_ms: 0, end_ms: 800, text: "help", asr_confidence: 0.93 },
+    { speaker: "agent", channel: 1, start_ms: 1000, end_ms: 9000, text: "long monologue", asr_confidence: 0.9 },
+    { speaker: "user", channel: 0, start_ms: 9100, end_ms: 9700, text: "thanks", asr_confidence: 0.94 } ] } },
+  { label: "Accent-bound", conversation: { agent_id: "voice-agent", language: "en", turns: [
+    { speaker: "user", channel: 0, start_ms: 0, end_ms: 1200, text: "schedule a call", asr_confidence: 0.42 },
+    { speaker: "agent", channel: 1, start_ms: 1400, end_ms: 2600, text: "when?", asr_confidence: 0.9 },
+    { speaker: "user", channel: 0, start_ms: 2800, end_ms: 4000, text: "tomorrow", asr_confidence: 0.38 },
+    { speaker: "agent", channel: 1, start_ms: 4200, end_ms: 5400, text: "done", asr_confidence: 0.9 } ] } },
+  { label: "Code-switched (Telugu–English)", conversation: { agent_id: "voice-agent", language: "te", turns: [
+    { speaker: "user", channel: 0, start_ms: 0, end_ms: 1300, text: "naa peru Ravi", asr_confidence: 0.9, lang: "te" },
+    { speaker: "agent", channel: 1, start_ms: 1450, end_ms: 2700, text: "Hello Ravi", asr_confidence: 0.9, lang: "en" },
+    { speaker: "user", channel: 0, start_ms: 2900, end_ms: 4200, text: "flight details cheppu", asr_confidence: 0.88, lang: "te" },
+    { speaker: "agent", channel: 1, start_ms: 4400, end_ms: 5700, text: "Sure, one moment", asr_confidence: 0.9, lang: "en" } ] } },
+];
+let demoIdx = 0;
+
+function loadDemo() {
+  const d = DEMOS[demoIdx % DEMOS.length];
+  $("vConv").value = JSON.stringify(d.conversation, null, 2);
+  demoIdx += 1;
+  $("evalStatus").innerHTML = "";
+  statusLine($("evalStatus"), "warn", "Loaded demo: " + d.label);
+}
+
+// ---- Render ----------------------------------------------------------------- //
+function renderVerdict(res) {
+  const big = $("vBig");
+  big.className = "big" + (res.passed ? "" : (res.score < 0.7 ? " bad" : " warn"));
+  big.textContent = (res.score * 100).toFixed(0) + "%";
+  $("vSub").textContent = (res.passed ? "PASSED" : "FAILED") + " · " +
+    (res.language || "en").toUpperCase() + " · " + res.metrics.turns + " turns · weakest: " +
+    (DIM_LABEL[res.diagnosis.dimension] || res.diagnosis.dimension);
+
+  const dims = res.dimensions || {};
+  $("dims").innerHTML = Object.keys(DIM_LABEL).map((k) => {
+    const v = Number(dims[k] || 0);
+    return `<div class="dim"><span class="dn">${esc(DIM_LABEL[k])}</span>
+      <span class="bar"><i style="width:${(v * 100).toFixed(1)}%;background:${DIM_COLOR[k]}"></i></span>
+      <span class="dv">${(v * 100).toFixed(0)}%</span></div>`;
+  }).join("");
+
+  const m = res.metrics;
+  const tiles = [["Turns", m.turns], ["Interruptions", m.interruptions],
+    ["Avg response", m.avg_response_ms + " ms"], ["Max response", m.max_response_ms + " ms"],
+    ["Turn balance", pct(m.turn_balance)], ["ASR confidence", pct(m.accent_robustness)],
+    ["User talk", m.user_talk_ms + " ms"], ["Agent talk", m.agent_talk_ms + " ms"],
+    ["Code-switched", m.code_switched_turns + " turns"]];
+  $("metrics").innerHTML = tiles.map(([k, v]) =>
+    `<div class="kpi"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("");
+
+  const d = res.diagnosis || {};
+  const color = DIM_COLOR[d.dimension] || "var(--accent)";
+  const ev = (d.evidence || []).map((x) => `<span>${esc(x)}</span>`).join("");
+  const acts = (d.actions || []).map((x) => `<li>${esc(x)}</li>`).join("");
+  $("diagnosis").innerHTML = `<div class="bcard" style="border-left-color:${color}">
+    <div class="badge"><span class="dot" style="background:${color}"></span>
+      <b style="color:${color}">${esc(d.label || d.dimension)}</b>
+      <span class="muted">confidence ${pct(d.confidence)}</span></div>
+    <div class="head2">${esc(d.headline || "")}</div>
+    <div class="bar"><i style="width:${((d.confidence || 0) * 100).toFixed(1)}%;background:${color}"></i></div>
+    ${ev ? `<div class="chips">${ev}</div>` : ""}
+    <div class="acts"><div class="muted">Suggested action — target the diagnosed dimension, not the model in general</div>
+      <ul>${acts}</ul></div>
+  </div>`;
+}
+
+function renderBench(b) {
+  const rows = (b.languages || []).map((r) =>
+    `<tr><td>${esc(r.label)} <span class="muted">(${esc(r.language)})</span></td>
+      <td>${r.runs}</td><td>${pct(r.avg_score)}</td><td>${pct(r.pass_rate)}</td>
+      <td>${pct(r.dimensions.latency)}</td><td>${pct(r.dimensions.interruption)}</td>
+      <td>${r.code_switched_turns}</td></tr>`).join("");
+  $("bench").innerHTML =
+    `<div class="kv"><div class="kpi"><div class="k">Cases</div><div class="v">${b.runs}</div></div>
+      <div class="kpi"><div class="k">Avg score</div><div class="v">${b.avg_score == null ? "—" : pct(b.avg_score)}</div></div>
+      <div class="kpi"><div class="k">Pass rate</div><div class="v">${pct(b.pass_rate)}</div></div></div>
+     <table><thead><tr><th>Language</th><th>Runs</th><th>Avg</th><th>Pass</th>
+      <th>Latency</th><th>Interrupt</th><th>Code-switch</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderConsents(rows) {
+  if (!rows.length) { $("consents").innerHTML = '<div class="muted">No consent records yet.</div>'; return; }
+  $("consents").innerHTML = `<table><thead><tr><th>Subject</th><th>Scopes</th><th>Status</th><th>Granted</th></tr></thead><tbody>` +
+    rows.map((c) => `<tr><td>${esc(c.subject)}</td><td>${esc((c.scopes || []).join(", "))}</td>
+      <td>${esc(c.status)}</td><td class="muted">${esc(c.granted_at)}</td></tr>`).join("") +
+    `</tbody></table>`;
+}
+
+function renderSessions(rows) {
+  if (!rows.length) { $("sessions").innerHTML = '<div class="muted">No capture sessions yet.</div>'; return; }
+  $("sessions").innerHTML = `<div class="muted" style="margin-top:6px">Capture sessions</div>` +
+    `<table><thead><tr><th>Agent</th><th>Languages</th><th>Channels</th><th>Utterances</th><th>Status</th></tr></thead><tbody>` +
+    rows.map((s) => `<tr><td>${esc(s.agent_id)}</td><td>${esc((s.languages || []).join(", "))}</td>
+      <td>${(s.participants || []).length}</td><td>${(s.utterances || []).length}</td>
+      <td>${esc(s.status)}</td></tr>`).join("") + `</tbody></table>`;
+}
+
+function renderTasks(summary) {
+  const st = (summary && summary.stages) || {};
+  const tiles = Object.entries(st).map(([k, v]) =>
+    `<div class="kpi"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`).join("");
+  $("tasks").innerHTML = `<div class="muted">Annotation pipeline ("${(summary && summary.total) || 0}" tasks)</div>
+    <div class="kv" style="margin-top:8px">${tiles}</div>`;
+}
+
+// ---- Loaders ---------------------------------------------------------------- //
+async function loadMeta() {
+  try {
+    const m = await (await fetch("/api/voice/meta")).json();
+    META = m;
+    $("legend").innerHTML = (m.dimensions || []).map((d) =>
+      `<div class="lg"><span class="sw" style="background:${DIM_COLOR[d.key] || "var(--accent)"}"></span>` +
+      `<span><b>${esc(d.label)}</b><br><span class="muted">${esc(d.what_goes_wrong)} ${esc(d.provides)}</span></span></div>`).join("");
+    $("cScopes").innerHTML = (m.scopes || []).map((s) =>
+      `<label><input type="checkbox" value="${esc(s.key)}"${s.required ? " checked" : ""}> ${esc(s.label)}</label>`).join("");
+  } catch (e) { $("legend").innerHTML = '<div class="muted">Could not load the Voice Intelligence spec.</div>'; }
+}
+
+async function loadState() {
+  try {
+    const c = await (await fetch("/api/voice/consents")).json();
+    renderConsents(c.consents || []);
+  } catch (e) { /* keep */ }
+  try {
+    const s = await (await fetch("/api/voice/sessions")).json();
+    renderSessions(s.sessions || []);
+  } catch (e) { /* keep */ }
+  try {
+    const t = await (await fetch("/api/voice/tasks")).json();
+    renderTasks(t.summary);
+  } catch (e) { /* keep */ }
+}
+
+$("evalBtn").onclick = async () => {
+  const box = $("evalStatus");
+  box.innerHTML = "";
+  let conv;
+  try { conv = JSON.parse($("vConv").value); }
+  catch (e) { statusLine(box, "bad", "Conversation JSON is not valid."); return; }
+  setBusy(box, "Scoring five dimensions…");
+  try {
+    const res = await post("/api/voice/evaluate", conv);
+    box.innerHTML = "";
+    if (!res.ok) { statusLine(box, "bad", res.error || "Could not evaluate"); return; }
+    statusLine(box, res.passed ? "ok" : "warn", res.passed ? "Passed all five dimensions" : "Below target on " + (DIM_LABEL[res.diagnosis.dimension] || ""));
+    renderVerdict(res);
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+$("benchBtn").onclick = async () => {
+  setBusy($("bench"), "Scoring the benchmark batch…");
+  try {
+    const b = await post("/api/voice/benchmark", { cases: DEMOS.map((d) => d.conversation) });
+    renderBench(b);
+  } catch (e) { $("bench").innerHTML = '<div class="muted">Benchmark failed: ' + esc(String(e)) + "</div>"; }
+};
+
+$("grantBtn").onclick = async () => {
+  const box = $("cStatus");
+  box.innerHTML = "";
+  const scopes = Array.from($("cScopes").querySelectorAll("input:checked")).map((i) => i.value);
+  const retention = $("cRetention").value.trim();
+  const body = { subject: $("cSubject").value.trim() || "speaker", scopes,
+    expires_at: $("cExpires").value.trim() || null,
+    retention_days: retention === "" ? null : Number(retention) };
+  setBusy(box, "Registering consent…");
+  try {
+    const res = await post("/api/voice/consent/grant", body);
+    box.innerHTML = "";
+    if (!res.ok) { statusLine(box, "bad", res.error || "Could not grant"); return; }
+    statusLine(box, "ok", "Consent " + res.consent.id + " recorded (hash-chained)");
+    await loadState();
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+$("checkBtn").onclick = async () => {
+  const box = $("cStatus");
+  box.innerHTML = "";
+  setBusy(box, "Checking the capture gate…");
+  try {
+    const c = await (await fetch("/api/voice/consents")).json();
+    const ids = (c.consents || []).filter((x) => x.status === "active").map((x) => x.id);
+    const res = await post("/api/voice/consent/check", { ids, scopes: ["recording", "transcription", "training"] });
+    box.innerHTML = "";
+    if (res.ok) statusLine(box, "ok", "Gate open: recording + transcription + training are covered");
+    else statusLine(box, "bad", "Gate closed — missing: " + (res.missing || []).join(", "));
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+$("seedBtn").onclick = async () => {
+  const box = $("seedStatus");
+  box.innerHTML = "";
+  setBusy(box, "Granting consent, capturing two channels, evaluating…");
+  try {
+    const a = await post("/api/voice/consent/grant", { subject: "speaker-A", scopes: ["recording", "transcription", "training"], retention_days: 365 });
+    const b = await post("/api/voice/consent/grant", { subject: "speaker-B", scopes: ["recording", "transcription"], retention_days: 365 });
+    if (!a.ok || !b.ok) { box.innerHTML = ""; statusLine(box, "bad", "Could not grant demo consent"); return; }
+    const s = await post("/api/voice/sessions", { agent_id: "demo-voice-agent", language: "te",
+      participants: [{ name: "speaker-A", channel: 0, consent_id: a.consent.id }, { name: "speaker-B", channel: 1, consent_id: b.consent.id }] });
+    if (!s.ok) { box.innerHTML = ""; statusLine(box, "bad", s.error || "Could not open session"); return; }
+    const sid = s.session.id;
+    const utts = DEMOS[5].conversation.turns;
+    for (const u of utts) await post("/api/voice/sessions/" + encodeURIComponent(sid) + "/utterances", u);
+    const fin = await post("/api/voice/sessions/" + encodeURIComponent(sid) + "/finalize", {});
+    if (!fin.ok) { box.innerHTML = ""; statusLine(box, "bad", fin.error || "Could not finalize"); return; }
+    const ev = await post("/api/voice/evaluate", fin.conversation);
+    const task = await post("/api/voice/tasks", { session_id: sid, language: "te" });
+    if (task.ok) await post("/api/voice/tasks/" + encodeURIComponent(task.task.id) + "/advance", { to: "transcribed", labels: { diarization: "2-speaker" } });
+    box.innerHTML = "";
+    statusLine(box, "ok", "Captured session " + sid + " · evaluated " + pct(ev.score) + (ev.passed ? " (passed)" : " (below target)"));
+    renderVerdict(ev);
+    await loadState();
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+loadMeta();
+loadDemo();
+loadState();
+
+// ---- Module chat: a ChatGPT-style assistant over voice intelligence -------- //
+BazaiChat.mount({
+  module: "voice",
+  title: "Voice Intelligence",
+  subtitle: "capture · understand · evaluate · improve",
+  fab: "Ask Voice",
+  greet: "Ask me to evaluate a voice agent or explain a dimension. I score interruptions, turn-taking, latency, accent robustness and conversational quality — and I gate every recording on documented consent.",
+  prompts: ["Why is the agent interrupting?", "Is the Telugu conversation better than English?"],
+  requirements: [],
+  send: async (text, api) => {
+    api.trace("Scoring the voice benchmark…");
+    const meta = META || await (await fetch("/api/voice/meta")).json();
+    const b = await post("/api/voice/benchmark", { cases: DEMOS.map((d) => d.conversation) });
+    const rows = b.languages || [];
+    const best = rows.slice().sort((x, y) => y.avg_score - x.avg_score)[0];
+    const worst = rows.slice().sort((x, y) => x.avg_score - y.avg_score)[0];
+    const parts = [];
+    if (best) parts.push("**" + best.label + "** leads at " + pct(best.avg_score) + " across " + best.runs + " run(s)");
+    if (worst) parts.push("**" + worst.label + "** trails at " + pct(worst.avg_score));
+    return parts.join("; ") + ".\n\nAcross " + b.runs + " demo conversations the pass rate is " + pct(b.pass_rate) +
+      ". The five dimensions are " + (meta.dimensions || []).map((d) => d.label.toLowerCase()).join(", ") +
+      ".\n\nRemember the rule that makes this valuable: permission to record is not permission to sell or clone. " +
+      "Every captured session is gated on explicit, per-scope consent (" + (meta.scopes || []).length + " scopes).";
+  },
+});
+</script>
+</body>
+</html>

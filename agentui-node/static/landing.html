@@ -39,6 +39,7 @@
   .top-cta { font-size: 12.5px; font-weight: 700; color: #fff; padding: 8px 14px;
     border-radius: 9px; background: linear-gradient(90deg, var(--accent), var(--accent-2));
     white-space: nowrap; }
+  .top-cta.ghost { background: var(--panel); border: 1px solid var(--border-2); color: var(--text); }
   @media (max-width: 860px) {
     header { padding: 11px 16px; gap: 12px; row-gap: 8px; }
     .top-cta { padding: 7px 12px; }
@@ -228,6 +229,73 @@
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   }
+
+  /* ---------- Problem / value ---------- */
+  .sec-eyebrow { display: inline-block; font-size: 11px; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--accent-3); border: 1px solid rgba(36,211,165,.35); border-radius: 999px;
+    padding: 4px 12px; margin-bottom: 12px; background: rgba(36,211,165,.06); }
+  .pains { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .pain { position: relative; background: linear-gradient(180deg, rgba(231,76,60,.06), var(--panel));
+    border: 1px solid var(--border); border-left: 3px solid var(--bad); border-radius: 13px; padding: 16px 18px; }
+  .pain .pi { font-size: 18px; }
+  .pain h3 { margin: 8px 0 5px; font-size: 14.5px; font-weight: 750; }
+  .pain p { margin: 0; font-size: 12.5px; color: var(--muted); }
+  .solve { margin-top: 16px; background: linear-gradient(180deg, rgba(36,211,165,.08), var(--panel));
+    border: 1px solid rgba(36,211,165,.28); border-radius: 14px; padding: 16px 18px; font-size: 13.5px; }
+  .solve b { color: var(--accent-3); }
+
+  /* ---------- Use cases ---------- */
+  .ucs { display: grid; gap: 15px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .uc { background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 17px;
+    display: flex; flex-direction: column; gap: 10px;
+    transition: transform .13s ease, border-color .13s ease, box-shadow .13s ease; }
+  .uc:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 14px 40px rgba(79,140,255,.14); }
+  .uc .uh { display: flex; align-items: center; gap: 10px; }
+  .uc .ui { font-size: 21px; width: 42px; height: 42px; border-radius: 11px; flex: 0 0 auto; display: flex;
+    align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(79,140,255,.22), rgba(162,92,255,.22)); border: 1px solid var(--border); }
+  .uc .ut { font-weight: 750; font-size: 15px; }
+  .uc .um { margin-left: auto; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+    padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border-2); color: var(--accent); white-space: nowrap; }
+  .uc .row { display: flex; gap: 8px; font-size: 12.5px; align-items: flex-start; }
+  .uc .row .tag { flex: 0 0 62px; font-size: 10px; font-weight: 800; letter-spacing: .08em;
+    text-transform: uppercase; padding-top: 2px; }
+  .uc .row.prob .tag { color: var(--bad); }
+  .uc .row.out .tag { color: var(--ok); }
+  .uc .row .txt { color: #b7c2d3; }
+
+  /* ---------- ROI ---------- */
+  .roi-card { background: linear-gradient(180deg, var(--panel), var(--bg-2)); border: 1px solid var(--border-2);
+    border-radius: 18px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  .roi-grid { display: grid; gap: 20px; grid-template-columns: minmax(260px, 330px) 1fr; }
+  @media (max-width: 760px) { .roi-grid { grid-template-columns: 1fr; } }
+  .roi-in label { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 6px; }
+  .roi-in label:first-child { margin-top: 0; }
+  .roi-in input { width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 9px; padding: 10px 12px; font-size: 14px; font-family: inherit; }
+  .roi-out { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-content: start; }
+  .roi-kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 13px; padding: 14px 16px; }
+  .roi-kpi .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+  .roi-kpi .v { font-size: 26px; font-weight: 850; letter-spacing: -.5px; margin-top: 4px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-3));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .roi-kpi .u { font-size: 11.5px; color: var(--muted-2); margin-top: 2px; }
+  .roi-kpi.pos .v { background: linear-gradient(90deg, var(--ok), var(--accent-3));
+    -webkit-background-clip: text; background-clip: text; }
+  .roi-note { font-size: 11.5px; color: var(--muted-2); margin-top: 16px; }
+  .roi-bad { color: var(--bad); font-size: 12.5px; margin-top: 10px; min-height: 16px; }
+
+  /* ---------- Contact ---------- */
+  .contact { background: linear-gradient(120deg, rgba(79,140,255,.14), rgba(162,92,255,.12) 55%, rgba(36,211,165,.12));
+    border: 1px solid var(--border-2); border-radius: 18px; padding: 26px; text-align: center; }
+  .contact h2 { font-size: 24px; margin: 0 0 6px; font-weight: 800; }
+  .contact p { color: var(--muted); margin: 0 auto 18px; max-width: 620px; font-size: 14px; }
+  .contact .cl { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .contact .cl a { display: inline-flex; align-items: center; gap: 9px; padding: 12px 20px; border-radius: 11px;
+    font-weight: 700; font-size: 14px; border: 1px solid var(--border-2); background: var(--panel); color: var(--text); }
+  .contact .cl a.primary { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff;
+    border-color: transparent; box-shadow: 0 10px 34px rgba(79,140,255,.28); }
+  .contact .cl a:hover { transform: translateY(-1px); }
 </style>
 </head>
 <body>
@@ -235,14 +303,16 @@
   <span class="brand"><span class="b1">BAZAI</span> <span class="b2">PARADISE</span></span>
   <nav aria-label="Primary">
     <a href="#top">Home</a>
+    <a href="#problem">Why</a>
     <a href="#capabilities">Capabilities</a>
     <a href="#features">Marketplace</a>
-    <a href="#" data-open="ai-agent-builder">Agent Builder</a>
-    <a href="#" data-open="multi-agent-swarms">Multi-Agent Swarms</a>
+    <a href="#usecases">Use cases</a>
+    <a href="#roi">ROI</a>
     <a href="#enterprise">Enterprise</a>
-    <a href="#journey">Experience</a>
+    <a href="#contact">Contact</a>
   </nav>
   <span class="spacer"></span>
+  <a class="top-cta ghost" href="mailto:bazeed.shaik@gmail.com">Talk to us</a>
   <a class="top-cta" href="/console">Console →</a>
 </header>
 
@@ -304,10 +374,92 @@
   <div class="steps" id="stepGrid"></div>
 </section>
 
+<section id="problem">
+  <span class="sec-eyebrow">The problem</span>
+  <div class="sec-head">
+    <h2>What we solve</h2>
+    <span class="hint">why teams stall before production</span>
+  </div>
+  <p class="sec-sub">Anyone can demo one agent. Far fewer can run many of them safely, observably and on
+     budget. BAZAI PARADISE closes that gap.</p>
+  <div class="pains" id="painGrid"></div>
+  <div class="solve">
+    <b>One Paradise.</b> A single credential layer, a zero-trust gateway and one agent runtime across
+    discovery → build → deploy → monitor → govern — so agent programmes reach production instead of
+    stalling in pilots.
+  </div>
+</section>
+
+<section id="usecases">
+  <span class="sec-eyebrow">Use cases</span>
+  <div class="sec-head">
+    <h2>What you build with it</h2>
+    <span class="hint">problem → outcome, module by module</span>
+  </div>
+  <p class="sec-sub">Six live workspaces, each solving one concrete problem end to end.</p>
+  <div class="ucs" id="ucGrid"></div>
+</section>
+
+<section id="roi">
+  <span class="sec-eyebrow">ROI</span>
+  <div class="sec-head">
+    <h2>Return on investment</h2>
+    <span class="hint">illustrative — set your own numbers</span>
+  </div>
+  <p class="sec-sub">Model the value of automating agent work with your own team's figures. Everything
+     below recalculates live as you type.</p>
+  <div class="roi-card">
+    <div class="roi-grid">
+      <div class="roi-in">
+        <label for="roiAgents">Agents running</label>
+        <input id="roiAgents" type="number" min="0" step="1" value="20" />
+        <label for="roiHours">Hours saved per agent / week</label>
+        <input id="roiHours" type="number" min="0" step="1" value="10" />
+        <label for="roiCost">Fully-loaded hourly cost (USD)</label>
+        <input id="roiCost" type="number" min="0" step="1" value="45" />
+        <label for="roiPrice">Platform cost per agent / month (USD)</label>
+        <input id="roiPrice" type="number" min="0" step="1" value="200" />
+        <div class="roi-bad" id="roiErr"></div>
+      </div>
+      <div class="roi-out">
+        <div class="roi-kpi"><div class="k">Hours saved / month</div><div class="v" id="roiHoursOut">—</div>
+          <div class="u">across all agents</div></div>
+        <div class="roi-kpi"><div class="k">Value saved / month</div><div class="v" id="roiValueOut">—</div>
+          <div class="u">labour equivalent</div></div>
+        <div class="roi-kpi"><div class="k">Platform cost / month</div><div class="v" id="roiCostOut">—</div>
+          <div class="u">subscription equivalent</div></div>
+        <div class="roi-kpi pos"><div class="k">Net benefit / month</div><div class="v" id="roiNetOut">—</div>
+          <div class="u">value minus cost</div></div>
+        <div class="roi-kpi"><div class="k">Annual ROI</div><div class="v" id="roiPctOut">—</div>
+          <div class="u">net ÷ platform cost</div></div>
+        <div class="roi-kpi"><div class="k">Payback</div><div class="v" id="roiPayOut">—</div>
+          <div class="u">months to break even</div></div>
+      </div>
+    </div>
+    <div class="roi-note">Illustrative model. Assumes ~4.33 weeks per month and that saved hours translate
+      to recovered capacity at the hourly cost you enter. Replace the inputs with your own measured
+      baselines for a defensible business case.</div>
+  </div>
+</section>
+
+<section id="contact">
+  <div class="contact">
+    <h2>Talk to us</h2>
+    <p>Want this running on your own documents, images, payments and policies? Reach out and we'll scope
+       it with you.</p>
+    <div class="cl">
+      <a class="primary" href="mailto:bazeed.shaik@gmail.com">✉️ bazeed.shaik@gmail.com</a>
+      <a href="tel:+918050453151">📞 +91 80504 53151</a>
+    </div>
+  </div>
+</section>
+
 <footer>
   <strong>BAZAI PARADISE</strong> · One Paradise. Unlimited Intelligence.<br />
   Credentials are entered per feature and kept in this browser session only — never exposed to other
-  agents. Workspace console: <code>/console</code>
+  agents. Workspace console: <code>/console</code><br />
+  Contact: <a href="mailto:bazeed.shaik@gmail.com">bazeed.shaik@gmail.com</a> ·
+  <a href="tel:+918050453151">+91 80504 53151</a>
 </footer>
 
 <div class="overlay" id="overlay">
@@ -507,6 +659,38 @@ const STEPS = [
   { n: "05", t: "Activate Feature", d: "Turn it on and open the workspace — ready to build." },
 ];
 
+// The problem BAZAI PARADISE exists to solve, one pain per card.
+const PAINS = [
+  { i: "🧩", t: "Tool sprawl", d: "Agents, models, RAG, voice, vision and payments live in disconnected silos — every team re-wires its own stack." },
+  { i: "🔑", t: "Credential risk", d: "API keys are copy-pasted across notebooks and services with no vault, rotation or per-agent scope." },
+  { i: "🚨", t: "No guardrails", d: "Prompt injection, tool poisoning and runaway spend reach production unchecked." },
+  { i: "🕶️", t: "Black-box quality", d: "No evaluation, no traces, no promotion gate — you can't tell whether an agent improved or regressed." },
+  { i: "💸", t: "Unpredictable cost", d: "Token and model spend is invisible until the invoice lands, with no per-agent budget." },
+  { i: "🏗️", t: "Pilot purgatory", d: "Great demos never reach production because governance, identity and observability arrive last." },
+];
+
+// Use cases: each maps a concrete problem to an outcome and the module that delivers it.
+const USE_CASES = [
+  { i: "📚", n: "Customer & knowledge support", m: "Knowledge Hub",
+    p: "Answers buried in PDFs, policies and wikis — agents hallucinate or stall.",
+    o: "Grounded, cited answers retrieved from your own indexed documents." },
+  { i: "👁️", n: "Industrial safety & inspection", m: "Vision",
+    p: "Manual image review doesn't scale and misses hazards.",
+    o: "Describe + detect PPE and hazards with boxes, confidence and analytics." },
+  { i: "👛", n: "Agentic payments & procurement", m: "Wallet",
+    p: "Letting agents spend money invites fraud and runaway cost.",
+    o: "Intent → authorization → policy → risk → verification, with a signed audit trail." },
+  { i: "🛡️", n: "Prompt-injection defence", m: "Security",
+    p: "Untrusted text, tools and outputs hijack agents in production.",
+    o: "Scan six injection families + invisible-character smuggling before they act." },
+  { i: "🧮", n: "Decision automation", m: "Decisions",
+    p: "Routing and yes/no/score calls are inconsistent and expensive.",
+    o: "Typed decisions (choice / predicate / score) with cost-aware model routing." },
+  { i: "🧠", n: "Autonomous task execution", m: "Nine-Brain",
+    p: "Multi-step goals need orchestration, critique and a promotion gate.",
+    o: "Plan → reason → act → critic → judge → evolve, with a full execution trace." },
+];
+
 // ------------------------------------------------------------------ helpers
 const $ = (id) => document.getElementById(id);
 const FEATURE_BY_ID = Object.fromEntries(FEATURES.map((f) => [f.id, f]));
@@ -546,6 +730,17 @@ function renderStatic() {
   $("stepGrid").innerHTML = STEPS.map((s) => `
     <div class="step"><div class="n">${s.n}</div><div class="st">${esc(s.t)}</div><div class="sd">${esc(s.d)}</div></div>`
   ).join("");
+
+  $("painGrid").innerHTML = PAINS.map((p) => `
+    <div class="pain"><div class="pi">${p.i}</div><h3>${esc(p.t)}</h3><p>${esc(p.d)}</p></div>`).join("");
+
+  $("ucGrid").innerHTML = USE_CASES.map((u) => `
+    <div class="uc">
+      <div class="uh"><span class="ui">${u.i}</span><span class="ut">${esc(u.n)}</span>
+        <span class="um">${esc(u.m)}</span></div>
+      <div class="row prob"><span class="tag">Problem</span><span class="txt">${esc(u.p)}</span></div>
+      <div class="row out"><span class="tag">Outcome</span><span class="txt">${esc(u.o)}</span></div>
+    </div>`).join("");
 }
 
 // -------------------------------------------------------------- configurator
@@ -953,6 +1148,31 @@ $("overlay").addEventListener("click", (e) => { if (e.target === $("overlay")) c
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeConfig(); });
 
 renderStatic();
+
+// --------------------------------------------------------------- ROI calc
+const WEEKS_PER_MONTH = 4.33;
+function num(id) { const v = parseFloat(($(id) || {}).value); return Number.isFinite(v) && v > 0 ? v : 0; }
+function fmt(n) { return Math.round(n).toLocaleString("en-US"); }
+function money(n) { return "$" + fmt(n); }
+
+function roiCalc() {
+  const agents = num("roiAgents"), hours = num("roiHours");
+  const cost = num("roiCost"), price = num("roiPrice");
+  const hoursMonth = agents * hours * WEEKS_PER_MONTH;
+  const value = hoursMonth * cost;
+  const spend = agents * price;
+  const net = value - spend;
+  $("roiHoursOut").textContent = fmt(hoursMonth);
+  $("roiValueOut").textContent = money(value);
+  $("roiCostOut").textContent = money(spend);
+  $("roiNetOut").textContent = (net < 0 ? "-$" : "$") + fmt(Math.abs(net));
+  $("roiPctOut").textContent = spend > 0 ? fmt((net / spend) * 100) + "%" : "—";
+  $("roiPayOut").textContent = net > 0 ? (spend / net).toFixed(1) + " mo" : "—";
+  $("roiErr").textContent = spend === 0 && value > 0
+    ? "Add a platform cost to compute ROI and payback." : "";
+}
+["roiAgents", "roiHours", "roiCost", "roiPrice"].forEach((id) => $(id).addEventListener("input", roiCalc));
+roiCalc();
 </script>
 </body>
 </html>

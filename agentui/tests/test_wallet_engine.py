@@ -39,7 +39,7 @@ def test_token_round_trip():
 def test_token_rejects_tampering_and_wrong_secret():
     token = we.create_signed_identity_token(subject="shopper")
     head, payload, sig = token.split(".")
-    tampered = sig[:-1] + ("y" if sig[-1] == "x" else "x")
+    tampered = ("B" if sig[0] == "A" else "A") + sig[1:]
     assert we.verify_signed_identity_token(f"{head}.{payload}.{tampered}") is None
     assert we.verify_signed_identity_token(token, secret="a-different-secret") is None
 

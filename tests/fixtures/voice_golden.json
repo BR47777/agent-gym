@@ -1,0 +1,911 @@
+{
+  "eval_cases": [
+    {
+      "name": "healthy_en",
+      "conversation": {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 1200,
+            "text": "book a table",
+            "asr_confidence": 0.95
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 1350,
+            "end_ms": 2600,
+            "text": "For how many?",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 2750,
+            "end_ms": 3900,
+            "text": "Four at eight",
+            "asr_confidence": 0.92
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 4050,
+            "end_ms": 5400,
+            "text": "Confirmed",
+            "asr_confidence": 0.93
+          }
+        ]
+      },
+      "expected": {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "score": 0.94,
+        "passed": true,
+        "dimensions": {
+          "interruption": 1.0,
+          "turn_taking": 0.949,
+          "latency": 0.875,
+          "accent_robustness": 0.935,
+          "conversational_quality": 0.939
+        },
+        "metrics": {
+          "turns": 4,
+          "interruptions": 0,
+          "interruption_rate": 0.0,
+          "avg_response_ms": 150.0,
+          "max_response_ms": 150.0,
+          "turn_balance": 0.949,
+          "accent_robustness": 0.935,
+          "user_talk_ms": 2350.0,
+          "agent_talk_ms": 2600.0,
+          "duration_ms": 5400.0,
+          "code_switched_turns": 0
+        },
+        "diagnosis": {
+          "dimension": "latency",
+          "label": "Response latency",
+          "headline": "Response latency is the weak point: the agent is slow to start speaking.",
+          "evidence": [
+            "weakest of five dimensions"
+          ],
+          "actions": [
+            "Trim agent think-time before the first token.",
+            "Stream partial speech earlier so the reply starts sooner.",
+            "Pre-warm the retrieval/cache used at turn start."
+          ],
+          "confidence": 0.125
+        }
+      }
+    },
+    {
+      "name": "latency_bound",
+      "conversation": {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 1000,
+            "text": "what time is my flight",
+            "asr_confidence": 0.94
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 5200,
+            "end_ms": 6400,
+            "text": "Let me check",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 6600,
+            "end_ms": 7500,
+            "text": "ok",
+            "asr_confidence": 0.95
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 11800,
+            "end_ms": 13000,
+            "text": "It is at 6pm",
+            "asr_confidence": 0.92
+          }
+        ]
+      },
+      "expected": {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "score": 0.699,
+        "passed": false,
+        "dimensions": {
+          "interruption": 1.0,
+          "turn_taking": 0.884,
+          "latency": 0.0,
+          "accent_robustness": 0.945,
+          "conversational_quality": 0.666
+        },
+        "metrics": {
+          "turns": 4,
+          "interruptions": 0,
+          "interruption_rate": 0.0,
+          "avg_response_ms": 2900.0,
+          "max_response_ms": 4300.0,
+          "turn_balance": 0.884,
+          "accent_robustness": 0.945,
+          "user_talk_ms": 1900.0,
+          "agent_talk_ms": 2400.0,
+          "duration_ms": 13000.0,
+          "code_switched_turns": 0
+        },
+        "diagnosis": {
+          "dimension": "latency",
+          "label": "Response latency",
+          "headline": "Response latency is the weak point: the agent is slow to start speaking.",
+          "evidence": [
+            "average response gap above target",
+            "weakest of five dimensions"
+          ],
+          "actions": [
+            "Trim agent think-time before the first token.",
+            "Stream partial speech earlier so the reply starts sooner.",
+            "Pre-warm the retrieval/cache used at turn start."
+          ],
+          "confidence": 1.0
+        }
+      }
+    },
+    {
+      "name": "interruption_bound",
+      "conversation": {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 1500,
+            "text": "I want to",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 1000,
+            "end_ms": 2600,
+            "text": "Sure, tell me more",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 2000,
+            "end_ms": 3600,
+            "text": "change my",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 3000,
+            "end_ms": 4600,
+            "text": "Yes?",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 4000,
+            "end_ms": 5600,
+            "text": "booking",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 5000,
+            "end_ms": 6600,
+            "text": "Got it",
+            "asr_confidence": 0.9
+          }
+        ]
+      },
+      "expected": {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "score": 0.713,
+        "passed": false,
+        "dimensions": {
+          "interruption": 0.0,
+          "turn_taking": 0.989,
+          "latency": 1.0,
+          "accent_robustness": 0.9,
+          "conversational_quality": 0.678
+        },
+        "metrics": {
+          "turns": 6,
+          "interruptions": 5,
+          "interruption_rate": 1.0,
+          "avg_response_ms": 0.0,
+          "max_response_ms": 0.0,
+          "turn_balance": 0.989,
+          "accent_robustness": 0.9,
+          "user_talk_ms": 4700.0,
+          "agent_talk_ms": 4800.0,
+          "duration_ms": 6600.0,
+          "code_switched_turns": 0
+        },
+        "diagnosis": {
+          "dimension": "interruption",
+          "label": "Interruption control",
+          "headline": "Interruptions dominate: talkers overlap instead of the agent yielding on barge-in.",
+          "evidence": [
+            "interruption rate above target",
+            "weakest of five dimensions"
+          ],
+          "actions": [
+            "Add a barge-in policy: stop, yield, then re-queue the agent turn.",
+            "Detect overlap before the agent finishes and shorten the reply.",
+            "Tune VAD end-of-turn thresholds for fast talkers."
+          ],
+          "confidence": 1.0
+        }
+      }
+    },
+    {
+      "name": "turn_taking_bound",
+      "conversation": {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 800,
+            "text": "help",
+            "asr_confidence": 0.93
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 1000,
+            "end_ms": 9000,
+            "text": "long monologue",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 9100,
+            "end_ms": 9700,
+            "text": "thanks",
+            "asr_confidence": 0.94
+          }
+        ]
+      },
+      "expected": {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "score": 0.783,
+        "passed": false,
+        "dimensions": {
+          "interruption": 1.0,
+          "turn_taking": 0.298,
+          "latency": 0.875,
+          "accent_robustness": 0.935,
+          "conversational_quality": 0.809
+        },
+        "metrics": {
+          "turns": 3,
+          "interruptions": 0,
+          "interruption_rate": 0.0,
+          "avg_response_ms": 150.0,
+          "max_response_ms": 200.0,
+          "turn_balance": 0.298,
+          "accent_robustness": 0.935,
+          "user_talk_ms": 1400.0,
+          "agent_talk_ms": 8000.0,
+          "duration_ms": 9700.0,
+          "code_switched_turns": 0
+        },
+        "diagnosis": {
+          "dimension": "turn_taking",
+          "label": "Turn-taking",
+          "headline": "Turn-taking is unbalanced: one side dominates the conversation.",
+          "evidence": [
+            "talk-time imbalanced",
+            "weakest of five dimensions"
+          ],
+          "actions": [
+            "Rebalance turn length; avoid agent monologues.",
+            "Insert acknowledgements so the user keeps the floor.",
+            "Cap the agent's turn duration."
+          ],
+          "confidence": 0.702
+        }
+      }
+    },
+    {
+      "name": "accent_bound",
+      "conversation": {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 1200,
+            "text": "schedule a call",
+            "asr_confidence": 0.42
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 1400,
+            "end_ms": 2600,
+            "text": "when?",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 2800,
+            "end_ms": 4000,
+            "text": "tomorrow",
+            "asr_confidence": 0.38
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 4200,
+            "end_ms": 5400,
+            "text": "done",
+            "asr_confidence": 0.9
+          }
+        ]
+      },
+      "expected": {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "score": 0.813,
+        "passed": false,
+        "dimensions": {
+          "interruption": 1.0,
+          "turn_taking": 1.0,
+          "latency": 0.833,
+          "accent_robustness": 0.4,
+          "conversational_quality": 0.83
+        },
+        "metrics": {
+          "turns": 4,
+          "interruptions": 0,
+          "interruption_rate": 0.0,
+          "avg_response_ms": 200.0,
+          "max_response_ms": 200.0,
+          "turn_balance": 1.0,
+          "accent_robustness": 0.4,
+          "user_talk_ms": 2400.0,
+          "agent_talk_ms": 2400.0,
+          "duration_ms": 5400.0,
+          "code_switched_turns": 0
+        },
+        "diagnosis": {
+          "dimension": "accent_robustness",
+          "label": "Accent robustness",
+          "headline": "Accent robustness is low: speech recognition confidence drops on the target accent.",
+          "evidence": [
+            "ASR confidence below target",
+            "weakest of five dimensions"
+          ],
+          "actions": [
+            "Fine-tune ASR on the target accent(s).",
+            "Add a Telugu/Hindi/Urdu acoustic layer.",
+            "Re-ask when ASR confidence is below the threshold."
+          ],
+          "confidence": 0.6
+        }
+      }
+    },
+    {
+      "name": "code_switched_te",
+      "conversation": {
+        "agent_id": "voice-agent",
+        "language": "te",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 1300,
+            "text": "naa peru Ravi",
+            "asr_confidence": 0.9,
+            "lang": "te"
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 1450,
+            "end_ms": 2700,
+            "text": "Hello Ravi",
+            "asr_confidence": 0.9,
+            "lang": "en"
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 2900,
+            "end_ms": 4200,
+            "text": "flight details cheppu",
+            "asr_confidence": 0.88,
+            "lang": "te"
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 4400,
+            "end_ms": 5700,
+            "text": "Sure, one moment",
+            "asr_confidence": 0.9,
+            "lang": "en"
+          }
+        ]
+      },
+      "expected": {
+        "agent_id": "voice-agent",
+        "language": "te",
+        "score": 0.931,
+        "passed": true,
+        "dimensions": {
+          "interruption": 1.0,
+          "turn_taking": 0.99,
+          "latency": 0.847,
+          "accent_robustness": 0.89,
+          "conversational_quality": 0.93
+        },
+        "metrics": {
+          "turns": 4,
+          "interruptions": 0,
+          "interruption_rate": 0.0,
+          "avg_response_ms": 183.3,
+          "max_response_ms": 200.0,
+          "turn_balance": 0.99,
+          "accent_robustness": 0.89,
+          "user_talk_ms": 2600.0,
+          "agent_talk_ms": 2550.0,
+          "duration_ms": 5700.0,
+          "code_switched_turns": 2
+        },
+        "diagnosis": {
+          "dimension": "latency",
+          "label": "Response latency",
+          "headline": "Response latency is the weak point: the agent is slow to start speaking.",
+          "evidence": [
+            "weakest of five dimensions"
+          ],
+          "actions": [
+            "Trim agent think-time before the first token.",
+            "Stream partial speech earlier so the reply starts sooner.",
+            "Pre-warm the retrieval/cache used at turn start."
+          ],
+          "confidence": 0.153
+        }
+      }
+    }
+  ],
+  "benchmark_case": {
+    "cases": [
+      {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 1200,
+            "text": "book a table",
+            "asr_confidence": 0.95
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 1350,
+            "end_ms": 2600,
+            "text": "For how many?",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 2750,
+            "end_ms": 3900,
+            "text": "Four at eight",
+            "asr_confidence": 0.92
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 4050,
+            "end_ms": 5400,
+            "text": "Confirmed",
+            "asr_confidence": 0.93
+          }
+        ]
+      },
+      {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 1000,
+            "text": "what time is my flight",
+            "asr_confidence": 0.94
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 5200,
+            "end_ms": 6400,
+            "text": "Let me check",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 6600,
+            "end_ms": 7500,
+            "text": "ok",
+            "asr_confidence": 0.95
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 11800,
+            "end_ms": 13000,
+            "text": "It is at 6pm",
+            "asr_confidence": 0.92
+          }
+        ]
+      },
+      {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 1500,
+            "text": "I want to",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 1000,
+            "end_ms": 2600,
+            "text": "Sure, tell me more",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 2000,
+            "end_ms": 3600,
+            "text": "change my",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 3000,
+            "end_ms": 4600,
+            "text": "Yes?",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 4000,
+            "end_ms": 5600,
+            "text": "booking",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 5000,
+            "end_ms": 6600,
+            "text": "Got it",
+            "asr_confidence": 0.9
+          }
+        ]
+      },
+      {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 800,
+            "text": "help",
+            "asr_confidence": 0.93
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 1000,
+            "end_ms": 9000,
+            "text": "long monologue",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 9100,
+            "end_ms": 9700,
+            "text": "thanks",
+            "asr_confidence": 0.94
+          }
+        ]
+      },
+      {
+        "agent_id": "voice-agent",
+        "language": "en",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 1200,
+            "text": "schedule a call",
+            "asr_confidence": 0.42
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 1400,
+            "end_ms": 2600,
+            "text": "when?",
+            "asr_confidence": 0.9
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 2800,
+            "end_ms": 4000,
+            "text": "tomorrow",
+            "asr_confidence": 0.38
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 4200,
+            "end_ms": 5400,
+            "text": "done",
+            "asr_confidence": 0.9
+          }
+        ]
+      },
+      {
+        "agent_id": "voice-agent",
+        "language": "te",
+        "turns": [
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 0,
+            "end_ms": 1300,
+            "text": "naa peru Ravi",
+            "asr_confidence": 0.9,
+            "lang": "te"
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 1450,
+            "end_ms": 2700,
+            "text": "Hello Ravi",
+            "asr_confidence": 0.9,
+            "lang": "en"
+          },
+          {
+            "speaker": "user",
+            "channel": 0,
+            "start_ms": 2900,
+            "end_ms": 4200,
+            "text": "flight details cheppu",
+            "asr_confidence": 0.88,
+            "lang": "te"
+          },
+          {
+            "speaker": "agent",
+            "channel": 1,
+            "start_ms": 4400,
+            "end_ms": 5700,
+            "text": "Sure, one moment",
+            "asr_confidence": 0.9,
+            "lang": "en"
+          }
+        ]
+      }
+    ],
+    "expected": {
+      "ok": true,
+      "languages": [
+        {
+          "language": "te",
+          "label": "Telugu",
+          "runs": 1,
+          "avg_score": 0.931,
+          "pass_rate": 1.0,
+          "dimensions": {
+            "interruption": 1.0,
+            "turn_taking": 0.99,
+            "latency": 0.847,
+            "accent_robustness": 0.89,
+            "conversational_quality": 0.93
+          },
+          "code_switched_turns": 2
+        },
+        {
+          "language": "en",
+          "label": "English",
+          "runs": 5,
+          "avg_score": 0.79,
+          "pass_rate": 0.2,
+          "dimensions": {
+            "interruption": 0.8,
+            "turn_taking": 0.824,
+            "latency": 0.717,
+            "accent_robustness": 0.823,
+            "conversational_quality": 0.784
+          },
+          "code_switched_turns": 0
+        }
+      ],
+      "runs": 6,
+      "avg_score": 0.813,
+      "pass_rate": 0.333
+    }
+  },
+  "consent_cases": [
+    {
+      "name": "ok_recording",
+      "ids": [
+        "c1",
+        "c2"
+      ],
+      "scopes": [
+        "recording",
+        "transcription"
+      ],
+      "expected": {
+        "ok": true,
+        "required": [
+          "recording",
+          "transcription"
+        ],
+        "covered": [
+          "recording",
+          "transcription",
+          "training"
+        ],
+        "missing": [],
+        "expired": []
+      }
+    },
+    {
+      "name": "missing_training",
+      "ids": [
+        "c1"
+      ],
+      "scopes": [
+        "recording",
+        "transcription",
+        "training"
+      ],
+      "expected": {
+        "ok": false,
+        "required": [
+          "recording",
+          "transcription",
+          "training"
+        ],
+        "covered": [
+          "recording",
+          "transcription"
+        ],
+        "missing": [
+          "training"
+        ],
+        "expired": []
+      }
+    },
+    {
+      "name": "revoked_excluded",
+      "ids": [
+        "c3"
+      ],
+      "scopes": [
+        "recording"
+      ],
+      "expected": {
+        "ok": false,
+        "required": [
+          "recording"
+        ],
+        "covered": [],
+        "missing": [
+          "recording"
+        ],
+        "expired": []
+      }
+    },
+    {
+      "name": "expired_excluded",
+      "ids": [
+        "c4"
+      ],
+      "scopes": [
+        "recording"
+      ],
+      "expected": {
+        "ok": false,
+        "required": [
+          "recording"
+        ],
+        "covered": [],
+        "missing": [
+          "recording"
+        ],
+        "expired": [
+          "c4"
+        ]
+      }
+    },
+    {
+      "name": "voice_cloning_blocked",
+      "ids": [
+        "c1",
+        "c2"
+      ],
+      "scopes": [
+        "recording",
+        "voice_cloning"
+      ],
+      "expected": {
+        "ok": false,
+        "required": [
+          "recording",
+          "voice_cloning"
+        ],
+        "covered": [
+          "recording",
+          "transcription",
+          "training"
+        ],
+        "missing": [
+          "voice_cloning"
+        ],
+        "expired": []
+      }
+    }
+  ]
+}

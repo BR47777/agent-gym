@@ -1,0 +1,195 @@
+{
+  "classify_cases": [
+    {
+      "name": "intelligence_model_shortfall",
+      "metrics": {
+        "agent_id": "alpha",
+        "success_rate": 0.4,
+        "eval_score": 0.5
+      },
+      "expected": {
+        "agent_id": "alpha",
+        "bound": "intelligence",
+        "label": "Intelligence-bound",
+        "confidence": 0.429,
+        "headline": "alpha is intelligence-bound: the model cannot solve the task.",
+        "evidence": [
+          "task success below threshold",
+          "evaluation score below threshold"
+        ],
+        "actions": [
+          "Route hard tasks to a stronger or specialist model",
+          "Add a fallback model for tasks the primary model fails",
+          "Add the failing cases to the evaluation set"
+        ],
+        "signals": {
+          "intelligence": 0.429,
+          "efficiency": 0.0,
+          "context": 0.0,
+          "throughput": 0.0
+        }
+      }
+    },
+    {
+      "name": "efficiency_tokens_and_cost",
+      "metrics": {
+        "agent_id": "beta",
+        "tokens_per_task": 16000.0,
+        "cost_per_task": 0.1,
+        "latency_ms": 3000.0,
+        "retrieval_ms": 0.0
+      },
+      "expected": {
+        "agent_id": "beta",
+        "bound": "efficiency",
+        "label": "Efficiency-bound",
+        "confidence": 1.0,
+        "headline": "beta is efficiency-bound: tasks cost too much time or money.",
+        "evidence": [
+          "token usage above budget",
+          "cost per task above budget"
+        ],
+        "actions": [
+          "Set a per-task token budget",
+          "Enable prompt/response caching",
+          "Route routine tasks to a smaller model"
+        ],
+        "signals": {
+          "intelligence": 0.0,
+          "efficiency": 1.0,
+          "context": 0.0,
+          "throughput": 0.0
+        }
+      }
+    },
+    {
+      "name": "context_missing_knowledge",
+      "metrics": {
+        "agent_id": "gamma",
+        "retrieval_quality": 0.3,
+        "context_used": 0.9,
+        "missing_knowledge": 8.0,
+        "latency_ms": 2000.0,
+        "retrieval_ms": 100.0
+      },
+      "expected": {
+        "agent_id": "gamma",
+        "bound": "context",
+        "label": "Context-bound",
+        "confidence": 1.0,
+        "headline": "gamma is context-bound: the agent lacks the right information.",
+        "evidence": [
+          "retrieval quality below threshold",
+          "context window saturated",
+          "missing knowledge items"
+        ],
+        "actions": [
+          "Improve Company Brain semantic definitions",
+          "Expand RAG retrieval (top-k / hybrid search)",
+          "Add semantic memory for recurring questions"
+        ],
+        "signals": {
+          "intelligence": 0.0,
+          "efficiency": 0.0,
+          "context": 1.0,
+          "throughput": 0.0
+        }
+      }
+    },
+    {
+      "name": "context_via_retrieval_latency",
+      "metrics": {
+        "agent_id": "delta",
+        "latency_ms": 9000.0,
+        "retrieval_ms": 7000.0,
+        "success_rate": 1.0,
+        "eval_score": 1.0
+      },
+      "expected": {
+        "agent_id": "delta",
+        "bound": "context",
+        "label": "Context-bound",
+        "confidence": 0.5,
+        "headline": "delta is context-bound: retrieval latency, not the model, is the bottleneck.",
+        "evidence": [
+          "retrieval latency dominates"
+        ],
+        "actions": [
+          "Improve Company Brain semantic definitions",
+          "Expand RAG retrieval (top-k / hybrid search)",
+          "Add semantic memory for recurring questions"
+        ],
+        "signals": {
+          "intelligence": 0.0,
+          "efficiency": 0.0,
+          "context": 0.5,
+          "throughput": 0.0
+        }
+      }
+    },
+    {
+      "name": "throughput_queue_and_concurrency",
+      "metrics": {
+        "agent_id": "epsilon",
+        "queue_depth": 6,
+        "concurrency": 9
+      },
+      "expected": {
+        "agent_id": "epsilon",
+        "bound": "throughput",
+        "label": "Throughput-bound",
+        "confidence": 1.0,
+        "headline": "epsilon is throughput-bound: insufficient compute or concurrency.",
+        "evidence": [
+          "queue depth above limit",
+          "concurrency above limit"
+        ],
+        "actions": [
+          "Apply per-tenant concurrency limits",
+          "Prioritise the queue and shed low-priority work",
+          "Add backpressure and scale GPU / API capacity"
+        ],
+        "signals": {
+          "intelligence": 0.0,
+          "efficiency": 0.0,
+          "context": 0.0,
+          "throughput": 1.0
+        }
+      }
+    },
+    {
+      "name": "balanced_no_bound",
+      "metrics": {
+        "agent_id": "zeta",
+        "success_rate": 1.0,
+        "eval_score": 0.95,
+        "tokens_per_task": 1000.0,
+        "cost_per_task": 0.01,
+        "latency_ms": 1200.0,
+        "retrieval_ms": 100.0,
+        "retrieval_quality": 0.9,
+        "context_used": 0.5,
+        "missing_knowledge": 0.0,
+        "queue_depth": 0,
+        "concurrency": 1
+      },
+      "expected": {
+        "agent_id": "zeta",
+        "bound": "none",
+        "label": "Balanced",
+        "confidence": 0.0,
+        "headline": "zeta is balanced: no bound exceeds its threshold.",
+        "evidence": [],
+        "actions": [
+          "No action needed — keep measuring"
+        ],
+        "signals": {
+          "intelligence": 0.0,
+          "efficiency": 0.0,
+          "context": 0.0,
+          "throughput": 0.0
+        }
+      }
+    }
+  ]
+}

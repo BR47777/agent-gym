@@ -1,0 +1,2773 @@
+{
+  "note": "Rendered discovery documents at a fixed origin/version. Both runtimes assert their renderers reproduce these exactly, so the two stay identical.",
+  "origin": "https://paradise.example.test",
+  "version": "1.7.0",
+  "documents": {
+    "ai_catalog": {
+      "schema": "https://agents.md/schemas/ai-catalog/1",
+      "name": "BAZAI PARADISE",
+      "alternate_name": "Bazai Agent Gym",
+      "description": "An AI-agent marketplace and management console: a nine-brain agent pipeline plus RAG, OCR, vision, voice, music, payments, security and observability modules - exposed identically by a Python and a Node runtime.",
+      "version": "1.7.0",
+      "publisher": {
+        "name": "Bazai",
+        "contact": {
+          "name": "Bazeed Shaik",
+          "email": "bazeed.shaik@gmail.com"
+        }
+      },
+      "homepage": "https://paradise.example.test/",
+      "repository": "https://github.com/BR47777/agent-gym",
+      "license": "Apache-2.0",
+      "contact": {
+        "name": "Bazeed Shaik",
+        "email": "bazeed.shaik@gmail.com",
+        "phone": "+91 80504 53151"
+      },
+      "capabilities": [
+        {
+          "id": "agent-gym",
+          "label": "Nine-Brain Agent Gym",
+          "summary": "Run a goal through nine inspectable cognitive layers (Intent to Evolution) and stream the trace over SSE.",
+          "endpoint": "/api/run",
+          "tags": [
+            "agent",
+            "pipeline",
+            "sse"
+          ],
+          "examples": [
+            "Identify the most important data-quality risk in this order dataset."
+          ]
+        },
+        {
+          "id": "knowledge",
+          "label": "Knowledge Hub (RAG)",
+          "summary": "Ingest PDF/DOCX/text (with optional PaddleOCR), embed, retrieve top-k and answer with citations; export OKF.",
+          "endpoint": "/api/rag/query",
+          "tags": [
+            "rag",
+            "retrieval",
+            "documents",
+            "ocr"
+          ],
+          "examples": [
+            "What is the refund window in this policy document?"
+          ]
+        },
+        {
+          "id": "vision",
+          "label": "Vision & Language",
+          "summary": "Describe or detect objects in an image with the Nebius VLM or the Ultralytics VLM-2B backend; export YOLO/CSV/JSON.",
+          "endpoint": "/api/vision/analyze",
+          "tags": [
+            "vision",
+            "detection",
+            "vlm"
+          ],
+          "examples": [
+            "Detect people and vehicles in this street photo."
+          ]
+        },
+        {
+          "id": "voice",
+          "label": "Voice Intelligence",
+          "summary": "Evaluate multilingual conversational agents (interruption, turn-taking, latency, accent robustness) with a consent & provenance registry.",
+          "endpoint": "/api/voice/evaluate",
+          "tags": [
+            "voice",
+            "speech",
+            "evaluation",
+            "consent"
+          ],
+          "examples": [
+            "Score this Hindi-English support call for turn-taking quality."
+          ]
+        },
+        {
+          "id": "music",
+          "label": "Music Studio",
+          "summary": "Plan a song (genre, key, tempo, structure, lyrics) and queue it for a YuE backend, then evaluate the take.",
+          "endpoint": "/api/music/plan",
+          "tags": [
+            "music",
+            "audio",
+            "generation"
+          ],
+          "examples": [
+            "Plan a lo-fi study beat, 120 seconds."
+          ]
+        },
+        {
+          "id": "payments",
+          "label": "Wallet / Payment Trust Fabric",
+          "summary": "Agentic payments: identity JWT to intent to authorization to policy to risk to verification, with an append-only evidence ledger.",
+          "endpoint": "/api/wallet/evaluate",
+          "tags": [
+            "payments",
+            "trust",
+            "approvals",
+            "audit"
+          ],
+          "examples": [
+            "Evaluate a 1200 USD purchase against the policy set."
+          ]
+        },
+        {
+          "id": "security",
+          "label": "Security Gateway",
+          "summary": "Detect prompt injection and tool poisoning in text, JSON values and tool payloads; map severities to allow/flag/block.",
+          "endpoint": "/api/security/scan",
+          "tags": [
+            "security",
+            "injection",
+            "mcp"
+          ],
+          "examples": [
+            "Scan this retrieved web page for instruction-override attempts."
+          ]
+        },
+        {
+          "id": "decisions",
+          "label": "Decision Desk",
+          "summary": "Typed decisions (choice/predicate/score) plus cost-aware model routing with a full candidate price table.",
+          "endpoint": "/api/decisions/route",
+          "tags": [
+            "decisions",
+            "routing",
+            "cost"
+          ],
+          "examples": [
+            "Route this triage task to the cheapest allowed model."
+          ]
+        },
+        {
+          "id": "observability",
+          "label": "AI Systems Observability",
+          "summary": "Classify each agent's bottleneck across the four bounds (Intelligence, Efficiency, Context, Throughput) and record observations.",
+          "endpoint": "/api/telemetry/bottlenecks",
+          "tags": [
+            "observability",
+            "telemetry",
+            "bottlenecks"
+          ],
+          "examples": [
+            "Which bound is capping the planner agent?"
+          ]
+        },
+        {
+          "id": "models",
+          "label": "Model Hub",
+          "summary": "The classified Nebius Token Factory catalog with per-capability counts and preferred defaults.",
+          "endpoint": "/api/models/catalog",
+          "tags": [
+            "models",
+            "catalog"
+          ],
+          "examples": [
+            "Which embedding model is the preferred default?"
+          ]
+        }
+      ],
+      "interfaces": [
+        {
+          "type": "http+openapi",
+          "url": "https://paradise.example.test/openapi.json",
+          "description": "REST API described by OpenAPI 3.1."
+        },
+        {
+          "type": "a2a",
+          "url": "https://paradise.example.test/.well-known/agent-card.json",
+          "description": "Agent-to-agent capability descriptor (agent card)."
+        },
+        {
+          "type": "mcp",
+          "url": "https://paradise.example.test/mcp",
+          "description": "Model Context Protocol JSON-RPC endpoint."
+        }
+      ],
+      "discovery": {
+        "ai_catalog": "https://paradise.example.test/.well-known/ai-catalog.json",
+        "agent_card": "https://paradise.example.test/.well-known/agent-card.json",
+        "mcp_manifest": "https://paradise.example.test/.well-known/mcp.json",
+        "openapi": "https://paradise.example.test/openapi.json",
+        "llms_txt": "https://paradise.example.test/llms.txt",
+        "auth": "https://paradise.example.test/auth.md",
+        "robots": "https://paradise.example.test/robots.txt",
+        "security_txt": "https://paradise.example.test/.well-known/security.txt"
+      },
+      "auth": {
+        "documentation": "https://paradise.example.test/auth.md",
+        "authorization_server": "https://paradise.example.test/.well-known/oauth-authorization-server",
+        "protected_resource": "https://paradise.example.test/.well-known/oauth-protected-resource",
+        "scopes": [
+          "discovery:read",
+          "catalog:read",
+          "run:execute",
+          "rag:read",
+          "rag:write",
+          "security:scan",
+          "decisions:evaluate",
+          "wallet:transact",
+          "observability:read",
+          "voice:evaluate",
+          "music:generate"
+        ]
+      }
+    },
+    "agent_card": {
+      "protocolVersion": "0.3.0",
+      "name": "BAZAI PARADISE",
+      "description": "An AI-agent marketplace and management console: a nine-brain agent pipeline plus RAG, OCR, vision, voice, music, payments, security and observability modules - exposed identically by a Python and a Node runtime.",
+      "url": "https://paradise.example.test",
+      "version": "1.7.0",
+      "provider": {
+        "organization": "Bazai",
+        "url": "https://paradise.example.test/"
+      },
+      "documentationUrl": "https://paradise.example.test/llms.txt",
+      "capabilities": {
+        "streaming": true,
+        "pushNotifications": false,
+        "stateTransitionHistory": true
+      },
+      "defaultInputModes": [
+        "text/plain",
+        "application/json"
+      ],
+      "defaultOutputModes": [
+        "text/plain",
+        "application/json"
+      ],
+      "additionalInterfaces": [
+        {
+          "transport": "http+openapi",
+          "url": "https://paradise.example.test/openapi.json"
+        },
+        {
+          "transport": "mcp",
+          "url": "https://paradise.example.test/mcp"
+        }
+      ],
+      "skills": [
+        {
+          "id": "agent-gym",
+          "name": "Nine-Brain Agent Gym",
+          "description": "Run a goal through nine inspectable cognitive layers (Intent to Evolution) and stream the trace over SSE.",
+          "tags": [
+            "agent",
+            "pipeline",
+            "sse"
+          ],
+          "examples": [
+            "Identify the most important data-quality risk in this order dataset."
+          ]
+        },
+        {
+          "id": "knowledge",
+          "name": "Knowledge Hub (RAG)",
+          "description": "Ingest PDF/DOCX/text (with optional PaddleOCR), embed, retrieve top-k and answer with citations; export OKF.",
+          "tags": [
+            "rag",
+            "retrieval",
+            "documents",
+            "ocr"
+          ],
+          "examples": [
+            "What is the refund window in this policy document?"
+          ]
+        },
+        {
+          "id": "vision",
+          "name": "Vision & Language",
+          "description": "Describe or detect objects in an image with the Nebius VLM or the Ultralytics VLM-2B backend; export YOLO/CSV/JSON.",
+          "tags": [
+            "vision",
+            "detection",
+            "vlm"
+          ],
+          "examples": [
+            "Detect people and vehicles in this street photo."
+          ]
+        },
+        {
+          "id": "voice",
+          "name": "Voice Intelligence",
+          "description": "Evaluate multilingual conversational agents (interruption, turn-taking, latency, accent robustness) with a consent & provenance registry.",
+          "tags": [
+            "voice",
+            "speech",
+            "evaluation",
+            "consent"
+          ],
+          "examples": [
+            "Score this Hindi-English support call for turn-taking quality."
+          ]
+        },
+        {
+          "id": "music",
+          "name": "Music Studio",
+          "description": "Plan a song (genre, key, tempo, structure, lyrics) and queue it for a YuE backend, then evaluate the take.",
+          "tags": [
+            "music",
+            "audio",
+            "generation"
+          ],
+          "examples": [
+            "Plan a lo-fi study beat, 120 seconds."
+          ]
+        },
+        {
+          "id": "payments",
+          "name": "Wallet / Payment Trust Fabric",
+          "description": "Agentic payments: identity JWT to intent to authorization to policy to risk to verification, with an append-only evidence ledger.",
+          "tags": [
+            "payments",
+            "trust",
+            "approvals",
+            "audit"
+          ],
+          "examples": [
+            "Evaluate a 1200 USD purchase against the policy set."
+          ]
+        },
+        {
+          "id": "security",
+          "name": "Security Gateway",
+          "description": "Detect prompt injection and tool poisoning in text, JSON values and tool payloads; map severities to allow/flag/block.",
+          "tags": [
+            "security",
+            "injection",
+            "mcp"
+          ],
+          "examples": [
+            "Scan this retrieved web page for instruction-override attempts."
+          ]
+        },
+        {
+          "id": "decisions",
+          "name": "Decision Desk",
+          "description": "Typed decisions (choice/predicate/score) plus cost-aware model routing with a full candidate price table.",
+          "tags": [
+            "decisions",
+            "routing",
+            "cost"
+          ],
+          "examples": [
+            "Route this triage task to the cheapest allowed model."
+          ]
+        },
+        {
+          "id": "observability",
+          "name": "AI Systems Observability",
+          "description": "Classify each agent's bottleneck across the four bounds (Intelligence, Efficiency, Context, Throughput) and record observations.",
+          "tags": [
+            "observability",
+            "telemetry",
+            "bottlenecks"
+          ],
+          "examples": [
+            "Which bound is capping the planner agent?"
+          ]
+        },
+        {
+          "id": "models",
+          "name": "Model Hub",
+          "description": "The classified Nebius Token Factory catalog with per-capability counts and preferred defaults.",
+          "tags": [
+            "models",
+            "catalog"
+          ],
+          "examples": [
+            "Which embedding model is the preferred default?"
+          ]
+        }
+      ]
+    },
+    "mcp": {
+      "schema": "https://modelcontextprotocol.io/schemas/server-manifest/1",
+      "protocolVersion": "2025-06-18",
+      "serverInfo": {
+        "name": "bazai-paradise",
+        "title": "BAZAI PARADISE",
+        "version": "1.7.0"
+      },
+      "description": "An AI-agent marketplace and management console: a nine-brain agent pipeline plus RAG, OCR, vision, voice, music, payments, security and observability modules - exposed identically by a Python and a Node runtime.",
+      "homepage": "https://paradise.example.test/",
+      "repository": "https://github.com/BR47777/agent-gym",
+      "transport": {
+        "type": "http",
+        "url": "https://paradise.example.test/mcp",
+        "jsonrpc": true
+      },
+      "capabilities": {
+        "tools": {
+          "listChanged": false
+        },
+        "resources": {
+          "subscribe": false,
+          "listChanged": false
+        }
+      },
+      "tools": [
+        {
+          "name": "get_health",
+          "description": "Liveness probe: service, runtime, version, uptime, runs and baseline.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/health"
+          }
+        },
+        {
+          "name": "get_benchmark",
+          "description": "The deterministic benchmark goal, success criteria and sample data.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/benchmark"
+          }
+        },
+        {
+          "name": "list_runs",
+          "description": "Run history (newest first) plus the regression baseline.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/runs"
+          }
+        },
+        {
+          "name": "get_leaderboard",
+          "description": "Per-model aggregation over the run history (runs, promote rate, avg/best score).",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/leaderboard"
+          }
+        },
+        {
+          "name": "list_integrations",
+          "description": "The integration registry: every service the platform can talk to, by group.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/integrations"
+          }
+        },
+        {
+          "name": "get_discovery",
+          "description": "This service's machine-readable discovery descriptor.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/discovery"
+          }
+        },
+        {
+          "name": "get_telemetry_meta",
+          "description": "Describe the four bounds and the bottleneck-classifier thresholds.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/telemetry/meta"
+          }
+        },
+        {
+          "name": "list_telemetry_agents",
+          "description": "Per-agent telemetry across the four dimensions with its bound diagnosis.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/telemetry/agents"
+          }
+        },
+        {
+          "name": "get_bottlenecks",
+          "description": "Each agent's diagnosed bound plus per-bound counts.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/telemetry/bottlenecks"
+          }
+        },
+        {
+          "name": "list_models",
+          "description": "The cached Nebius Token Factory catalog, classified by capability.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/models/catalog"
+          }
+        },
+        {
+          "name": "get_security_policy",
+          "description": "The injection detector's pattern families, severities and block/flag policy.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/security/policy"
+          }
+        },
+        {
+          "name": "get_decisions_meta",
+          "description": "The decision desk: decision types, choice routes, task-to-model map and price table.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/decisions/meta"
+          }
+        },
+        {
+          "name": "get_voice_meta",
+          "description": "The voice desk: languages, dimensions, consent scopes and annotation stages.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/voice/meta"
+          }
+        },
+        {
+          "name": "get_music_meta",
+          "description": "The music desk: genres, languages, moods, dimensions, job stages and providers.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "annotations": {
+            "readOnlyHint": true
+          },
+          "x-http": {
+            "method": "GET",
+            "path": "/api/music/meta"
+          }
+        }
+      ],
+      "resources": [
+        {
+          "uri": "https://paradise.example.test/.well-known/ai-catalog.json",
+          "name": "ai-catalog",
+          "mimeType": "application/json"
+        },
+        {
+          "uri": "https://paradise.example.test/.well-known/agent-card.json",
+          "name": "agent-card",
+          "mimeType": "application/json"
+        },
+        {
+          "uri": "https://paradise.example.test/openapi.json",
+          "name": "openapi",
+          "mimeType": "application/json"
+        },
+        {
+          "uri": "https://paradise.example.test/llms.txt",
+          "name": "llms.txt",
+          "mimeType": "text/plain"
+        }
+      ]
+    },
+    "oauth_authorization_server": {
+      "issuer": "https://paradise.example.test",
+      "token_endpoint": "https://paradise.example.test/api/wallet/login",
+      "grant_types_supported": [
+        "client_credentials"
+      ],
+      "token_endpoint_auth_methods_supported": [
+        "none",
+        "client_secret_post"
+      ],
+      "code_challenge_methods_supported": [
+        "S256"
+      ],
+      "scopes_supported": [
+        "discovery:read",
+        "catalog:read",
+        "run:execute",
+        "rag:read",
+        "rag:write",
+        "security:scan",
+        "decisions:evaluate",
+        "wallet:transact",
+        "observability:read",
+        "voice:evaluate",
+        "music:generate"
+      ],
+      "client_id_metadata_document_supported": true,
+      "service_documentation": "https://paradise.example.test/auth.md",
+      "resource_documentation": "https://paradise.example.test/llms.txt",
+      "bazai_status": "pilot",
+      "bazai_note": "The token endpoint is the Trust Fabric identity service: POST /api/wallet/login returns a short-lived HS256 JWT. The interactive authorization-code endpoints are reserved; per-request provider keys are passed in the JSON body (see /auth.md)."
+    },
+    "oauth_protected_resource": {
+      "resource": "https://paradise.example.test",
+      "resource_name": "BAZAI PARADISE",
+      "authorization_servers": [
+        "https://paradise.example.test"
+      ],
+      "bearer_methods_supported": [
+        "header"
+      ],
+      "scopes_supported": [
+        "discovery:read",
+        "catalog:read",
+        "run:execute",
+        "rag:read",
+        "rag:write",
+        "security:scan",
+        "decisions:evaluate",
+        "wallet:transact",
+        "observability:read",
+        "voice:evaluate",
+        "music:generate"
+      ],
+      "resource_documentation": "https://paradise.example.test/auth.md"
+    },
+    "openapi": {
+      "openapi": "3.1.0",
+      "info": {
+        "title": "BAZAI PARADISE",
+        "version": "1.7.0",
+        "description": "An AI-agent marketplace and management console: a nine-brain agent pipeline plus RAG, OCR, vision, voice, music, payments, security and observability modules - exposed identically by a Python and a Node runtime.",
+        "contact": {
+          "name": "Bazeed Shaik",
+          "email": "bazeed.shaik@gmail.com",
+          "url": "https://paradise.example.test/"
+        },
+        "license": {
+          "name": "Apache-2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0"
+        }
+      },
+      "servers": [
+        {
+          "url": "https://paradise.example.test"
+        }
+      ],
+      "tags": [
+        {
+          "name": "meta",
+          "description": "Health, benchmark, run history, metrics, integrations and discovery."
+        },
+        {
+          "name": "agent-gym",
+          "description": "Run the nine-brain agent pipeline."
+        },
+        {
+          "name": "observability",
+          "description": "AI systems observability across the four bounds."
+        },
+        {
+          "name": "rag",
+          "description": "Knowledge Hub: ingest, retrieve, answer and export."
+        },
+        {
+          "name": "models",
+          "description": "Model Hub: the classified provider catalog."
+        },
+        {
+          "name": "vision",
+          "description": "Vision and language: describe/detect and export."
+        },
+        {
+          "name": "security",
+          "description": "Security gateway: injection and tool-poisoning defence."
+        },
+        {
+          "name": "decisions",
+          "description": "Decision desk: typed decisions and cost-aware routing."
+        },
+        {
+          "name": "voice",
+          "description": "Voice intelligence: evaluation, consent and annotation."
+        },
+        {
+          "name": "music",
+          "description": "Music studio: plan, queue and evaluate song generation."
+        },
+        {
+          "name": "wallet",
+          "description": "Wallet and payment trust fabric."
+        },
+        {
+          "name": "mcp",
+          "description": "Model Context Protocol endpoint."
+        }
+      ],
+      "paths": {
+        "/api/health": {
+          "get": {
+            "operationId": "getHealth",
+            "tags": [
+              "meta"
+            ],
+            "summary": "Liveness probe (service, runtime, version, uptime, runs, baseline).",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/benchmark": {
+          "get": {
+            "operationId": "getBenchmark",
+            "tags": [
+              "meta"
+            ],
+            "summary": "The deterministic benchmark goal, success criteria and sample data.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/runs": {
+          "get": {
+            "operationId": "listRuns",
+            "tags": [
+              "meta"
+            ],
+            "summary": "Run history (newest first) plus the regression baseline.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/leaderboard": {
+          "get": {
+            "operationId": "getLeaderboard",
+            "tags": [
+              "meta"
+            ],
+            "summary": "Per-model aggregation over the run history.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/metrics": {
+          "get": {
+            "operationId": "getMetrics",
+            "tags": [
+              "meta"
+            ],
+            "summary": "Prometheus text exposition of process and run metrics.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/integrations": {
+          "get": {
+            "operationId": "listIntegrations",
+            "tags": [
+              "meta"
+            ],
+            "summary": "The integration registry (groups, providers, counts, wired keys).",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/discovery": {
+          "get": {
+            "operationId": "getDiscovery",
+            "tags": [
+              "meta"
+            ],
+            "summary": "This service's machine-readable discovery descriptor.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/keys/check": {
+          "post": {
+            "operationId": "checkKeys",
+            "tags": [
+              "meta"
+            ],
+            "summary": "Validate supplied integration keys live.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Keys"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/run": {
+          "post": {
+            "operationId": "runPipeline",
+            "tags": [
+              "agent-gym"
+            ],
+            "summary": "Run the nine-brain pipeline; stream the trace as SSE.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RunRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/telemetry/meta": {
+          "get": {
+            "operationId": "getTelemetryMeta",
+            "tags": [
+              "observability"
+            ],
+            "summary": "Describe the four bounds and the classifier thresholds.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/telemetry/agents": {
+          "get": {
+            "operationId": "listTelemetryAgents",
+            "tags": [
+              "observability"
+            ],
+            "summary": "Per-agent telemetry with its bound diagnosis.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/telemetry/bottlenecks": {
+          "get": {
+            "operationId": "getTelemetryBottlenecks",
+            "tags": [
+              "observability"
+            ],
+            "summary": "Each agent's diagnosed bound plus per-bound counts.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/telemetry/record": {
+          "post": {
+            "operationId": "recordTelemetry",
+            "tags": [
+              "observability"
+            ],
+            "summary": "Record one observation.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TelemetryObservation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/rag/bundles": {
+          "get": {
+            "operationId": "listRagBundles",
+            "tags": [
+              "rag"
+            ],
+            "summary": "List the in-memory RAG bundles for this process.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/rag/ocr/backends": {
+          "get": {
+            "operationId": "getOcrBackends",
+            "tags": [
+              "rag"
+            ],
+            "summary": "Report which PaddleOCR backends this runtime can use.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/rag/search/modes": {
+          "get": {
+            "operationId": "getRagSearchModes",
+            "tags": [
+              "rag"
+            ],
+            "summary": "The available search modes and fusion strategies.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/rag/ingest": {
+          "post": {
+            "operationId": "ingestRag",
+            "tags": [
+              "rag"
+            ],
+            "summary": "Extract, chunk and embed uploaded files into a bundle (optional OCR).",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/rag/query": {
+          "post": {
+            "operationId": "queryRag",
+            "tags": [
+              "rag"
+            ],
+            "summary": "Retrieve top-k chunks and generate a grounded, cited answer.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RagQueryRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/rag/export": {
+          "post": {
+            "operationId": "exportRag",
+            "tags": [
+              "rag"
+            ],
+            "summary": "Download a bundle's Open Knowledge Format (OKF) zip.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/rag/delete": {
+          "post": {
+            "operationId": "deleteRag",
+            "tags": [
+              "rag"
+            ],
+            "summary": "Drop a bundle from server memory.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/models/catalog": {
+          "get": {
+            "operationId": "getModelsCatalog",
+            "tags": [
+              "models"
+            ],
+            "summary": "The cached Nebius Token Factory catalog, classified by capability.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/models/refresh": {
+          "post": {
+            "operationId": "refreshModels",
+            "tags": [
+              "models"
+            ],
+            "summary": "Download, classify and cache the live catalog.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/vision/analyze": {
+          "post": {
+            "operationId": "analyzeVision",
+            "tags": [
+              "vision"
+            ],
+            "summary": "Describe or detect objects in an image.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/VisionAnalyzeRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/vision/export": {
+          "post": {
+            "operationId": "exportVision",
+            "tags": [
+              "vision"
+            ],
+            "summary": "Download detections as YOLO labels, CSV or JSON.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/security/policy": {
+          "get": {
+            "operationId": "getSecurityPolicy",
+            "tags": [
+              "security"
+            ],
+            "summary": "The injection detector's pattern families, severities and policy.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/security/scan": {
+          "post": {
+            "operationId": "scanSecurity",
+            "tags": [
+              "security"
+            ],
+            "summary": "Scan untrusted text for prompt-injection / tool-poisoning patterns.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SecurityScanRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/security/inspect": {
+          "post": {
+            "operationId": "inspectSecurity",
+            "tags": [
+              "security"
+            ],
+            "summary": "Walk a JSON value and report findings with their paths.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/security/evaluate": {
+          "post": {
+            "operationId": "evaluateSecurity",
+            "tags": [
+              "security"
+            ],
+            "summary": "Evaluate a {tool, output} payload to the worst action across targets.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/decisions/meta": {
+          "get": {
+            "operationId": "getDecisionsMeta",
+            "tags": [
+              "decisions"
+            ],
+            "summary": "Decision types, choice routes, task-to-model map and price table.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/decisions/evaluate": {
+          "post": {
+            "operationId": "evaluateDecision",
+            "tags": [
+              "decisions"
+            ],
+            "summary": "Evaluate a typed decision locally or against a live endpoint.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DecisionRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/decisions/route": {
+          "post": {
+            "operationId": "routeDecision",
+            "tags": [
+              "decisions"
+            ],
+            "summary": "Pick the cheapest allowed model for a task + prompt.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/voice/meta": {
+          "get": {
+            "operationId": "getVoiceMeta",
+            "tags": [
+              "voice"
+            ],
+            "summary": "The voice desk: languages, dimensions, consent scopes, annotation stages.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/voice/evaluate": {
+          "post": {
+            "operationId": "evaluateVoice",
+            "tags": [
+              "voice"
+            ],
+            "summary": "Evaluate a conversational agent across the voice dimensions.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/VoiceEvaluateRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/voice/benchmark": {
+          "post": {
+            "operationId": "benchmarkVoice",
+            "tags": [
+              "voice"
+            ],
+            "summary": "Run the multilingual conversational benchmark.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/voice/consents": {
+          "get": {
+            "operationId": "listVoiceConsents",
+            "tags": [
+              "voice"
+            ],
+            "summary": "List consent and provenance records.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/voice/consent/grant": {
+          "post": {
+            "operationId": "grantVoiceConsent",
+            "tags": [
+              "voice"
+            ],
+            "summary": "Grant a consent record (hash-chained).",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/voice/consent/check": {
+          "post": {
+            "operationId": "checkVoiceConsent",
+            "tags": [
+              "voice"
+            ],
+            "summary": "Check that every required scope is covered.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/voice/consent/revoke": {
+          "post": {
+            "operationId": "revokeVoiceConsent",
+            "tags": [
+              "voice"
+            ],
+            "summary": "Revoke a consent record.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/voice/sessions": {
+          "get": {
+            "operationId": "listVoiceSessions",
+            "tags": [
+              "voice"
+            ],
+            "summary": "List capture sessions.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          },
+          "post": {
+            "operationId": "createVoiceSession",
+            "tags": [
+              "voice"
+            ],
+            "summary": "Open a capture session (gated on consent).",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/voice/sessions/{session_id}/utterances": {
+          "post": {
+            "operationId": "addVoiceUtterance",
+            "tags": [
+              "voice"
+            ],
+            "summary": "Append an utterance to a session.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "parameters": [
+              {
+                "name": "session_id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/voice/sessions/{session_id}/finalize": {
+          "post": {
+            "operationId": "finalizeVoiceSession",
+            "tags": [
+              "voice"
+            ],
+            "summary": "Finalize a session and compute its timeline metrics.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "parameters": [
+              {
+                "name": "session_id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/voice/tasks": {
+          "get": {
+            "operationId": "listVoiceTasks",
+            "tags": [
+              "voice"
+            ],
+            "summary": "List annotation tasks.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          },
+          "post": {
+            "operationId": "createVoiceTask",
+            "tags": [
+              "voice"
+            ],
+            "summary": "Create an annotation task.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/voice/tasks/{task_id}/advance": {
+          "post": {
+            "operationId": "advanceVoiceTask",
+            "tags": [
+              "voice"
+            ],
+            "summary": "Advance an annotation task one stage.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "parameters": [
+              {
+                "name": "task_id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/music/meta": {
+          "get": {
+            "operationId": "getMusicMeta",
+            "tags": [
+              "music"
+            ],
+            "summary": "The music desk: genres, languages, moods, dimensions, stages, providers.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/music/plan": {
+          "post": {
+            "operationId": "planSong",
+            "tags": [
+              "music"
+            ],
+            "summary": "Produce a deterministic song plan (genre, key, tempo, structure, lyrics).",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/MusicPlanRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/music/evaluate": {
+          "post": {
+            "operationId": "evaluateMusicTake",
+            "tags": [
+              "music"
+            ],
+            "summary": "Score a generated take across the music dimensions.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/music/jobs": {
+          "get": {
+            "operationId": "listMusicJobs",
+            "tags": [
+              "music"
+            ],
+            "summary": "List the generation queue.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/music/generate": {
+          "post": {
+            "operationId": "generateMusic",
+            "tags": [
+              "music"
+            ],
+            "summary": "Plan and enqueue a generation job.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/MusicPlanRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/music/jobs/{job_id}/advance": {
+          "post": {
+            "operationId": "advanceMusicJob",
+            "tags": [
+              "music"
+            ],
+            "summary": "Advance a generation job one stage.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "parameters": [
+              {
+                "name": "job_id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/wallet/login": {
+          "post": {
+            "operationId": "walletLogin",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "Sign in to the Trust Fabric and return a short-lived identity JWT.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WalletLoginRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/wallet/scenarios": {
+          "get": {
+            "operationId": "listWalletScenarios",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "List the demo attack scenarios.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/wallet/merchants": {
+          "get": {
+            "operationId": "listWalletMerchants",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "List the merchant catalog.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/wallet/evaluate": {
+          "post": {
+            "operationId": "walletEvaluate",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "Compile intent, authorize, score risk, verify and append evidence.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WalletEvaluateRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/wallet/checkouts": {
+          "post": {
+            "operationId": "createWalletCheckout",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "Create a server-priced checkout.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/wallet/checkouts/{checkout_id}": {
+          "get": {
+            "operationId": "getWalletCheckout",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "Get a checkout by id.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "parameters": [
+              {
+                "name": "checkout_id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "/api/wallet/approvals": {
+          "post": {
+            "operationId": "createWalletApproval",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "Raise an approval request.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "get": {
+            "operationId": "listWalletApprovals",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "List approval requests.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/api/wallet/approvals/{approval_id}": {
+          "get": {
+            "operationId": "getWalletApproval",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "Get an approval by id.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "parameters": [
+              {
+                "name": "approval_id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "/api/wallet/approvals/{approval_id}/decision": {
+          "post": {
+            "operationId": "decideWalletApproval",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "Record an approve/reject with separation-of-duties checks.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "parameters": [
+              {
+                "name": "approval_id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/wallet/approvals/{approval_id}/evidence": {
+          "get": {
+            "operationId": "getWalletEvidence",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "Read an approval's evidence chain.",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "parameters": [
+              {
+                "name": "approval_id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "/api/wallet/audit/export": {
+          "get": {
+            "operationId": "exportWalletAudit",
+            "tags": [
+              "wallet"
+            ],
+            "summary": "Export the full audit ledger (JSON or CSV).",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            }
+          }
+        },
+        "/mcp": {
+          "post": {
+            "operationId": "mcpJsonRpc",
+            "tags": [
+              "mcp"
+            ],
+            "summary": "Model Context Protocol JSON-RPC endpoint (initialize, tools/list, tools/call, ping).",
+            "responses": {
+              "200": {
+                "description": "Successful response."
+              },
+              "default": {
+                "$ref": "#/components/responses/Error"
+              }
+            },
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/McpRequest"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "components": {
+        "schemas": {
+          "Keys": {
+            "type": "object",
+            "properties": {
+              "openai_api_key": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "openai",
+                  "nebius"
+                ]
+              },
+              "provider_api_key": {
+                "type": "string"
+              },
+              "base_url": {
+                "type": "string"
+              },
+              "nebius_api_key": {
+                "type": "string"
+              },
+              "e2b_api_key": {
+                "type": "string"
+              },
+              "you_api_key": {
+                "type": "string"
+              },
+              "tavily_api_key": {
+                "type": "string"
+              },
+              "pageindex_api_key": {
+                "type": "string"
+              }
+            }
+          },
+          "RunRequest": {
+            "type": "object",
+            "required": [
+              "goal"
+            ],
+            "properties": {
+              "goal": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "api_key": {
+                "type": "string"
+              },
+              "base_url": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "max_rounds": {
+                "type": "integer"
+              }
+            }
+          },
+          "TelemetryObservation": {
+            "type": "object",
+            "properties": {
+              "agent_id": {
+                "type": "string"
+              },
+              "tenant_id": {
+                "type": "string"
+              },
+              "latency_ms": {
+                "type": "number"
+              },
+              "tokens": {
+                "type": "integer"
+              },
+              "context_tokens": {
+                "type": "integer"
+              },
+              "cost_usd": {
+                "type": "number"
+              },
+              "quality": {
+                "type": "number"
+              },
+              "source": {
+                "type": "string"
+              }
+            }
+          },
+          "RagQueryRequest": {
+            "type": "object",
+            "required": [
+              "query"
+            ],
+            "properties": {
+              "bundle_id": {
+                "type": "string"
+              },
+              "query": {
+                "type": "string"
+              },
+              "top_k": {
+                "type": "integer"
+              },
+              "search_mode": {
+                "type": "string"
+              },
+              "fusion": {
+                "type": "string"
+              },
+              "quarantine": {
+                "type": "boolean"
+              },
+              "nebius_api_key": {
+                "type": "string"
+              },
+              "base_url": {
+                "type": "string"
+              },
+              "embedding_model": {
+                "type": "string"
+              },
+              "chat_model": {
+                "type": "string"
+              }
+            }
+          },
+          "VisionAnalyzeRequest": {
+            "type": "object",
+            "properties": {
+              "backend": {
+                "type": "string",
+                "enum": [
+                  "nebius",
+                  "ultralytics"
+                ]
+              },
+              "image_base64": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "classes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "nebius_api_key": {
+                "type": "string"
+              },
+              "ultralytics_api_key": {
+                "type": "string"
+              },
+              "base_url": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              }
+            }
+          },
+          "SecurityScanRequest": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "quarantine": {
+                "type": "boolean"
+              }
+            }
+          },
+          "DecisionRequest": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "choice",
+                  "predicate",
+                  "score"
+                ]
+              },
+              "question": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "rubric": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "live": {
+                "type": "boolean"
+              },
+              "api_key": {
+                "type": "string"
+              },
+              "base_url": {
+                "type": "string"
+              }
+            }
+          },
+          "VoiceEvaluateRequest": {
+            "type": "object",
+            "properties": {
+              "language": {
+                "type": "string"
+              },
+              "turns": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "MusicPlanRequest": {
+            "type": "object",
+            "required": [
+              "prompt"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string"
+              },
+              "style": {
+                "type": "string"
+              },
+              "language": {
+                "type": "string"
+              },
+              "duration_s": {
+                "type": "number"
+              },
+              "backend": {
+                "type": "string"
+              }
+            }
+          },
+          "WalletLoginRequest": {
+            "type": "object",
+            "properties": {
+              "user": {
+                "type": "string"
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "WalletEvaluateRequest": {
+            "type": "object",
+            "properties": {
+              "scenario": {
+                "type": "string"
+              },
+              "intent": {
+                "type": "string"
+              },
+              "amount_usd": {
+                "type": "number"
+              },
+              "merchant": {
+                "type": "string"
+              }
+            }
+          },
+          "McpRequest": {
+            "type": "object",
+            "required": [
+              "jsonrpc",
+              "method"
+            ],
+            "properties": {
+              "jsonrpc": {
+                "type": "string",
+                "enum": [
+                  "2.0"
+                ]
+              },
+              "id": {},
+              "method": {
+                "type": "string"
+              },
+              "params": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "Error": {
+            "description": "Error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "securitySchemes": {
+          "bearerAuth": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT",
+            "description": "Trust Fabric identity JWT from POST /api/wallet/login."
+          }
+        }
+      },
+      "security": [
+        {},
+        {
+          "bearerAuth": []
+        }
+      ],
+      "externalDocs": {
+        "description": "Authentication for agents",
+        "url": "https://paradise.example.test/auth.md"
+      }
+    },
+    "meta": {
+      "ok": true,
+      "name": "BAZAI PARADISE",
+      "version": "1.7.0",
+      "description": "An AI-agent marketplace and management console: a nine-brain agent pipeline plus RAG, OCR, vision, voice, music, payments, security and observability modules - exposed identically by a Python and a Node runtime.",
+      "repo": "https://github.com/BR47777/agent-gym",
+      "contact": {
+        "name": "Bazeed Shaik",
+        "email": "bazeed.shaik@gmail.com",
+        "phone": "+91 80504 53151"
+      },
+      "surfaces": [
+        {
+          "path": "/.well-known/ai-catalog.json",
+          "media_type": "application/json",
+          "description": "ai catalog"
+        },
+        {
+          "path": "/.well-known/agent-card.json",
+          "media_type": "application/json",
+          "description": "agent card"
+        },
+        {
+          "path": "/.well-known/mcp.json",
+          "media_type": "application/json",
+          "description": "mcp"
+        },
+        {
+          "path": "/.well-known/oauth-authorization-server",
+          "media_type": "application/json",
+          "description": "oauth authorization server"
+        },
+        {
+          "path": "/.well-known/oauth-protected-resource",
+          "media_type": "application/json",
+          "description": "oauth protected resource"
+        },
+        {
+          "path": "/openapi.json",
+          "media_type": "application/json",
+          "description": "openapi"
+        },
+        {
+          "path": "/api/discovery",
+          "media_type": "application/json",
+          "description": "meta"
+        },
+        {
+          "path": "/llms.txt",
+          "media_type": "text/plain; charset=utf-8",
+          "description": "llms txt"
+        },
+        {
+          "path": "/auth.md",
+          "media_type": "text/markdown; charset=utf-8",
+          "description": "auth md"
+        },
+        {
+          "path": "/robots.txt",
+          "media_type": "text/plain; charset=utf-8",
+          "description": "robots txt"
+        },
+        {
+          "path": "/.well-known/security.txt",
+          "media_type": "text/plain; charset=utf-8",
+          "description": "security txt"
+        },
+        {
+          "path": "/mcp",
+          "media_type": "application/json",
+          "description": "MCP JSON-RPC endpoint (initialize, tools/list, tools/call, ping)"
+        }
+      ],
+      "scopes": [
+        "discovery:read",
+        "catalog:read",
+        "run:execute",
+        "rag:read",
+        "rag:write",
+        "security:scan",
+        "decisions:evaluate",
+        "wallet:transact",
+        "observability:read",
+        "voice:evaluate",
+        "music:generate"
+      ],
+      "capabilities": [
+        "agent-gym",
+        "knowledge",
+        "vision",
+        "voice",
+        "music",
+        "payments",
+        "security",
+        "decisions",
+        "observability",
+        "models"
+      ],
+      "tools": [
+        "get_health",
+        "get_benchmark",
+        "list_runs",
+        "get_leaderboard",
+        "list_integrations",
+        "get_discovery",
+        "get_telemetry_meta",
+        "list_telemetry_agents",
+        "get_bottlenecks",
+        "list_models",
+        "get_security_policy",
+        "get_decisions_meta",
+        "get_voice_meta",
+        "get_music_meta"
+      ],
+      "counts": {
+        "capabilities": 10,
+        "tools": 14,
+        "scopes": 11,
+        "endpoints": 64
+      }
+    }
+  },
+  "text": {
+    "llms_txt": "# BAZAI PARADISE\n\n> An AI-agent marketplace and management console: a nine-brain agent pipeline plus RAG, OCR, vision, voice, music, payments, security and observability modules. Two interchangeable runtimes (Python/FastAPI and Node/node:http) expose the identical HTTP API.\n\nBAZAI PARADISE is an agent-friendly service: every surface below is machine-readable and\nreachable without an account. Start at the AI catalog, read `auth.md`, then call the API.\n\n## Docs\n\n- [OpenAPI 3.1](https://paradise.example.test/openapi.json): every HTTP endpoint, grouped by module.\n- [Authentication](https://paradise.example.test/auth.md): how agents authenticate and what is open without credentials.\n- [AI catalog](https://paradise.example.test/.well-known/ai-catalog.json): machine-readable service catalog (capabilities, interfaces, contact).\n- [Agent card](https://paradise.example.test/.well-known/agent-card.json): A2A capability descriptor with skills and transports.\n- [MCP manifest](https://paradise.example.test/.well-known/mcp.json): Model Context Protocol server manifest and tool list.\n- [OAuth metadata](https://paradise.example.test/.well-known/oauth-authorization-server): authorization-server metadata (CIMD supported).\n- [Human README](https://github.com/BR47777/agent-gym): product overview, keys and architecture.\n\n## Key endpoints\n\n- [Run the agent pipeline](https://paradise.example.test/api/run): `POST {goal, provider, api_key}` - streams the nine-brain trace as SSE.\n- [Knowledge Hub](https://paradise.example.test/api/rag/query): `POST {query}` - grounded, cited answer over ingested documents.\n- [Decision Desk](https://paradise.example.test/api/decisions/route): `POST {task, prompt}` - the cheapest allowed model, with the full cost table.\n- [Security Gateway](https://paradise.example.test/api/security/scan): `POST {text}` - prompt-injection / tool-poisoning findings.\n- [Observability](https://paradise.example.test/api/telemetry/bottlenecks): `GET` - each agent's diagnosed bound across the four bounds.\n- [Voice Intelligence](https://paradise.example.test/api/voice/evaluate): `POST` - conversational-agent evaluation.\n- [Music Studio](https://paradise.example.test/api/music/plan): `POST {prompt}` - a deterministic song plan.\n- [Wallet / Trust Fabric](https://paradise.example.test/api/wallet/evaluate): `POST` - identity to policy to risk to verification.\n- [MCP endpoint](https://paradise.example.test/mcp): `POST` - JSON-RPC MCP server exposing the read-only tools.\n\n## Optional\n\n- [Integrations](https://paradise.example.test/api/integrations): every service the platform can talk to, grouped by capability.\n- [Model Hub](https://paradise.example.test/api/models/catalog): the classified Nebius Token Factory catalog.\n- [Health](https://paradise.example.test/api/health): liveness probe.\n- [Contact](mailto:bazeed.shaik@gmail.com)\n",
+    "auth_md": "# Authentication for agents\n\n`BAZAI PARADISE` is an agent-friendly service. Its **discovery surfaces and read-only\nendpoints require no account**; execution endpoints take the credentials they need **in the request\nbody**, per request. Nothing is persisted server-side.\n\n- Authority: `https://paradise.example.test`\n- Well-known OAuth metadata: `https://paradise.example.test/.well-known/oauth-authorization-server`\n- Protected-resource metadata: `https://paradise.example.test/.well-known/oauth-protected-resource`\n- Contact: `bazeed.shaik@gmail.com`\n\n## 1. Open without credentials\n\nThese are safe to call first; they describe the service and its state.\n\n| Method | Path | Purpose |\n|---|---|---|\n| `GET` | `/.well-known/ai-catalog.json` | Machine-readable service catalog |\n| `GET` | `/.well-known/agent-card.json` | A2A capability descriptor |\n| `GET` | `/.well-known/mcp.json` | MCP server manifest |\n| `GET` | `/openapi.json` | OpenAPI 3.1 description of the API |\n| `GET` | `/llms.txt` | LLM-oriented documentation index |\n| `GET` | `/robots.txt` | Crawler policy |\n| `GET` | `/auth.md` | This document |\n| `GET` | `/api/discovery` | Discovery descriptor (JSON) |\n| `GET` | `/api/health` | Liveness probe |\n\n## 2. Per-request provider keys\n\nExecution endpoints (for example `POST /api/run`, `POST /api/rag/query`, `POST /api/vision/analyze`)\ntake the model-provider credentials **in the JSON body** - typically `provider`, `api_key` (or\n`openai_api_key` / `nebius_api_key`) and an optional `base_url` / `model`. Keys are used for that\nrequest only and are never written to disk.\n\n```http\nPOST /api/rag/query\nContent-Type: application/json\n\n{ \"query\": \"What is the refund window?\", \"nebius_api_key\": \"<key>\", \"base_url\": \"https://api.tokenfactory.nebius.com/v1/\" }\n```\n\nOptional capabilities degrade gracefully: when a key for an optional integration is absent the\nendpoint still answers with the data it can compute locally.\n\n## 3. Identity token (Wallet / Trust Fabric)\n\nThe payments module mints a short-lived identity JWT:\n\n```http\nPOST /api/wallet/login\nContent-Type: application/json\n\n{ \"user\": \"agent:planner-01\", \"roles\": [\"operator\"] }\n```\n\nThe response carries a `token`. Present it on protected calls as a bearer credential:\n\n```http\nAuthorization: Bearer <token>\n```\n\nThis is an HS256 JWT with an expiry; treat it as a session credential, not an API key.\n\n## 4. MCP\n\nThe read-only tool surface is exposed over Model Context Protocol at `POST https://paradise.example.test/mcp`\n(JSON-RPC 2.0). Supported methods: `initialize`, `ping`, `tools/list`, `tools/call`. The\n`tools/call` implementation serves local, side-effect-free tools (health, integrations, catalog,\ntelemetry, policy descriptors). See `https://paradise.example.test/.well-known/mcp.json` for the tool list.\n\n## 5. OAuth + CIMD\n\nThe service publishes:\n\n- **Authorization-server metadata** at `https://paradise.example.test/.well-known/oauth-authorization-server`\n- **Protected-resource metadata** at `https://paradise.example.test/.well-known/oauth-protected-resource`\n- **Client ID Metadata Documents (CIMD)** are supported: `client_id_metadata_document_supported: true`.\n\nThe current trust model is *per-request bearer credentials* plus the Trust Fabric identity JWT;\n`/api/wallet/login` is the token endpoint. A full interactive authorization-code flow is reserved.\n\n## Scopes\n\n| Scope | Grants |\n|---|---|\n| `discovery:read` | Read the discovery surfaces |\n| `catalog:read` | Read the integration registry and model catalog |\n| `run:execute` | Run the nine-brain pipeline |\n| `rag:read` | Query knowledge bundles |\n| `rag:write` | Ingest or delete knowledge bundles |\n| `security:scan` | Scan untrusted content |\n| `decisions:evaluate` | Evaluate decisions and route models |\n| `wallet:transact` | Create checkouts, approvals and ledger entries |\n| `observability:read` | Read agent telemetry |\n| `voice:evaluate` | Evaluate conversational agents and manage consent |\n| `music:generate` | Plan, queue and evaluate song generation |\n\n## Reporting\n\nSecurity issues: `bazeed.shaik@gmail.com`. See `https://paradise.example.test/.well-known/security.txt` for\nthe disclosure policy.\n",
+    "robots_txt": "# BAZAI PARADISE - crawler policy\n# Agent-friendly by design: read the discovery surfaces, then call the API.\n\nUser-agent: *\nAllow: /\nDisallow: /api/run\nDisallow: /api/rag/ingest\nDisallow: /api/models/refresh\n\n# AI / agent crawlers are explicitly welcome on the discovery surfaces.\nUser-agent: GPTBot\nAllow: /\nUser-agent: ChatGPT-User\nAllow: /\nUser-agent: ClaudeBot\nAllow: /\nUser-agent: Claude-Web\nAllow: /\nUser-agent: PerplexityBot\nAllow: /\nUser-agent: Google-Extended\nAllow: /\nUser-agent: Applebot-Extended\nAllow: /\nUser-agent: Amazonbot\nAllow: /\nUser-agent: Bytespider\nAllow: /\n\n# Structured discovery\n# AI catalog:   https://paradise.example.test/.well-known/ai-catalog.json\n# Agent card:   https://paradise.example.test/.well-known/agent-card.json\n# MCP manifest: https://paradise.example.test/.well-known/mcp.json\n# llms.txt:     https://paradise.example.test/llms.txt\n# OpenAPI:      https://paradise.example.test/openapi.json\nSitemap: https://paradise.example.test/.well-known/ai-catalog.json\n",
+    "security_txt": "Contact: mailto:bazeed.shaik@gmail.com\nExpires: 2027-12-31T00:00:00Z\nPreferred-Languages: en\nCanonical: https://paradise.example.test/.well-known/security.txt\nPolicy: https://paradise.example.test/llms.txt\nAcknowledgments: https://paradise.example.test/llms.txt\n"
+  }
+}

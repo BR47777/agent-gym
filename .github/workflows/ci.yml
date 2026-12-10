@@ -22,6 +22,26 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: pip install -r requirements.txt
       - run: python -m pytest tests -q
+      - name: Agent-readiness smoke (boot + discovery + MCP)
+        run: |
+          python app.py &
+          server=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8000/api/health >/dev/null
+          for p in /.well-known/ai-catalog.json /.well-known/agent-card.json /.well-known/mcp.json \
+                   /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource \
+                   /.well-known/security.txt /openapi.json /llms.txt /auth.md /robots.txt /api/discovery; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8000$p")
+            echo "$code  $p"
+            [ "$code" = "200" ]
+          done
+          curl -sf -X POST -H 'content-type: application/json' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+            http://127.0.0.1:8000/mcp | grep -q '"tools"'
+          kill $server || true
 
   node:
     name: Node (typecheck + test)
@@ -42,6 +62,26 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm test
+      - name: Agent-readiness smoke (boot + discovery + MCP)
+        run: |
+          pnpm start &
+          server=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8787/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8787/api/health >/dev/null
+          for p in /.well-known/ai-catalog.json /.well-known/agent-card.json /.well-known/mcp.json \
+                   /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource \
+                   /.well-known/security.txt /openapi.json /llms.txt /auth.md /robots.txt /api/discovery; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8787$p")
+            echo "$code  $p"
+            [ "$code" = "200" ]
+          done
+          curl -sf -X POST -H 'content-type: application/json' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+            http://127.0.0.1:8787/mcp | grep -q '"tools"'
+          kill $server || true
 
   web:
     name: Web (A2UI build)

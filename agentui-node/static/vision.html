@@ -116,6 +116,9 @@
     <a href="/wallet">Wallet</a>
     <a href="/security">Security</a>
     <a href="/decisions">Decisions</a>
+    <a href="/observability">Observability</a>
+    <a href="/voice">Voice</a>
+    <a href="/music">Music</a>
   </span>
 </header>
 
@@ -200,6 +203,7 @@
   </div>
 </div>
 
+<script src="/static/module-chat.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const DEFAULT_CLASSES = ["person","safety helmet","high visibility safety vest","safety gloves",
@@ -443,6 +447,52 @@ $("dlBtn").onclick = async () => {
 })();
 
 loadCatalog();
+
+// ---- Module chat: a ChatGPT-style assistant over the vision backends ----
+BazaiChat.mount({
+  module: "vision",
+  title: "Vision & Language",
+  subtitle: "Describe, reason and detect in images",
+  fab: "Ask Vision",
+  greet: "Choose an image on the left (and a backend + key), then tell me what to look for — I'll describe it or list detections.",
+  needLabel: "To analyse, I still need:",
+  prompts: ["Describe everything in this image", "List every safety violation and its location"],
+  requirements: [
+    { id: "file", kind: "file", label: "An image to analyse" },
+    { id: "nbKey", label: "Nebius API key", when: () => $("backend").value === "nebius" },
+    { id: "ultraKey", label: "Ultralytics API key", when: () => $("backend").value === "ultralytics" },
+  ],
+  send: async (text, api) => {
+    if (!imageDataUrl) {
+      return "I don't have an image yet. Use **Image** in **1 · Vision backend** to choose one, then ask me again.";
+    }
+    const backend = $("backend").value;
+    api.trace("Running " + backend + " on the selected image…");
+    const body = {
+      backend, classes: classList(),
+      image_base64: (imageDataUrl.split(",")[1] || ""),
+      image_width: imageNatural.w, image_height: imageNatural.h,
+      nebius_api_key: $("nbKey").value, base_url: $("nbBase").value,
+      model: $("vlmModel").value, prompt: text,
+      ultralytics_api_key: $("ultraKey").value, ultralytics_model: $("ultraModel").value,
+    };
+    const data = await (await fetch("/api/vision/analyze", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    })).json();
+    if (!data.ok) return "Analysis failed: " + (data.error || "unknown error");
+    if (data.backend === "nebius") {
+      return (data.text || "(no text returned)") + "\n\n_backend: nebius" + (data.model ? " · " + data.model : "") + "_";
+    }
+    const dets = data.detections || [];
+    const rows = dets.slice(0, 12).map((d) =>
+      "• " + d.name + " — conf " + Number(d.confidence).toFixed(3) +
+      " (box " + [d.box.x1, d.box.y1, d.box.x2, d.box.y2].map((n) => Math.round(n)).join(", ") + ")").join("\n");
+    const a = data.analytics || {};
+    return "Detected **" + (a.total || dets.length) + "** object(s)." +
+      (rows ? "\n\n" + rows : "") +
+      (a.confidence && a.confidence.mean != null ? "\n\nmean confidence " + a.confidence.mean.toFixed(2) : "");
+  },
+});
 </script>
 </body>
 </html>

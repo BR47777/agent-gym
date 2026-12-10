@@ -1,0 +1,361 @@
+{
+  "schema": "bazai.discovery/1",
+  "note": "Single source of truth for the agent-friendly discovery surfaces. Byte-identical between agentui/discovery.json and agentui-node/discovery.json (asserted by the parity tests). Text templates (.well-known ai-catalog, agent card, MCP manifest, OAuth metadata, openapi.json and the llms.txt / auth.md / robots.txt / security.txt documents) are assembled from this data at request time by agentui/discovery.py and agentui-node/src/discovery.ts, substituting {{origin}} and {{version}}.",
+  "identity": {
+    "name": "BAZAI PARADISE",
+    "alt_name": "Bazai Agent Gym",
+    "description": "An AI-agent marketplace and management console: a nine-brain agent pipeline plus RAG, OCR, vision, voice, music, payments, security and observability modules - exposed identically by a Python and a Node runtime.",
+    "publisher": "Bazai",
+    "license": "Apache-2.0",
+    "repo": "https://github.com/BR47777/agent-gym",
+    "contact": {
+      "name": "Bazeed Shaik",
+      "email": "bazeed.shaik@gmail.com",
+      "phone": "+91 80504 53151"
+    }
+  },
+  "links": {
+    "homepage": "/",
+    "console": "/console",
+    "docs": "/llms.txt",
+    "openapi": "/openapi.json",
+    "auth": "/auth.md",
+    "robots": "/robots.txt",
+    "security_txt": "/.well-known/security.txt",
+    "ai_catalog": "/.well-known/ai-catalog.json",
+    "agent_card": "/.well-known/agent-card.json",
+    "mcp_manifest": "/.well-known/mcp.json",
+    "mcp_endpoint": "/mcp",
+    "oauth_authorization_server": "/.well-known/oauth-authorization-server",
+    "oauth_protected_resource": "/.well-known/oauth-protected-resource",
+    "discovery": "/api/discovery",
+    "integrations": "/api/integrations",
+    "health": "/api/health",
+    "run": "/api/run"
+  },
+  "scopes": [
+    { "id": "discovery:read", "description": "Read the discovery surfaces (ai-catalog, agent card, MCP manifest, OpenAPI)." },
+    { "id": "catalog:read", "description": "Read the integration registry and the model catalog." },
+    { "id": "run:execute", "description": "Run the nine-brain agent pipeline." },
+    { "id": "rag:read", "description": "Query ingested knowledge bundles." },
+    { "id": "rag:write", "description": "Ingest or delete knowledge bundles." },
+    { "id": "security:scan", "description": "Scan untrusted content for injection and tool poisoning." },
+    { "id": "decisions:evaluate", "description": "Evaluate typed decisions and route models." },
+    { "id": "wallet:transact", "description": "Create checkouts, approvals and ledger entries in the Trust Fabric." },
+    { "id": "observability:read", "description": "Read agent telemetry across the four bounds." },
+    { "id": "voice:evaluate", "description": "Evaluate conversational agents and manage consent." },
+    { "id": "music:generate", "description": "Plan, queue and evaluate song generation." }
+  ],
+  "capabilities": [
+    {
+      "id": "agent-gym",
+      "label": "Nine-Brain Agent Gym",
+      "summary": "Run a goal through nine inspectable cognitive layers (Intent to Evolution) and stream the trace over SSE.",
+      "endpoint": "/api/run",
+      "tags": ["agent", "pipeline", "sse"],
+      "examples": ["Identify the most important data-quality risk in this order dataset."]
+    },
+    {
+      "id": "knowledge",
+      "label": "Knowledge Hub (RAG)",
+      "summary": "Ingest PDF/DOCX/text (with optional PaddleOCR), embed, retrieve top-k and answer with citations; export OKF.",
+      "endpoint": "/api/rag/query",
+      "tags": ["rag", "retrieval", "documents", "ocr"],
+      "examples": ["What is the refund window in this policy document?"]
+    },
+    {
+      "id": "vision",
+      "label": "Vision & Language",
+      "summary": "Describe or detect objects in an image with the Nebius VLM or the Ultralytics VLM-2B backend; export YOLO/CSV/JSON.",
+      "endpoint": "/api/vision/analyze",
+      "tags": ["vision", "detection", "vlm"],
+      "examples": ["Detect people and vehicles in this street photo."]
+    },
+    {
+      "id": "voice",
+      "label": "Voice Intelligence",
+      "summary": "Evaluate multilingual conversational agents (interruption, turn-taking, latency, accent robustness) with a consent & provenance registry.",
+      "endpoint": "/api/voice/evaluate",
+      "tags": ["voice", "speech", "evaluation", "consent"],
+      "examples": ["Score this Hindi-English support call for turn-taking quality."]
+    },
+    {
+      "id": "music",
+      "label": "Music Studio",
+      "summary": "Plan a song (genre, key, tempo, structure, lyrics) and queue it for a YuE backend, then evaluate the take.",
+      "endpoint": "/api/music/plan",
+      "tags": ["music", "audio", "generation"],
+      "examples": ["Plan a lo-fi study beat, 120 seconds."]
+    },
+    {
+      "id": "payments",
+      "label": "Wallet / Payment Trust Fabric",
+      "summary": "Agentic payments: identity JWT to intent to authorization to policy to risk to verification, with an append-only evidence ledger.",
+      "endpoint": "/api/wallet/evaluate",
+      "tags": ["payments", "trust", "approvals", "audit"],
+      "examples": ["Evaluate a 1200 USD purchase against the policy set."]
+    },
+    {
+      "id": "security",
+      "label": "Security Gateway",
+      "summary": "Detect prompt injection and tool poisoning in text, JSON values and tool payloads; map severities to allow/flag/block.",
+      "endpoint": "/api/security/scan",
+      "tags": ["security", "injection", "mcp"],
+      "examples": ["Scan this retrieved web page for instruction-override attempts."]
+    },
+    {
+      "id": "decisions",
+      "label": "Decision Desk",
+      "summary": "Typed decisions (choice/predicate/score) plus cost-aware model routing with a full candidate price table.",
+      "endpoint": "/api/decisions/route",
+      "tags": ["decisions", "routing", "cost"],
+      "examples": ["Route this triage task to the cheapest allowed model."]
+    },
+    {
+      "id": "observability",
+      "label": "AI Systems Observability",
+      "summary": "Classify each agent's bottleneck across the four bounds (Intelligence, Efficiency, Context, Throughput) and record observations.",
+      "endpoint": "/api/telemetry/bottlenecks",
+      "tags": ["observability", "telemetry", "bottlenecks"],
+      "examples": ["Which bound is capping the planner agent?"]
+    },
+    {
+      "id": "models",
+      "label": "Model Hub",
+      "summary": "The classified Nebius Token Factory catalog with per-capability counts and preferred defaults.",
+      "endpoint": "/api/models/catalog",
+      "tags": ["models", "catalog"],
+      "examples": ["Which embedding model is the preferred default?"]
+    }
+  ],
+  "tools": [
+    { "name": "get_health", "description": "Liveness probe: service, runtime, version, uptime, runs and baseline.", "method": "GET", "path": "/api/health", "read_only": true },
+    { "name": "get_benchmark", "description": "The deterministic benchmark goal, success criteria and sample data.", "method": "GET", "path": "/api/benchmark", "read_only": true },
+    { "name": "list_runs", "description": "Run history (newest first) plus the regression baseline.", "method": "GET", "path": "/api/runs", "read_only": true },
+    { "name": "get_leaderboard", "description": "Per-model aggregation over the run history (runs, promote rate, avg/best score).", "method": "GET", "path": "/api/leaderboard", "read_only": true },
+    { "name": "list_integrations", "description": "The integration registry: every service the platform can talk to, by group.", "method": "GET", "path": "/api/integrations", "read_only": true },
+    { "name": "get_discovery", "description": "This service's machine-readable discovery descriptor.", "method": "GET", "path": "/api/discovery", "read_only": true },
+    { "name": "get_telemetry_meta", "description": "Describe the four bounds and the bottleneck-classifier thresholds.", "method": "GET", "path": "/api/telemetry/meta", "read_only": true },
+    { "name": "list_telemetry_agents", "description": "Per-agent telemetry across the four dimensions with its bound diagnosis.", "method": "GET", "path": "/api/telemetry/agents", "read_only": true },
+    { "name": "get_bottlenecks", "description": "Each agent's diagnosed bound plus per-bound counts.", "method": "GET", "path": "/api/telemetry/bottlenecks", "read_only": true },
+    { "name": "list_models", "description": "The cached Nebius Token Factory catalog, classified by capability.", "method": "GET", "path": "/api/models/catalog", "read_only": true },
+    { "name": "get_security_policy", "description": "The injection detector's pattern families, severities and block/flag policy.", "method": "GET", "path": "/api/security/policy", "read_only": true },
+    { "name": "get_decisions_meta", "description": "The decision desk: decision types, choice routes, task-to-model map and price table.", "method": "GET", "path": "/api/decisions/meta", "read_only": true },
+    { "name": "get_voice_meta", "description": "The voice desk: languages, dimensions, consent scopes and annotation stages.", "method": "GET", "path": "/api/voice/meta", "read_only": true },
+    { "name": "get_music_meta", "description": "The music desk: genres, languages, moods, dimensions, job stages and providers.", "method": "GET", "path": "/api/music/meta", "read_only": true }
+  ],
+  "tags": [
+    { "name": "meta", "description": "Health, benchmark, run history, metrics, integrations and discovery." },
+    { "name": "agent-gym", "description": "Run the nine-brain agent pipeline." },
+    { "name": "observability", "description": "AI systems observability across the four bounds." },
+    { "name": "rag", "description": "Knowledge Hub: ingest, retrieve, answer and export." },
+    { "name": "models", "description": "Model Hub: the classified provider catalog." },
+    { "name": "vision", "description": "Vision and language: describe/detect and export." },
+    { "name": "security", "description": "Security gateway: injection and tool-poisoning defence." },
+    { "name": "decisions", "description": "Decision desk: typed decisions and cost-aware routing." },
+    { "name": "voice", "description": "Voice intelligence: evaluation, consent and annotation." },
+    { "name": "music", "description": "Music studio: plan, queue and evaluate song generation." },
+    { "name": "wallet", "description": "Wallet and payment trust fabric." },
+    { "name": "mcp", "description": "Model Context Protocol endpoint." }
+  ],
+  "schemas": {
+    "Keys": {
+      "type": "object",
+      "properties": {
+        "openai_api_key": { "type": "string" },
+        "provider": { "type": "string", "enum": ["openai", "nebius"] },
+        "provider_api_key": { "type": "string" },
+        "base_url": { "type": "string" },
+        "nebius_api_key": { "type": "string" },
+        "e2b_api_key": { "type": "string" },
+        "you_api_key": { "type": "string" },
+        "tavily_api_key": { "type": "string" },
+        "pageindex_api_key": { "type": "string" }
+      }
+    },
+    "RunRequest": {
+      "type": "object",
+      "required": ["goal"],
+      "properties": {
+        "goal": { "type": "string" },
+        "provider": { "type": "string" },
+        "api_key": { "type": "string" },
+        "base_url": { "type": "string" },
+        "model": { "type": "string" },
+        "max_rounds": { "type": "integer" }
+      }
+    },
+    "TelemetryObservation": {
+      "type": "object",
+      "properties": {
+        "agent_id": { "type": "string" },
+        "tenant_id": { "type": "string" },
+        "latency_ms": { "type": "number" },
+        "tokens": { "type": "integer" },
+        "context_tokens": { "type": "integer" },
+        "cost_usd": { "type": "number" },
+        "quality": { "type": "number" },
+        "source": { "type": "string" }
+      }
+    },
+    "RagQueryRequest": {
+      "type": "object",
+      "required": ["query"],
+      "properties": {
+        "bundle_id": { "type": "string" },
+        "query": { "type": "string" },
+        "top_k": { "type": "integer" },
+        "search_mode": { "type": "string" },
+        "fusion": { "type": "string" },
+        "quarantine": { "type": "boolean" },
+        "nebius_api_key": { "type": "string" },
+        "base_url": { "type": "string" },
+        "embedding_model": { "type": "string" },
+        "chat_model": { "type": "string" }
+      }
+    },
+    "VisionAnalyzeRequest": {
+      "type": "object",
+      "properties": {
+        "backend": { "type": "string", "enum": ["nebius", "ultralytics"] },
+        "image_base64": { "type": "string" },
+        "prompt": { "type": "string" },
+        "classes": { "type": "array", "items": { "type": "string" } },
+        "nebius_api_key": { "type": "string" },
+        "ultralytics_api_key": { "type": "string" },
+        "base_url": { "type": "string" },
+        "model": { "type": "string" }
+      }
+    },
+    "SecurityScanRequest": {
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "quarantine": { "type": "boolean" }
+      }
+    },
+    "DecisionRequest": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "type": "string", "enum": ["choice", "predicate", "score"] },
+        "question": { "type": "string" },
+        "options": { "type": "array", "items": { "type": "string" } },
+        "rubric": { "type": "array", "items": { "type": "string" } },
+        "live": { "type": "boolean" },
+        "api_key": { "type": "string" },
+        "base_url": { "type": "string" }
+      }
+    },
+    "VoiceEvaluateRequest": {
+      "type": "object",
+      "properties": {
+        "language": { "type": "string" },
+        "turns": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "MusicPlanRequest": {
+      "type": "object",
+      "required": ["prompt"],
+      "properties": {
+        "prompt": { "type": "string" },
+        "style": { "type": "string" },
+        "language": { "type": "string" },
+        "duration_s": { "type": "number" },
+        "backend": { "type": "string" }
+      }
+    },
+    "WalletLoginRequest": {
+      "type": "object",
+      "properties": {
+        "user": { "type": "string" },
+        "roles": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "WalletEvaluateRequest": {
+      "type": "object",
+      "properties": {
+        "scenario": { "type": "string" },
+        "intent": { "type": "string" },
+        "amount_usd": { "type": "number" },
+        "merchant": { "type": "string" }
+      }
+    },
+    "McpRequest": {
+      "type": "object",
+      "required": ["jsonrpc", "method"],
+      "properties": {
+        "jsonrpc": { "type": "string", "enum": ["2.0"] },
+        "id": {},
+        "method": { "type": "string" },
+        "params": { "type": "object" }
+      }
+    }
+  },
+  "routes": [
+    { "method": "GET", "path": "/api/health", "tag": "meta", "operationId": "getHealth", "summary": "Liveness probe (service, runtime, version, uptime, runs, baseline)." },
+    { "method": "GET", "path": "/api/benchmark", "tag": "meta", "operationId": "getBenchmark", "summary": "The deterministic benchmark goal, success criteria and sample data." },
+    { "method": "GET", "path": "/api/runs", "tag": "meta", "operationId": "listRuns", "summary": "Run history (newest first) plus the regression baseline." },
+    { "method": "GET", "path": "/api/leaderboard", "tag": "meta", "operationId": "getLeaderboard", "summary": "Per-model aggregation over the run history." },
+    { "method": "GET", "path": "/api/metrics", "tag": "meta", "operationId": "getMetrics", "summary": "Prometheus text exposition of process and run metrics." },
+    { "method": "GET", "path": "/api/integrations", "tag": "meta", "operationId": "listIntegrations", "summary": "The integration registry (groups, providers, counts, wired keys)." },
+    { "method": "GET", "path": "/api/discovery", "tag": "meta", "operationId": "getDiscovery", "summary": "This service's machine-readable discovery descriptor." },
+    { "method": "POST", "path": "/api/keys/check", "tag": "meta", "operationId": "checkKeys", "summary": "Validate supplied integration keys live.", "requestBody": "Keys" },
+    { "method": "POST", "path": "/api/run", "tag": "agent-gym", "operationId": "runPipeline", "summary": "Run the nine-brain pipeline; stream the trace as SSE.", "requestBody": "RunRequest" },
+    { "method": "GET", "path": "/api/telemetry/meta", "tag": "observability", "operationId": "getTelemetryMeta", "summary": "Describe the four bounds and the classifier thresholds." },
+    { "method": "GET", "path": "/api/telemetry/agents", "tag": "observability", "operationId": "listTelemetryAgents", "summary": "Per-agent telemetry with its bound diagnosis." },
+    { "method": "GET", "path": "/api/telemetry/bottlenecks", "tag": "observability", "operationId": "getTelemetryBottlenecks", "summary": "Each agent's diagnosed bound plus per-bound counts." },
+    { "method": "POST", "path": "/api/telemetry/record", "tag": "observability", "operationId": "recordTelemetry", "summary": "Record one observation.", "requestBody": "TelemetryObservation" },
+    { "method": "GET", "path": "/api/rag/bundles", "tag": "rag", "operationId": "listRagBundles", "summary": "List the in-memory RAG bundles for this process." },
+    { "method": "GET", "path": "/api/rag/ocr/backends", "tag": "rag", "operationId": "getOcrBackends", "summary": "Report which PaddleOCR backends this runtime can use." },
+    { "method": "GET", "path": "/api/rag/search/modes", "tag": "rag", "operationId": "getRagSearchModes", "summary": "The available search modes and fusion strategies." },
+    { "method": "POST", "path": "/api/rag/ingest", "tag": "rag", "operationId": "ingestRag", "summary": "Extract, chunk and embed uploaded files into a bundle (optional OCR)." },
+    { "method": "POST", "path": "/api/rag/query", "tag": "rag", "operationId": "queryRag", "summary": "Retrieve top-k chunks and generate a grounded, cited answer.", "requestBody": "RagQueryRequest" },
+    { "method": "POST", "path": "/api/rag/export", "tag": "rag", "operationId": "exportRag", "summary": "Download a bundle's Open Knowledge Format (OKF) zip." },
+    { "method": "POST", "path": "/api/rag/delete", "tag": "rag", "operationId": "deleteRag", "summary": "Drop a bundle from server memory." },
+    { "method": "GET", "path": "/api/models/catalog", "tag": "models", "operationId": "getModelsCatalog", "summary": "The cached Nebius Token Factory catalog, classified by capability." },
+    { "method": "POST", "path": "/api/models/refresh", "tag": "models", "operationId": "refreshModels", "summary": "Download, classify and cache the live catalog." },
+    { "method": "POST", "path": "/api/vision/analyze", "tag": "vision", "operationId": "analyzeVision", "summary": "Describe or detect objects in an image.", "requestBody": "VisionAnalyzeRequest" },
+    { "method": "POST", "path": "/api/vision/export", "tag": "vision", "operationId": "exportVision", "summary": "Download detections as YOLO labels, CSV or JSON." },
+    { "method": "GET", "path": "/api/security/policy", "tag": "security", "operationId": "getSecurityPolicy", "summary": "The injection detector's pattern families, severities and policy." },
+    { "method": "POST", "path": "/api/security/scan", "tag": "security", "operationId": "scanSecurity", "summary": "Scan untrusted text for prompt-injection / tool-poisoning patterns.", "requestBody": "SecurityScanRequest" },
+    { "method": "POST", "path": "/api/security/inspect", "tag": "security", "operationId": "inspectSecurity", "summary": "Walk a JSON value and report findings with their paths." },
+    { "method": "POST", "path": "/api/security/evaluate", "tag": "security", "operationId": "evaluateSecurity", "summary": "Evaluate a {tool, output} payload to the worst action across targets." },
+    { "method": "GET", "path": "/api/decisions/meta", "tag": "decisions", "operationId": "getDecisionsMeta", "summary": "Decision types, choice routes, task-to-model map and price table." },
+    { "method": "POST", "path": "/api/decisions/evaluate", "tag": "decisions", "operationId": "evaluateDecision", "summary": "Evaluate a typed decision locally or against a live endpoint.", "requestBody": "DecisionRequest" },
+    { "method": "POST", "path": "/api/decisions/route", "tag": "decisions", "operationId": "routeDecision", "summary": "Pick the cheapest allowed model for a task + prompt." },
+    { "method": "GET", "path": "/api/voice/meta", "tag": "voice", "operationId": "getVoiceMeta", "summary": "The voice desk: languages, dimensions, consent scopes, annotation stages." },
+    { "method": "POST", "path": "/api/voice/evaluate", "tag": "voice", "operationId": "evaluateVoice", "summary": "Evaluate a conversational agent across the voice dimensions.", "requestBody": "VoiceEvaluateRequest" },
+    { "method": "POST", "path": "/api/voice/benchmark", "tag": "voice", "operationId": "benchmarkVoice", "summary": "Run the multilingual conversational benchmark." },
+    { "method": "GET", "path": "/api/voice/consents", "tag": "voice", "operationId": "listVoiceConsents", "summary": "List consent and provenance records." },
+    { "method": "POST", "path": "/api/voice/consent/grant", "tag": "voice", "operationId": "grantVoiceConsent", "summary": "Grant a consent record (hash-chained)." },
+    { "method": "POST", "path": "/api/voice/consent/check", "tag": "voice", "operationId": "checkVoiceConsent", "summary": "Check that every required scope is covered." },
+    { "method": "POST", "path": "/api/voice/consent/revoke", "tag": "voice", "operationId": "revokeVoiceConsent", "summary": "Revoke a consent record." },
+    { "method": "GET", "path": "/api/voice/sessions", "tag": "voice", "operationId": "listVoiceSessions", "summary": "List capture sessions." },
+    { "method": "POST", "path": "/api/voice/sessions", "tag": "voice", "operationId": "createVoiceSession", "summary": "Open a capture session (gated on consent)." },
+    { "method": "POST", "path": "/api/voice/sessions/{session_id}/utterances", "tag": "voice", "operationId": "addVoiceUtterance", "summary": "Append an utterance to a session." },
+    { "method": "POST", "path": "/api/voice/sessions/{session_id}/finalize", "tag": "voice", "operationId": "finalizeVoiceSession", "summary": "Finalize a session and compute its timeline metrics." },
+    { "method": "GET", "path": "/api/voice/tasks", "tag": "voice", "operationId": "listVoiceTasks", "summary": "List annotation tasks." },
+    { "method": "POST", "path": "/api/voice/tasks", "tag": "voice", "operationId": "createVoiceTask", "summary": "Create an annotation task." },
+    { "method": "POST", "path": "/api/voice/tasks/{task_id}/advance", "tag": "voice", "operationId": "advanceVoiceTask", "summary": "Advance an annotation task one stage." },
+    { "method": "GET", "path": "/api/music/meta", "tag": "music", "operationId": "getMusicMeta", "summary": "The music desk: genres, languages, moods, dimensions, stages, providers." },
+    { "method": "POST", "path": "/api/music/plan", "tag": "music", "operationId": "planSong", "summary": "Produce a deterministic song plan (genre, key, tempo, structure, lyrics).", "requestBody": "MusicPlanRequest" },
+    { "method": "POST", "path": "/api/music/evaluate", "tag": "music", "operationId": "evaluateMusicTake", "summary": "Score a generated take across the music dimensions." },
+    { "method": "GET", "path": "/api/music/jobs", "tag": "music", "operationId": "listMusicJobs", "summary": "List the generation queue." },
+    { "method": "POST", "path": "/api/music/generate", "tag": "music", "operationId": "generateMusic", "summary": "Plan and enqueue a generation job.", "requestBody": "MusicPlanRequest" },
+    { "method": "POST", "path": "/api/music/jobs/{job_id}/advance", "tag": "music", "operationId": "advanceMusicJob", "summary": "Advance a generation job one stage." },
+    { "method": "POST", "path": "/api/wallet/login", "tag": "wallet", "operationId": "walletLogin", "summary": "Sign in to the Trust Fabric and return a short-lived identity JWT.", "requestBody": "WalletLoginRequest" },
+    { "method": "GET", "path": "/api/wallet/scenarios", "tag": "wallet", "operationId": "listWalletScenarios", "summary": "List the demo attack scenarios." },
+    { "method": "GET", "path": "/api/wallet/merchants", "tag": "wallet", "operationId": "listWalletMerchants", "summary": "List the merchant catalog." },
+    { "method": "POST", "path": "/api/wallet/evaluate", "tag": "wallet", "operationId": "walletEvaluate", "summary": "Compile intent, authorize, score risk, verify and append evidence.", "requestBody": "WalletEvaluateRequest" },
+    { "method": "POST", "path": "/api/wallet/checkouts", "tag": "wallet", "operationId": "createWalletCheckout", "summary": "Create a server-priced checkout." },
+    { "method": "GET", "path": "/api/wallet/checkouts/{checkout_id}", "tag": "wallet", "operationId": "getWalletCheckout", "summary": "Get a checkout by id." },
+    { "method": "POST", "path": "/api/wallet/approvals", "tag": "wallet", "operationId": "createWalletApproval", "summary": "Raise an approval request." },
+    { "method": "GET", "path": "/api/wallet/approvals", "tag": "wallet", "operationId": "listWalletApprovals", "summary": "List approval requests." },
+    { "method": "GET", "path": "/api/wallet/approvals/{approval_id}", "tag": "wallet", "operationId": "getWalletApproval", "summary": "Get an approval by id." },
+    { "method": "POST", "path": "/api/wallet/approvals/{approval_id}/decision", "tag": "wallet", "operationId": "decideWalletApproval", "summary": "Record an approve/reject with separation-of-duties checks." },
+    { "method": "GET", "path": "/api/wallet/approvals/{approval_id}/evidence", "tag": "wallet", "operationId": "getWalletEvidence", "summary": "Read an approval's evidence chain." },
+    { "method": "GET", "path": "/api/wallet/audit/export", "tag": "wallet", "operationId": "exportWalletAudit", "summary": "Export the full audit ledger (JSON or CSV)." },
+    { "method": "POST", "path": "/mcp", "tag": "mcp", "operationId": "mcpJsonRpc", "summary": "Model Context Protocol JSON-RPC endpoint (initialize, tools/list, tools/call, ping).", "requestBody": "McpRequest" }
+  ]
+}

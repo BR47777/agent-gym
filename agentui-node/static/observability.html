@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Systems Observability · BAZAI PARADISE</title>
+<style>
+  :root {
+    --bg: #090b12; --panel: #141a24; --panel-2: #1b2432; --border: #263041;
+    --text: #e8eef7; --muted: #93a2b8; --accent: #4f8cff; --accent-2: #a25cff;
+    --accent-3: #24d3a5; --ok: #2ecc71; --bad: #e74c3c; --warn: #f1c40f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background:
+      radial-gradient(1000px 460px at 12% -160px, rgba(79,140,255,.18), transparent 60%),
+      radial-gradient(860px 460px at 94% -120px, rgba(162,92,255,.16), transparent 60%),
+      var(--bg);
+    color: var(--text); font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
+  header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px);
+    background: rgba(9,11,18,.85); border-bottom: 1px solid var(--border);
+    padding: 13px 26px; display: flex; align-items: center; gap: 16px; }
+  .brand { font-size: 16px; font-weight: 800; letter-spacing: .5px; }
+  .brand .b2 { background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header .crumb { font-size: 12.5px; color: var(--muted); }
+  .spacer { flex: 1; }
+  header .nav { display: flex; gap: 2px; flex-wrap: wrap; }
+  header .nav a { font-size: 12.5px; color: var(--muted); padding: 6px 10px; border-radius: 8px; }
+  header .nav a:hover { color: var(--text); background: var(--panel); }
+  header .nav a[aria-current="page"] { color: var(--text); background: var(--panel); font-weight: 650; }
+  .wrap { display: grid; grid-template-columns: 400px 1fr; gap: 20px; padding: 22px 26px 60px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 980px) { .wrap { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--muted); margin: 0 0 14px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+  input, select, textarea { width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; font-size: 13px; font-family: inherit; }
+  textarea { resize: vertical; min-height: 88px; }
+  .row { display: flex; gap: 10px; } .row > div { flex: 1; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  button { margin-top: 14px; padding: 11px 14px; border: 0; border-radius: 9px; font-size: 13.5px;
+    font-weight: 650; cursor: pointer; color: #fff; background: linear-gradient(90deg, var(--accent), var(--accent-2)); width: 100%; }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .status { margin-top: 12px; display: grid; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .badge { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.35);
+    border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -2px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  .bar { height: 7px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .verdict { display: flex; align-items: center; gap: 14px; background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .verdict .big { font-size: 22px; font-weight: 800; color: var(--accent-3); }
+  .verdict .big.warn { color: var(--warn); }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .kpi .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .kpi .v { font-size: 18px; font-weight: 700; margin-top: 3px; }
+  details { margin-top: 10px; } summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+  /* ---------- Observability: bound cards ---------- */
+  .bcard { background: var(--panel-2); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    border-radius: 12px; padding: 13px 15px; margin-bottom: 12px; }
+  .bcard .top { display: flex; align-items: center; gap: 10px; }
+  .bcard .btag { font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .08em; }
+  .bcard .aid { font-size: 13px; font-weight: 650; }
+  .bcard .head2 { font-size: 13px; margin: 7px 0 9px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .chips span { font-size: 11px; color: var(--muted); border: 1px solid var(--border);
+    background: var(--panel); border-radius: 999px; padding: 3px 9px; }
+  .acts { margin-top: 11px; }
+  .acts ul { margin: 5px 0 0; padding-left: 18px; } .acts li { font-size: 12.5px; margin: 3px 0; }
+  .legend { display: grid; gap: 8px; }
+  .legend .lg { display: flex; align-items: flex-start; gap: 9px; font-size: 12px; }
+  .legend .sw { width: 10px; height: 10px; border-radius: 3px; margin-top: 4px; flex: 0 0 auto; }
+  /* ---------- Shared UI polish ---------- */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { transition: filter .12s ease, border-color .12s ease, transform .12s ease; }
+  button:not(:disabled):hover { filter: brightness(1.06); }
+  button:not(:disabled):active { transform: translateY(1px); }
+  button.secondary:not(:disabled):hover { border-color: var(--accent); }
+  input, select, textarea { transition: border-color .12s ease, box-shadow .12s ease; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  .kpi { transition: transform .14s ease, border-color .14s ease; }
+  .kpi:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .bcard { transition: border-color .14s ease, transform .14s ease; }
+  .bcard:hover { transform: translateY(-1px); }
+  [id] { scroll-margin-top: 76px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2b3648; border: 2px solid transparent;
+    background-clip: content-box; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3d4c65; background-clip: content-box; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><span class="b1">BAZAI</span> <span class="b2">PARADISE</span></span>
+  <span class="crumb">/ AI Systems Observability — four-bound diagnosis</span>
+  <span class="spacer"></span>
+  <span class="nav" role="navigation" aria-label="Workspaces">
+    <a href="/">← Home</a>
+    <a href="/console">Console</a>
+    <a href="/rag">Knowledge Hub</a>
+    <a href="/vision">Vision</a>
+    <a href="/wallet">Wallet</a>
+    <a href="/security">Security</a>
+    <a href="/decisions">Decisions</a>
+    <a href="/observability" aria-current="page">Observability</a>
+    <a href="/voice">Voice</a>
+    <a href="/music">Music</a>
+  </span>
+</header>
+
+<div class="wrap">
+  <div>
+    <div class="panel">
+      <h2>1 · Inject a signal</h2>
+      <div class="muted">One observation per agent run. The classifier diagnoses which of the four bounds the
+        agent is actually hitting — no second meter; this reads the same signals the Agent Lens stream carries.</div>
+      <label>Agent id</label>
+      <input id="oAgent" placeholder="research-agent" />
+      <div class="grid2">
+        <div><label>Task success</label>
+          <select id="oOk"><option value="true">yes</option><option value="false">no</option></select></div>
+        <div><label>Evaluation score</label><input id="oScore" type="number" step="0.01" min="0" max="1" placeholder="0.9" /></div>
+        <div><label>Tokens / task</label><input id="oTokens" type="number" step="1" placeholder="9000" /></div>
+        <div><label>Cost / task (USD)</label><input id="oCost" type="number" step="0.001" placeholder="0.06" /></div>
+        <div><label>Latency (ms)</label><input id="oLatency" type="number" step="1" placeholder="8200" /></div>
+        <div><label>Retrieval (ms)</label><input id="oRetrieval" type="number" step="1" placeholder="6000" /></div>
+        <div><label>Retrieval quality</label><input id="oQuality" type="number" step="0.01" min="0" max="1" placeholder="0.5" /></div>
+        <div><label>Context used</label><input id="oContext" type="number" step="0.01" min="0" max="1" placeholder="0.9" /></div>
+        <div><label>Missing knowledge</label><input id="oMissing" type="number" step="1" placeholder="6" /></div>
+        <div><label>Queue depth</label><input id="oQueue" type="number" step="1" placeholder="5" /></div>
+        <div><label>Concurrency</label><input id="oConc" type="number" step="1" placeholder="6" /></div>
+      </div>
+      <button id="recBtn">Record observation</button>
+      <button class="secondary" id="seedBtn">Seed a demo scenario</button>
+      <div class="status" id="recStatus"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>The four bounds</h2>
+      <div class="legend" id="legend"><div class="muted">Loading…</div></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>2 · System verdict</h2>
+      <div class="verdict" id="verdict">
+        <span class="big" id="vBig">—</span>
+        <span class="muted" id="vSub">Reading the telemetry stream…</span>
+        <span class="spacer" style="flex:1"></span>
+        <button class="secondary" id="refreshBtn" style="width:auto;margin:0">Refresh</button>
+      </div>
+      <div class="kv" id="counts"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>3 · Bottleneck classifier</h2>
+      <div id="agents"><div class="muted">No observations yet. Inject a signal, seed the demo, or run the Console.</div></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>4 · Thresholds</h2>
+      <div id="thresholds"><div class="muted">Loading…</div></div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/module-chat.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const pct = (p) => `${(Number(p) * 100).toFixed(0)}%`;
+
+const BOUND_COLOR = {
+  intelligence: "var(--accent)", efficiency: "var(--warn)", context: "var(--accent-3)",
+  throughput: "var(--accent-2)", none: "var(--ok)",
+};
+
+function statusLine(box, kind, text) {
+  const el = document.createElement("div");
+  el.className = "badge";
+  el.innerHTML = `<span class="dot ${kind}"></span><span></span>`;
+  el.querySelector("span:last-child").textContent = text;
+  box.appendChild(el);
+}
+function setBusy(box, text) {
+  box.innerHTML = `<div class="badge"><span class="spin"></span><span>${esc(text)}</span></div>`;
+}
+
+function card(a) {
+  const color = BOUND_COLOR[a.bound] || "var(--accent)";
+  const ev = (a.evidence || []).map((e) => `<span>${esc(e)}</span>`).join("");
+  const acts = (a.actions || []).map((x) => `<li>${esc(x)}</li>`).join("");
+  return `<div class="bcard" style="border-left-color:${color}">
+    <div class="top">
+      <span class="btag" style="color:${color}">${esc(a.label)}</span>
+      <span class="muted">confidence ${pct(a.confidence)}</span>
+    </div>
+    <div class="aid">${esc(a.agent_id)}</div>
+    <div class="head2">${esc(a.headline)}</div>
+    <div class="bar"><i style="width:${(a.confidence * 100).toFixed(1)}%;background:${color}"></i></div>
+    ${ev ? `<div class="chips">${ev}</div>` : ""}
+    <div class="acts"><div class="muted">Suggested action — fix the bottleneck, don't just add agents</div><ul>${acts}</ul></div>
+  </div>`;
+}
+
+async function loadAll() {
+  try {
+    const [bn, mt] = await Promise.all([
+      (await fetch("/api/telemetry/bottlenecks")).json(),
+      (await fetch("/api/telemetry/meta")).json(),
+    ]);
+    renderVerdict(bn);
+    renderAgents(bn.agents || []);
+    renderThresholds(mt);
+    renderLegend(mt.bounds || []);
+  } catch (e) {
+    $("agents").innerHTML = '<div class="muted">Could not load the telemetry stream.</div>';
+  }
+}
+
+function renderVerdict(bn) {
+  const counts = bn.counts || {};
+  const total = bn.total_runs || 0;
+  const dominant = ["intelligence", "efficiency", "context", "throughput"]
+    .map((k) => [k, counts[k] || 0]).sort((a, b) => b[1] - a[1])[0] || ["none", 0];
+  const big = $("vBig");
+  if (!total) {
+    big.textContent = "No data yet";
+    big.classList.add("warn");
+    $("vSub").textContent = "Inject a signal or run the Console; the classifier then diagnoses each agent's bound.";
+  } else {
+    big.textContent = `${total} run${total === 1 ? "" : "s"} observed`;
+    big.classList.remove("warn");
+    $("vSub").textContent = dominant[1]
+      ? `Most common bound: ${dominant[0]} (${dominant[1]} agent${dominant[1] === 1 ? "" : "s"})`
+      : "Every observed agent is balanced — no bound exceeds its threshold.";
+  }
+  const tiles = [["Total runs", total],
+    ["Intelligence", counts.intelligence || 0], ["Efficiency", counts.efficiency || 0],
+    ["Context", counts.context || 0], ["Throughput", counts.throughput || 0],
+    ["Balanced", counts.none || 0]];
+  $("counts").innerHTML = tiles.map(([k, v]) =>
+    `<div class="kpi"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`).join("");
+}
+
+function renderAgents(agents) {
+  if (!agents.length) {
+    $("agents").innerHTML = '<div class="muted">No observations yet. Inject a signal, seed the demo, or run the Console.</div>';
+    return;
+  }
+  $("agents").innerHTML = agents.map(card).join("");
+}
+
+function renderThresholds(mt) {
+  const th = mt.thresholds || {};
+  const rows = Object.entries(th).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("");
+  $("thresholds").innerHTML =
+    `<div class="muted">A metric must cross its threshold before it exerts pressure; the dominant bound is the one under the most pressure. Retrieval latency is attributed to the retriever when it is ≥ ${pct(mt.retrieval_latency_share)} of the wall clock.</div>` +
+    `<table><thead><tr><th>Threshold</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderLegend(bounds) {
+  $("legend").innerHTML = (bounds || []).map((b) =>
+    `<div class="lg"><span class="sw" style="background:${BOUND_COLOR[b.key] || "var(--accent)"}"></span>` +
+    `<span><b>${esc(b.label)}</b><br><span class="muted">${esc(b.what_goes_wrong)} ${esc(b.provides)}</span></span></div>`).join("");
+}
+
+function num(id) { const v = $(id).value.trim(); return v === "" ? undefined : Number(v); }
+
+function payload() {
+  const p = { agent_id: $("oAgent").value.trim() || "custom-agent", task_success: $("oOk").value === "true" };
+  const fields = { evaluation_score: "oScore", tokens_per_task: "oTokens", cost_per_task: "oCost",
+    latency_ms: "oLatency", retrieval_ms: "oRetrieval", retrieval_quality: "oQuality",
+    context_used: "oContext", missing_knowledge: "oMissing", queue_depth: "oQueue", concurrency: "oConc" };
+  for (const [key, el] of Object.entries(fields)) {
+    const v = num(el);
+    if (v !== undefined && !Number.isNaN(v)) p[key] = v;
+  }
+  return p;
+}
+
+async function post(path, body) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return res.json();
+}
+
+$("recBtn").onclick = async () => {
+  const box = $("recStatus");
+  box.innerHTML = "";
+  setBusy(box, "Recording…");
+  try {
+    const data = await post("/api/telemetry/record", payload());
+    box.innerHTML = "";
+    if (!data.ok) { statusLine(box, "bad", data.error || "Could not record"); return; }
+    statusLine(box, "ok", "Observation recorded");
+    await loadAll();
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+const DEMO = [
+  { agent_id: "analysis-agent", task_success: false, evaluation_score: 0.35 },
+  { agent_id: "report-agent", task_success: true, evaluation_score: 0.9, tokens_per_task: 15000, cost_per_task: 0.08 },
+  { agent_id: "support-agent", task_success: true, evaluation_score: 0.85, retrieval_quality: 0.35, missing_knowledge: 7 },
+  { agent_id: "ingest-agent", task_success: true, evaluation_score: 0.92, queue_depth: 7, concurrency: 6 },
+];
+
+$("seedBtn").onclick = async () => {
+  const box = $("recStatus");
+  box.innerHTML = "";
+  setBusy(box, "Seeding four bounds…");
+  try {
+    for (const obs of DEMO) await post("/api/telemetry/record", obs);
+    box.innerHTML = "";
+    statusLine(box, "ok", "Seeded one agent per bound");
+    await loadAll();
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+$("refreshBtn").onclick = loadAll;
+
+loadAll();
+
+// ---- Module chat: a ChatGPT-style assistant over the four-bound diagnosis ----
+BazaiChat.mount({
+  module: "observability",
+  title: "Systems Observability",
+  subtitle: "intelligence · efficiency · context · throughput",
+  fab: "Ask Observability",
+  greet: "Ask me why an agent is slow or failing. I diagnose which of the four bounds it is hitting — and the fix that targets the real bottleneck, not another agent.",
+  prompts: ["Why is the research agent slow?", "What is the top bottleneck right now?"],
+  requirements: [],
+  send: async (text, api) => {
+    api.trace("Reading the four-bound diagnosis…");
+    const data = await (await fetch("/api/telemetry/bottlenecks")).json();
+    const agents = data.agents || [];
+    if (!agents.length) {
+      return "No observations yet. Inject a signal or run the Console; I then diagnose the four bounds — intelligence, efficiency, context, throughput — from the same Agent Lens signals.";
+    }
+    const q = text.toLowerCase();
+    const focus = agents.find((a) => q.includes(String(a.agent_id).toLowerCase()));
+    const pick = focus ? [focus] : agents;
+    const lines = pick.map((a) =>
+      "**" + a.agent_id + "** — " + a.headline + "\n" + (a.actions || []).map((x) => "   • " + x).join("\n"));
+    return lines.join("\n\n") +
+      "\n\nMeasure before scaling: relieve the dominant bound (model routing, token budgets, Company Brain / RAG, or queue + concurrency limits) before adding more agents.";
+  },
+});
+</script>
+</body>
+</html>

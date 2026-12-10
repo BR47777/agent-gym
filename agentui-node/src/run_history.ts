@@ -7,7 +7,7 @@
  * the recent window: a run that scores more than `REGRESSION_TOLERANCE` below
  * that baseline is a regression.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, statSync } from "node:fs";
 
 export const RUNS_FILE = process.env.AGENT_GYM_RUNS_FILE || "runs.json";
 export const MAX_RUNS = 100;
@@ -32,11 +32,31 @@ export interface RunRecord {
   reasons?: string[];
 }
 
+// Read cache keyed by path -> {mtimeMs, size, runs}. The history is read
+// several times per dashboard poll (/api/runs, /api/health, /api/metrics,
+// /api/leaderboard); re-parsing the whole file each time is wasted work. The
+// cache is invalidated whenever the file's mtime/size changes, and explicitly
+// after a write, so an external edit or a `recordRun` is always picked up.
+const LOAD_CACHE = new Map<string, { mtimeMs: number; size: number; runs: RunRecord[] }>();
+
 /** Return the stored runs (oldest first); an empty list when absent/corrupt. */
 export function loadRuns(path: string = RUNS_FILE): RunRecord[] {
+  let st;
+  try {
+    st = statSync(path);
+  } catch {
+    LOAD_CACHE.delete(path);
+    return [];
+  }
+  const hit = LOAD_CACHE.get(path);
+  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) {
+    return hit.runs.slice();
+  }
   try {
     const data = JSON.parse(readFileSync(path, "utf-8"));
-    return Array.isArray(data) ? (data as RunRecord[]) : [];
+    const runs = Array.isArray(data) ? (data as RunRecord[]) : [];
+    LOAD_CACHE.set(path, { mtimeMs: st.mtimeMs, size: st.size, runs });
+    return runs.slice();
   } catch {
     return [];
   }
@@ -53,6 +73,7 @@ export function recordRun(record: RunRecord, path: string = RUNS_FILE): RunRecor
   runs.push(stored);
   try {
     writeFileSync(path, JSON.stringify(runs.slice(-MAX_RUNS), null, 2), "utf-8");
+    LOAD_CACHE.delete(path);
   } catch {
     /* history is best-effort; never fail a run over it */
   }

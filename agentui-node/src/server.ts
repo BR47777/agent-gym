@@ -18,6 +18,7 @@ import http from "node:http";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import OpenAI from "openai";
 import { initLogger, flush } from "braintrust";
@@ -117,8 +118,18 @@ import {
   evaluateTransaction as walletEvaluate,
   listScenarios as walletScenarios,
   login as walletLogin,
+  resolveActor,
   verifySignedIdentityToken,
 } from "./wallet_engine.js";
+import {
+  agentSummary as telemetryAgents,
+  bottlenecks as telemetryBottlenecks,
+  meta as telemetryMeta,
+  record as telemetryRecord,
+} from "./telemetry_engine.js";
+import * as voice from "./voice_engine.js";
+import * as music from "./music_engine.js";
+import * as discovery from "./discovery.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = path.resolve(__dirname, "..", "static");
@@ -285,7 +296,14 @@ const MIME: Record<string, string> = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
 };
+
+const GZIP_MIN = 1024; // only compress bodies worth compressing
+// full path -> { mtimeMs, size, raw, etag }; static assets are immutable at runtime.
+const STATIC_CACHE = new Map<string, { mtimeMs: number; size: number; raw: Buffer; etag: string }>();
 
 function readBody(req: http.IncomingMessage): Promise<any> {
   return new Promise((resolve) => {
@@ -307,15 +325,56 @@ function sendJson(res: http.ServerResponse, obj: any, status = 200): void {
   res.end(body);
 }
 
-function serveStatic(res: http.ServerResponse, file: string): void {
+/**
+ * Serve a static file with ETag/304 revalidation, gzip and Cache-Control.
+ *
+ * Files are read once and cached by mtime+size, so repeat requests skip disk
+ * I/O entirely; unchanged clients get a bare 304 with no body.
+ */
+function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, file: string, maxAge = 300): void {
   const full = path.join(STATIC_DIR, file);
-  if (!full.startsWith(STATIC_DIR) || !fs.existsSync(full)) {
+  if (!full.startsWith(STATIC_DIR)) {
     res.writeHead(404);
     res.end("not found");
     return;
   }
-  res.writeHead(200, { "Content-Type": MIME[path.extname(full)] || "application/octet-stream" });
-  fs.createReadStream(full).pipe(res);
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(full);
+  } catch {
+    res.writeHead(404);
+    res.end("not found");
+    return;
+  }
+  let hit = STATIC_CACHE.get(full);
+  if (!hit || hit.mtimeMs !== st.mtimeMs || hit.size !== st.size) {
+    const raw = fs.readFileSync(full);
+    hit = {
+      mtimeMs: st.mtimeMs,
+      size: st.size,
+      raw,
+      etag: `"${st.mtimeMs.toString(16)}-${st.size.toString(16)}"`,
+    };
+    STATIC_CACHE.set(full, hit);
+  }
+  const headers: Record<string, string> = {
+    ETag: hit.etag,
+    "Cache-Control": maxAge === 0 ? "no-cache" : `public, max-age=${maxAge}`,
+    Vary: "Accept-Encoding",
+  };
+  if (req.headers["if-none-match"] === hit.etag) {
+    res.writeHead(304, headers);
+    res.end();
+    return;
+  }
+  let body = hit.raw;
+  if (body.length >= GZIP_MIN && String(req.headers["accept-encoding"] || "").includes("gzip")) {
+    body = zlib.gzipSync(body);
+    headers["Content-Encoding"] = "gzip";
+  }
+  headers["Content-Type"] = MIME[path.extname(full)] || "application/octet-stream";
+  res.writeHead(200, headers);
+  res.end(body);
 }
 
 function keysFromBody(body: any): Keys {
@@ -982,6 +1041,19 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, bo
       decision: gate.decision,
       reasons: gate.reasons,
     });
+    // Feed the AI Systems Observability engine: one observation per run,
+    // accumulated from the same signals (no second meter). The bottleneck
+    // classifier diagnoses this agent's bound from the stored stream.
+    telemetryRecord({
+      agent_id: "nine-brain-agent-gym",
+      model,
+      runtime: "node",
+      task_success: Boolean(signals.code_passed) && signals.failure_type === "none",
+      evaluation_score: signals.evaluation_score,
+      latency_ms: Math.round((Date.now() - runStarted) * 10) / 10,
+      failure_type: signals.failure_type || "none",
+      source: "run",
+    });
     return { type: "governance", runtime: "node", gate, ...signals, quarantine_status: quarantine };
   };
 
@@ -998,6 +1070,7 @@ async function handleRun(req: http.IncomingMessage, res: http.ServerResponse, bo
     ];
   };
 
+  const runStarted = Date.now();
   try {
     if (langfuseEnabled && TELEMETRY && TELEMETRY.client) {
       const lf = TELEMETRY;
@@ -1113,6 +1186,82 @@ function sendWalletError(res: http.ServerResponse, e: any): void {
   else sendJson(res, { detail: errText(e) }, 500);
 }
 
+/** Resolve *any* caller (token, agent headers, or key-gated body) to a tenant actor (B-0.2). */
+function actor(req: http.IncomingMessage): any {
+  return resolveActor(req.headers);
+}
+
+/**
+ * Render one discovery surface (JSON or text) for the request's origin.
+ *
+ * Bodies are gzipped past `GZIP_MIN` (the catalog and OpenAPI documents are
+ * large), with `Vary: Accept-Encoding` so caches key on the encoding.
+ */
+function discoveryDocument(req: http.IncomingMessage, res: http.ServerResponse, p: string, origin: string): void {
+  const cache: Record<string, string> = { "Cache-Control": "public, max-age=300", Vary: "Accept-Encoding" };
+  let body: Buffer;
+  let contentType: string;
+  if (discovery.JSON_SURFACES[p]) {
+    body = Buffer.from(JSON.stringify(discovery.document(discovery.JSON_SURFACES[p], origin, SERVICE_VERSION)));
+    contentType = "application/json; charset=utf-8";
+  } else {
+    const [name, mediaType] = discovery.TEXT_SURFACES[p];
+    body = Buffer.from(discovery.document(name, origin, SERVICE_VERSION));
+    contentType = mediaType;
+  }
+  if (body.length >= GZIP_MIN && String(req.headers["accept-encoding"] || "").includes("gzip")) {
+    body = zlib.gzipSync(body);
+    cache["Content-Encoding"] = "gzip";
+  }
+  res.writeHead(200, { "Content-Type": contentType, ...cache });
+  res.end(body);
+}
+
+/** The read-only tools exposed over MCP, mapped to their implementations. */
+function mcpTools(origin: string): Record<string, () => any> {
+  return {
+    get_health: () => ({
+      status: "ok",
+      service: SERVICE_NAME,
+      runtime: "node",
+      version: SERVICE_VERSION,
+      uptime_s: Math.round((Date.now() - STARTED) / 100) / 10,
+      runs: loadRuns().length,
+      baseline_score: baselineScore(),
+    }),
+    get_benchmark: () => ({
+      goal: BENCHMARK.goal, success_criteria: BENCHMARK.success_criteria, sample_data: SAMPLE_DATA,
+    }),
+    list_runs: () => ({
+      runs: recentRuns(50), count: loadRuns().length, baseline_score: baselineScore(),
+    }),
+    get_leaderboard: () => ({ rows: leaderboard(), count: loadRuns().length }),
+    list_integrations: () => integrations.summary(),
+    get_discovery: () => discovery.meta(origin, SERVICE_VERSION),
+    get_telemetry_meta: () => ({ ok: true, ...telemetryMeta() }),
+    list_telemetry_agents: () => {
+      const agents = telemetryAgents();
+      return { ok: true, agents, count: agents.length };
+    },
+    get_bottlenecks: () => ({ ok: true, ...telemetryBottlenecks() }),
+    list_models: () => {
+      const cached = loadCatalog();
+      return cached
+        ? { ok: true, cached: true, ...cached }
+        : { ok: false, cached: false, error: "No catalog cached yet — POST /api/models/refresh with a Nebius key." };
+    },
+    get_security_policy: () => ({ ok: true, ...securityPolicy() }),
+    get_decisions_meta: () => ({ ok: true, ...decisionMeta() }),
+    get_voice_meta: () => ({ ok: true, ...voice.meta() }),
+    get_music_meta: () => ({ ok: true, ...music.meta() }),
+  };
+}
+
+/** Run one MCP tool by name (the handler map mirrors the REST routes). */
+function mcpCallTool(name: string, origin: string): any {
+  return mcpTools(origin)[name]();
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host}`);
   const p = url.pathname;
@@ -1128,16 +1277,43 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && (p === "/" || p === "/landing.html")) {
     // The landing page: explains each brain and model, then connects a key.
-    serveStatic(res, "landing.html");
+    serveStatic(req, res, "landing.html", 0);
     return;
   }
   if (req.method === "GET" && (p === "/console" || p === "/index.html")) {
     // The run console (the app itself) reached after a model is chosen.
-    serveStatic(res, "index.html");
+    serveStatic(req, res, "index.html", 0);
     return;
   }
   if (req.method === "GET" && p.startsWith("/static/")) {
-    serveStatic(res, p.slice("/static/".length));
+    serveStatic(req, res, p.slice("/static/".length), 3600);
+    return;
+  }
+  // --- Agent-friendly discovery surfaces (see discovery.json) ----------------
+  if (req.method === "GET" && (discovery.JSON_SURFACES[p] || discovery.TEXT_SURFACES[p])) {
+    discoveryDocument(req, res, p, url.origin);
+    return;
+  }
+  if (req.method === "POST" && p === "/mcp") {
+    // Model Context Protocol JSON-RPC: initialize, ping, tools/list, tools/call.
+    const body = await readBody(req);
+    const batch = Array.isArray(body);
+    const messages = batch ? body : [body];
+    const replies: any[] = [];
+    for (const message of messages) {
+      if (!message || typeof message !== "object") {
+        replies.push(discovery.mcpError(null, -32600, "Invalid Request"));
+        continue;
+      }
+      const reply = discovery.mcpMessage(message, url.origin, SERVICE_VERSION, mcpCallTool);
+      if (reply !== null) replies.push(reply);
+    }
+    if (replies.length === 0) {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+    sendJson(res, batch ? replies : replies[0]);
     return;
   }
   if (req.method === "GET" && p === "/api/benchmark") {
@@ -1158,6 +1334,33 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, { rows: leaderboard(), count: loadRuns().length });
     return;
   }
+  if (req.method === "GET" && p === "/api/telemetry/meta") {
+    // Describe the four bounds and the classifier thresholds.
+    sendJson(res, { ok: true, ...telemetryMeta() });
+    return;
+  }
+  if (req.method === "GET" && p === "/api/telemetry/agents") {
+    // Per-agent telemetry across the four dimensions, with its bound diagnosis.
+    const agents = telemetryAgents();
+    sendJson(res, { ok: true, agents, count: agents.length });
+    return;
+  }
+  if (req.method === "GET" && p === "/api/telemetry/bottlenecks") {
+    // The actionable view: each agent's diagnosed bound, plus per-bound counts.
+    sendJson(res, { ok: true, ...telemetryBottlenecks() });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/telemetry/record") {
+    // Record one observation (explicit API for external agents / runtimes).
+    const b = await readBody(req);
+    const payload: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(b || {})) {
+      if (v !== undefined && v !== null) payload[k] = v;
+    }
+    payload.source = payload.source ?? "api";
+    sendJson(res, { ok: true, observation: telemetryRecord(payload) });
+    return;
+  }
   if (req.method === "GET" && p === "/api/health") {
     sendJson(res, {
       status: "ok",
@@ -1168,6 +1371,12 @@ const server = http.createServer(async (req, res) => {
       runs: loadRuns().length,
       baseline_score: baselineScore(),
     });
+    return;
+  }
+  if (req.method === "GET" && p === "/api/actor") {
+    try {
+      sendJson(res, { actor: actor(req) });
+    } catch (e) { sendWalletError(res, e); }
     return;
   }
   if (req.method === "GET" && p === "/api/metrics") {
@@ -1220,7 +1429,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "GET" && p === "/rag") {
     // The Knowledge Hub workspace: ingest documents and ask grounded questions.
-    serveStatic(res, "rag.html");
+    serveStatic(req, res, "rag.html", 0);
     return;
   }
   if (req.method === "GET" && p === "/api/rag/bundles") {
@@ -1273,7 +1482,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "GET" && p === "/vision") {
     // The Vision / Vision-Language workspace.
-    serveStatic(res, "vision.html");
+    serveStatic(req, res, "vision.html", 0);
     return;
   }
   if (req.method === "GET" && p === "/api/integrations") {
@@ -1311,7 +1520,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "GET" && p === "/wallet") {
     // The BAZAI Wallet console: approvals, evidence ledger, audit export.
-    serveStatic(res, "wallet.html");
+    serveStatic(req, res, "wallet.html", 0);
     return;
   }
   if (req.method === "POST" && p === "/api/wallet/login") {
@@ -1409,7 +1618,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "GET" && p === "/security") {
     // The Security Gateway workspace: injection detection and tool-poisoning defence.
-    serveStatic(res, "security.html");
+    serveStatic(req, res, "security.html", 0);
     return;
   }
   if (req.method === "GET" && p === "/api/security/policy") {
@@ -1441,7 +1650,22 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "GET" && p === "/decisions") {
     // The Decision Desk workspace: typed decisions and cost-aware model routing.
-    serveStatic(res, "decisions.html");
+    serveStatic(req, res, "decisions.html", 0);
+    return;
+  }
+  if (req.method === "GET" && p === "/observability") {
+    // AI Systems Observability: four-bound diagnosis of every agent workflow.
+    serveStatic(req, res, "observability.html", 0);
+    return;
+  }
+  if (req.method === "GET" && p === "/voice") {
+    // Voice Intelligence: evaluate multilingual conversational agents.
+    serveStatic(req, res, "voice.html", 0);
+    return;
+  }
+  if (req.method === "GET" && p === "/music") {
+    // Music Studio: plan, generate and evaluate songs through a YuE backend.
+    serveStatic(req, res, "music.html", 0);
     return;
   }
   if (req.method === "GET" && p === "/api/decisions/meta") {
@@ -1483,6 +1707,122 @@ const server = http.createServer(async (req, res) => {
     } catch (e: any) {
       sendJson(res, { ok: false, error: String(e.message ?? e).slice(0, 300) });
     }
+    return;
+  }
+  if (req.method === "GET" && p === "/api/voice/meta") {
+    // Describe the Voice Intelligence pilot: languages, dimensions, scopes.
+    sendJson(res, { ok: true, ...voice.meta() });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/voice/evaluate") {
+    // Score one conversation across the five voice-agent dimensions.
+    sendJson(res, { ok: true, ...voice.evaluate(await readBody(req)) });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/voice/benchmark") {
+    // Aggregate evaluations into a Telugu/Hindi/Urdu/English scoreboard.
+    const b = await readBody(req);
+    sendJson(res, voice.benchmark(b.cases || []));
+    return;
+  }
+  if (req.method === "GET" && p === "/api/voice/consents") {
+    // The provenance registry: every consent record on file.
+    const rows = voice.loadConsents();
+    sendJson(res, { ok: true, consents: rows, count: rows.length });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/voice/consent/grant") {
+    // Register a consent record (hash-chained).
+    sendJson(res, { ok: true, consent: voice.grant(await readBody(req)) });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/voice/consent/check") {
+    // Is every required scope covered by an active, unexpired consent?
+    const b = await readBody(req);
+    sendJson(res, voice.check(b.ids, b.scopes));
+    return;
+  }
+  if (req.method === "POST" && p === "/api/voice/consent/revoke") {
+    // Revoke a consent record; capture/use is blocked from then on.
+    const b = await readBody(req);
+    const entry = voice.revoke(String(b.id || ""), String(b.reason || ""));
+    if (!entry) { sendJson(res, { ok: false, error: "consent not found" }); return; }
+    sendJson(res, { ok: true, consent: entry });
+    return;
+  }
+  if (req.method === "GET" && p === "/api/voice/sessions") {
+    // Two-channel capture sessions in progress.
+    const rows = voice.loadSessions();
+    sendJson(res, { ok: true, sessions: rows, count: rows.length });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/voice/sessions") {
+    // Open a two-channel capture session; gated on recording + transcription.
+    sendJson(res, voice.createSession(await readBody(req)));
+    return;
+  }
+  const voiceUtteranceMatch = p.match(/^\/api\/voice\/sessions\/([^/]+)\/utterances$/);
+  if (req.method === "POST" && voiceUtteranceMatch) {
+    // Append one timed utterance to a capture session.
+    sendJson(res, voice.addUtterance(decodeURIComponent(voiceUtteranceMatch[1]), await readBody(req)));
+    return;
+  }
+  const voiceFinalizeMatch = p.match(/^\/api\/voice\/sessions\/([^/]+)\/finalize$/);
+  if (req.method === "POST" && voiceFinalizeMatch) {
+    // Close a session and emit a conversation ready for evaluation.
+    sendJson(res, voice.finalizeSession(decodeURIComponent(voiceFinalizeMatch[1])));
+    return;
+  }
+  if (req.method === "GET" && p === "/api/voice/tasks") {
+    // The annotation pipeline: tasks by stage.
+    sendJson(res, { ok: true, tasks: voice.loadTasks(), summary: voice.annotationSummary() });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/voice/tasks") {
+    // Queue an annotation task (transcription / diarization / labels).
+    sendJson(res, voice.createTask(await readBody(req)));
+    return;
+  }
+  const voiceAdvanceMatch = p.match(/^\/api\/voice\/tasks\/([^/]+)\/advance$/);
+  if (req.method === "POST" && voiceAdvanceMatch) {
+    // Advance an annotation task one stage.
+    sendJson(res, voice.advance(decodeURIComponent(voiceAdvanceMatch[1]), await readBody(req)));
+    return;
+  }
+
+  // --- Music Studio: plan · generate · evaluate ------------------------------
+  if (req.method === "GET" && p === "/api/music/meta") {
+    // Describe the Music Studio pilot: genres, languages, dimensions, backends.
+    sendJson(res, { ok: true, ...music.meta() });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/music/plan") {
+    // Turn a text idea into a structured song plan plus a backend payload.
+    const b = await readBody(req);
+    const planObj = music.plan(b.prompt, b.style, b.language, b.duration_s, b.backend);
+    sendJson(res, { ok: true, plan: planObj, payload: music.providerPayload(planObj, planObj.backend) });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/music/evaluate") {
+    // Score one rendered take across the five music dimensions.
+    sendJson(res, { ok: true, ...music.evaluate(await readBody(req)) });
+    return;
+  }
+  if (req.method === "GET" && p === "/api/music/jobs") {
+    // The generation queue: every job and its current stage.
+    const rows = music.loadJobs();
+    sendJson(res, { ok: true, jobs: rows, count: rows.length });
+    return;
+  }
+  if (req.method === "POST" && p === "/api/music/generate") {
+    // Plan a song and queue it for generation.
+    sendJson(res, music.createJob(await readBody(req)));
+    return;
+  }
+  const musicAdvanceMatch = p.match(/^\/api\/music\/jobs\/([^/]+)\/advance$/);
+  if (req.method === "POST" && musicAdvanceMatch) {
+    // Advance a generation job one stage (optionally attaching an audio URL).
+    sendJson(res, music.advance(decodeURIComponent(musicAdvanceMatch[1]), await readBody(req)));
     return;
   }
 

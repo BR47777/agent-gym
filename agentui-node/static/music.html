@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Music Studio · BAZAI PARADISE</title>
+<style>
+  :root {
+    --bg: #090b12; --panel: #141a24; --panel-2: #1b2432; --border: #263041;
+    --text: #e8eef7; --muted: #93a2b8; --accent: #4f8cff; --accent-2: #a25cff;
+    --accent-3: #24d3a5; --ok: #2ecc71; --bad: #e74c3c; --warn: #f1c40f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background:
+      radial-gradient(1000px 460px at 12% -160px, rgba(79,140,255,.18), transparent 60%),
+      radial-gradient(860px 460px at 94% -120px, rgba(162,92,255,.16), transparent 60%),
+      var(--bg);
+    color: var(--text); font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
+  header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px);
+    background: rgba(9,11,18,.85); border-bottom: 1px solid var(--border);
+    padding: 13px 26px; display: flex; align-items: center; gap: 16px; }
+  .brand { font-size: 16px; font-weight: 800; letter-spacing: .5px; }
+  .brand .b2 { background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header .crumb { font-size: 12.5px; color: var(--muted); }
+  .spacer { flex: 1; }
+  header .nav { display: flex; gap: 2px; flex-wrap: wrap; }
+  header .nav a { font-size: 12.5px; color: var(--muted); padding: 6px 10px; border-radius: 8px; }
+  header .nav a:hover { color: var(--text); background: var(--panel); }
+  header .nav a[aria-current="page"] { color: var(--text); background: var(--panel); font-weight: 650; }
+  .wrap { display: grid; grid-template-columns: 420px 1fr; gap: 20px; padding: 22px 26px 60px; max-width: 1520px; margin: 0 auto; }
+  @media (max-width: 1000px) { .wrap { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--muted); margin: 0 0 14px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+  input, select, textarea { width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; font-size: 13px; font-family: inherit; }
+  textarea { resize: vertical; min-height: 150px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; }
+  .row { display: flex; gap: 10px; } .row > div { flex: 1; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  button { margin-top: 14px; padding: 11px 14px; border: 0; border-radius: 9px; font-size: 13.5px;
+    font-weight: 650; cursor: pointer; color: #fff; background: linear-gradient(90deg, var(--accent), var(--accent-2)); width: 100%; }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .status { margin-top: 12px; display: grid; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .badge { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.35);
+    border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -2px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  .bar { height: 7px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .verdict { display: flex; align-items: center; gap: 14px; background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .verdict .big { font-size: 26px; font-weight: 800; color: var(--accent-3); }
+  .verdict .big.warn { color: var(--warn); }
+  .verdict .big.bad { color: var(--bad); }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 4px; }
+  .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .kpi .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .kpi .v { font-size: 17px; font-weight: 700; margin-top: 3px; }
+  /* ---------- dimension rows ---------- */
+  .dim { display: grid; grid-template-columns: 165px 1fr 52px; align-items: center; gap: 10px; margin: 8px 0; }
+  .dim .dn { font-size: 12.5px; }
+  .dim .dv { font-size: 12px; text-align: right; color: var(--muted); }
+  /* ---------- diagnosis card ---------- */
+  .bcard { background: var(--panel-2); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    border-radius: 12px; padding: 13px 15px; margin-top: 12px; }
+  .bcard .head2 { font-size: 13.5px; margin: 4px 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .chips span { font-size: 11px; color: var(--muted); border: 1px solid var(--border);
+    background: var(--panel); border-radius: 999px; padding: 3px 9px; }
+  .acts { margin-top: 11px; }
+  .acts ul { margin: 5px 0 0; padding-left: 18px; } .acts li { font-size: 12.5px; margin: 3px 0; }
+  .legend { display: grid; gap: 9px; }
+  .legend .lg { display: flex; align-items: flex-start; gap: 9px; font-size: 12px; }
+  .legend .sw { width: 10px; height: 10px; border-radius: 3px; margin-top: 4px; flex: 0 0 auto; }
+  .note { font-size: 11.5px; color: var(--warn); border: 1px solid var(--border); border-left: 3px solid var(--warn);
+    border-radius: 9px; padding: 9px 11px; margin-top: 12px; background: var(--panel-2); }
+  /* ---------- section timeline + lyrics ---------- */
+  .tl { display: flex; gap: 3px; margin: 8px 0 12px; }
+  .tl > span { flex: 1; height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+    font-size: 10.5px; color: #fff; overflow: hidden; white-space: nowrap; }
+  pre.lyr { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; margin: 8px 0 0; }
+  /* ---------- shared polish ---------- */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { transition: filter .12s ease, border-color .12s ease, transform .12s ease; }
+  button:not(:disabled):hover { filter: brightness(1.06); }
+  button:not(:disabled):active { transform: translateY(1px); }
+  button.secondary:not(:disabled):hover { border-color: var(--accent); }
+  input, select, textarea { transition: border-color .12s ease, box-shadow .12s ease; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  .kpi { transition: transform .14s ease, border-color .14s ease; }
+  .kpi:hover { transform: translateY(-2px); border-color: var(--accent); }
+  [id] { scroll-margin-top: 76px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2b3648; border: 2px solid transparent;
+    background-clip: content-box; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3d4c65; background-clip: content-box; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><span class="b1">BAZAI</span> <span class="b2">PARADISE</span></span>
+  <span class="crumb">/ Music Studio — plan · generate · evaluate · improve</span>
+  <span class="spacer"></span>
+  <span class="nav" role="navigation" aria-label="Workspaces">
+    <a href="/">← Home</a>
+    <a href="/console">Console</a>
+    <a href="/rag">Knowledge Hub</a>
+    <a href="/vision">Vision</a>
+    <a href="/wallet">Wallet</a>
+    <a href="/security">Security</a>
+    <a href="/decisions">Decisions</a>
+    <a href="/observability">Observability</a>
+    <a href="/voice">Voice</a>
+    <a href="/music" aria-current="page">Music</a>
+  </span>
+</header>
+
+<div class="wrap">
+  <div>
+    <div class="panel">
+      <h2>1 · Plan a song</h2>
+      <div class="muted">Turn a one-line idea into a structured song — genre, tempo, key, style tags, a section
+        timeline and a lyric scaffold — then build the request body for a YuE backend.</div>
+      <label>Song idea</label>
+      <textarea id="mPrompt" spellcheck="false" placeholder="An upbeat pop song about summer love and dancing"></textarea>
+      <div class="grid2">
+        <div><label>Style (optional)</label><select id="mStyle"></select></div>
+        <div><label>Language</label><select id="mLang"></select></div>
+      </div>
+      <div class="grid2">
+        <div><label>Duration (seconds)</label><input id="mDur" type="number" min="30" max="300" step="5" value="120" /></div>
+        <div><label>Backend</label><select id="mBackend"></select></div>
+      </div>
+      <button id="planBtn">Plan the song</button>
+      <button class="secondary" id="demoBtn">Load a demo idea</button>
+      <div class="status" id="planStatus"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>2 · What the evaluator watches</h2>
+      <div class="muted">Generated music is scored across the five dimensions that decide whether a take is usable.
+        The weakest one drives the diagnosis, not the model in general.</div>
+      <div class="legend" id="legend" style="margin-top:12px"><div class="muted">Loading…</div></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>3 · Song plan</h2>
+      <div class="verdict" id="verdict">
+        <span class="big" id="vBig">—</span>
+        <span class="muted" id="vSub">Plan a song to see its structure, style tags and backend payload.</span>
+      </div>
+      <div class="kv" id="planKpis"></div>
+      <div id="timeline"></div>
+      <div id="lyrics"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>4 · Generation queue</h2>
+      <div class="muted">Queue the plan and move it through queued → generating → mixing → ready. The open YuE
+        reference (<a href="https://github.com/multimodal-art-projection/YuE" target="_blank" rel="noopener">YuE</a>)
+        plus a serverless wrapper (<a href="https://github.com/Kilo-Loco/runpod-yue2" target="_blank" rel="noopener">runpod-yue2</a>)
+        produce the audio; this console plans, queues and evaluates it.</div>
+      <button id="genBtn">Queue this song for generation</button>
+      <button class="secondary" id="seedBtn">Seed a demo take and evaluate it</button>
+      <div class="status" id="genStatus"></div>
+      <div id="jobs" style="margin-top:14px"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>5 · Take evaluation</h2>
+      <div class="verdict" id="evalVerdict">
+        <span class="big" id="eBig">—</span>
+        <span class="muted" id="eSub">Queue and evaluate a take to see its score and diagnosed weak dimension.</span>
+      </div>
+      <div id="dims"></div>
+      <div class="kv" id="evalMetrics" style="margin-top:12px"></div>
+      <div id="diagnosis"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/module-chat.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const pct = (p) => `${(Number(p) * 100).toFixed(0)}%`;
+
+const DIM_COLOR = {
+  prompt_adherence: "#4f8cff", structure: "#a25cff", mix_quality: "#24d3a5",
+  intelligibility: "#f1c40f", novelty: "#ff6b6b",
+};
+const SECTION_COLOR = ["#2b3648", "#4f8cff", "#a25cff", "#4f8cff", "#a25cff"];
+let META = null;
+
+function statusLine(box, kind, text) {
+  const el = document.createElement("div");
+  el.className = "badge";
+  el.innerHTML = `<span class="dot ${kind}"></span><span></span>`;
+  el.querySelector("span:last-child").textContent = text;
+  box.appendChild(el);
+}
+function setBusy(box, text) {
+  box.innerHTML = `<div class="badge"><span class="spin"></span><span>${esc(text)}</span></div>`;
+}
+async function post(path, body) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return res.json();
+}
+
+// ---- Demo ideas -------------------------------------------------------------- //
+const DEMOS = [
+  { label: "Pop / summer love", prompt: "An upbeat pop song about summer love and dancing", style: "", language: "en", duration_s: 120 },
+  { label: "Cinematic hero rise", prompt: "A cinematic epic trailer score for a hero's rise", style: "", language: "en", duration_s: 180 },
+  { label: "Lo-fi study beat", prompt: "Lofi chill beats to study to", style: "lo_fi", language: "en", duration_s: 60 },
+  { label: "Bollywood dhol", prompt: "Bollywood dhol celebration", style: "bollywood", language: "hi", duration_s: 150 },
+  { label: "Hip-hop night", prompt: "A late night hip hop beat with a heavy 808", style: "", language: "en", duration_s: 90 },
+];
+let demoIdx = 0;
+let LAST_PLAN = null;
+
+function loadDemo() {
+  const d = DEMOS[demoIdx % DEMOS.length];
+  $("mPrompt").value = d.prompt;
+  $("mStyle").value = d.style;
+  $("mLang").value = d.language;
+  $("mDur").value = d.duration_s;
+  demoIdx += 1;
+  $("planStatus").innerHTML = "";
+  statusLine($("planStatus"), "warn", "Loaded demo: " + d.label);
+}
+
+// ---- Render ------------------------------------------------------------------ //
+function renderPlan(res) {
+  const p = res.plan;
+  LAST_PLAN = p;
+  const big = $("vBig");
+  big.className = "big";
+  big.textContent = p.bpm + " BPM";
+  $("vSub").textContent = p.genre_label + " · " + p.musical_key + " · " + p.duration_s + "s · " +
+    "seed " + p.seed + " · backend " + p.backend;
+
+  const tiles = [["Genre", p.genre_label], ["Key", p.musical_key], ["Tempo", p.bpm + " BPM"],
+    ["Duration", p.duration_s + "s"], ["Language", (p.language || "en").toUpperCase()],
+    ["Seed", p.seed], ["Sections", (p.sections || []).length], ["Backend", p.backend]];
+  $("planKpis").innerHTML = tiles.map(([k, v]) =>
+    `<div class="kpi"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("");
+
+  const total = p.duration_s || 1;
+  $("timeline").innerHTML = `<div class="muted" style="margin-top:12px">${esc(p.structure)}
+      · style tags: ${esc((p.style_tags || []).join(", "))}</div>
+    <div class="tl">` + (p.sections || []).map((s, i) =>
+    `<span title="${esc(s.label)} ${s.start_s}–${s.end_s}s · ${s.bars} bars"
+      style="background:${SECTION_COLOR[i % SECTION_COLOR.length]}">${esc(s.label)}</span>`).join("") + `</div>`;
+
+  $("lyrics").innerHTML = `<div class="muted" style="margin-top:6px">Lyric scaffold — instruments: ${esc((p.instruments || []).join(", "))}</div>` +
+    `<pre class="lyr">${esc(p.lyrics_text)}</pre>`;
+}
+
+function renderVerdict(res) {
+  const big = $("eBig");
+  const weakest = (res.diagnosis && res.diagnosis.dimension) || "";
+  big.className = "big" + (res.passed ? "" : (res.score < 0.7 ? " bad" : " warn"));
+  big.textContent = pct(res.score);
+  $("eSub").textContent = (res.passed ? "PASSED" : "FAILED") + " · " + (res.language || "en").toUpperCase() +
+    " · weakest: " + weakest.replace(/_/g, " ");
+
+  const dims = res.dimensions || {};
+  $("dims").innerHTML = Object.keys(DIM_COLOR).map((k) => {
+    const v = Number(dims[k] || 0);
+    return `<div class="dim"><span class="dn">${esc(k.replace(/_/g, " "))}</span>
+      <span class="bar"><i style="width:${(v * 100).toFixed(1)}%;background:${DIM_COLOR[k]}"></i></span>
+      <span class="dv">${pct(v)}</span></div>`;
+  }).join("");
+
+  $("evalMetrics").innerHTML = Object.entries(res.metrics || {}).map(([k, v]) =>
+    `<div class="kpi"><div class="k">${esc(k.replace(/_/g, " "))}</div><div class="v">${esc(v)}</div></div>`).join("");
+
+  const d = res.diagnosis || {};
+  const color = DIM_COLOR[d.dimension] || "var(--accent)";
+  const ev = (d.evidence || []).map((x) => `<span>${esc(x)}</span>`).join("");
+  const acts = (d.actions || []).map((x) => `<li>${esc(x)}</li>`).join("");
+  $("diagnosis").innerHTML = `<div class="bcard" style="border-left-color:${color}">
+    <div class="badge"><span class="dot" style="background:${color}"></span>
+      <b style="color:${color}">${esc(d.label || d.dimension)}</b>
+      <span class="muted">confidence ${pct(d.confidence)}</span></div>
+    <div class="head2">${esc(d.headline || "")}</div>
+    <div class="bar"><i style="width:${((d.confidence || 0) * 100).toFixed(1)}%;background:${color}"></i></div>
+    ${ev ? `<div class="chips">${ev}</div>` : ""}
+    <div class="acts"><div class="muted">Suggested action — target the diagnosed dimension, not the model in general</div>
+      <ul>${acts}</ul></div>
+  </div>`;
+}
+
+function renderJobs(rows) {
+  if (!rows.length) { $("jobs").innerHTML = '<div class="muted">No jobs queued yet.</div>'; return; }
+  $("jobs").innerHTML = `<table><thead><tr><th>ID</th><th>Prompt</th><th>Genre</th><th>Stage</th><th></th></tr></thead><tbody>` +
+    rows.map((j) => `<tr><td class="muted">${esc(j.id)}</td>
+      <td>${esc((j.plan && j.plan.prompt) || "")}</td>
+      <td>${esc((j.plan && j.plan.genre_label) || "")}</td>
+      <td>${esc(j.stage)}</td>
+      <td>${j.stage === "ready" ? '<span class="muted">done</span>'
+        : `<button class="secondary" style="margin:0;padding:5px 9px;font-size:12px;width:auto" data-adv="${esc(j.id)}">Advance</button>`}</td></tr>`).join("") +
+    `</tbody></table>`;
+  $("jobs").querySelectorAll("[data-adv]").forEach((b) => {
+    b.onclick = async () => {
+      const res = await post("/api/music/jobs/" + encodeURIComponent(b.dataset.adv) + "/advance", {});
+      if (res.ok && res.job.stage === "ready") {
+        const ev = await post("/api/music/evaluate", { dimensions: {
+          prompt_adherence: 0.9, structure: 0.88, mix_quality: 0.86, intelligibility: 0.84, novelty: 0.8 } });
+        renderVerdict(ev);
+      }
+      await loadJobs();
+    };
+  });
+}
+
+// ---- Loaders ----------------------------------------------------------------- //
+async function loadMeta() {
+  try {
+    const m = await (await fetch("/api/music/meta")).json();
+    META = m;
+    $("mStyle").innerHTML = '<option value="">Auto-detect from the idea</option>' +
+      (m.genres || []).map((g) => `<option value="${esc(g.key)}">${esc(g.label)}</option>`).join("");
+    $("mLang").innerHTML = (m.languages || []).map((l) =>
+      `<option value="${esc(l.key)}">${esc(l.label)}</option>`).join("");
+    $("mBackend").innerHTML = (m.providers || []).map((p) =>
+      `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join("");
+    $("legend").innerHTML = (m.dimensions || []).map((d) =>
+      `<div class="lg"><span class="sw" style="background:${DIM_COLOR[d.key] || "var(--accent)"}"></span>` +
+      `<span><b>${esc(d.label)}</b><br><span class="muted">${esc(d.what_goes_wrong)} ${esc(d.provides)}</span></span></div>`).join("");
+  } catch (e) { $("legend").innerHTML = '<div class="muted">Could not load the Music Studio spec.</div>'; }
+}
+
+async function loadJobs() {
+  try {
+    const j = await (await fetch("/api/music/jobs")).json();
+    renderJobs(j.jobs || []);
+  } catch (e) { /* keep */ }
+}
+
+async function planSong(prompt, style, language, duration_s, backend) {
+  return post("/api/music/plan", { prompt, style: style || null, language, duration_s, backend });
+}
+
+$("planBtn").onclick = async () => {
+  const box = $("planStatus");
+  box.innerHTML = "";
+  const prompt = $("mPrompt").value.trim();
+  if (!prompt) { statusLine(box, "bad", "Write a song idea first."); return; }
+  setBusy(box, "Planning the song…");
+  try {
+    const res = await planSong(prompt, $("mStyle").value, $("mLang").value, Number($("mDur").value) || 120, $("mBackend").value);
+    box.innerHTML = "";
+    if (!res.ok) { statusLine(box, "bad", res.error || "Could not plan"); return; }
+    statusLine(box, "ok", "Planned " + res.plan.genre_label + " at " + res.plan.bpm + " BPM");
+    renderPlan(res);
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+$("genBtn").onclick = async () => {
+  const box = $("genStatus");
+  box.innerHTML = "";
+  const prompt = $("mPrompt").value.trim();
+  if (!prompt) { statusLine(box, "bad", "Write a song idea first."); return; }
+  setBusy(box, "Queueing the generation job…");
+  try {
+    const res = await post("/api/music/generate", { prompt, style: $("mStyle").value || null,
+      language: $("mLang").value, duration_s: Number($("mDur").value) || 120, backend: $("mBackend").value });
+    box.innerHTML = "";
+    if (!res.ok) { statusLine(box, "bad", res.error || "Could not queue"); return; }
+    statusLine(box, "ok", "Queued job " + res.job.id + " (" + res.job.payload.provider + ")");
+    renderPlan({ plan: res.job.plan, payload: res.job.payload });
+    await loadJobs();
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+$("seedBtn").onclick = async () => {
+  const box = $("genStatus");
+  box.innerHTML = "";
+  setBusy(box, "Queueing, advancing and evaluating a take…");
+  try {
+    const d = DEMOS[0];
+    const q = await post("/api/music/generate", { prompt: d.prompt, language: d.language, duration_s: d.duration_s });
+    if (!q.ok) { box.innerHTML = ""; statusLine(box, "bad", "Could not queue"); return; }
+    let id = q.job.id;
+    for (let i = 0; i < 3; i++) {
+      const adv = await post("/api/music/jobs/" + encodeURIComponent(id) + "/advance", i === 2 ? { audio_url: "https://example.com/take.mp3" } : {});
+      if (!adv.ok) break;
+    }
+    const ev = await post("/api/music/evaluate", { dimensions: {
+      prompt_adherence: 0.92, structure: 0.88, mix_quality: 0.9, intelligibility: 0.86, novelty: 0.8 } });
+    box.innerHTML = "";
+    statusLine(box, "ok", "Take ready · score " + pct(ev.score) + (ev.passed ? " (passed)" : " (below target)"));
+    renderVerdict(ev);
+    await loadJobs();
+  } catch (e) { box.innerHTML = ""; statusLine(box, "bad", String(e)); }
+};
+
+$("demoBtn").onclick = loadDemo;
+
+loadMeta();
+loadDemo();
+loadJobs();
+
+// ---- Module chat: a ChatGPT-style assistant over music generation ----------- //
+BazaiChat.mount({
+  module: "music",
+  title: "Music Studio",
+  subtitle: "plan · generate · evaluate · improve",
+  fab: "Ask Music",
+  greet: "Describe a song — genre, mood, language, length — and I'll plan it, queue it for a YuE backend and score the take across prompt adherence, structure, mix quality, intelligibility and novelty.",
+  prompts: ["Plan a lo-fi study beat", "Write an upbeat Bollywood song in Hindi"],
+  requirements: [],
+  send: async (text, api) => {
+    api.trace("Planning the song…");
+    const meta = META || await (await fetch("/api/music/meta")).json();
+    const res = await planSong(text, null, "en", 120, (meta.providers && meta.providers[0] && meta.providers[0].key) || "runpod_yue2");
+    if (!res.ok) return "I could not plan that: " + (res.error || "unknown error") + ".";
+    const p = res.plan;
+    const q = await post("/api/music/generate", { prompt: text, language: "en", duration_s: 120 });
+    const lined = (p.sections || []).map((s) => s.label + " " + s.start_s + "–" + s.end_s + "s").join(", ");
+    return "Here is the plan.\n\n**" + p.genre_label + "** · " + p.bpm + " BPM · " + p.musical_key +
+      " · " + p.duration_s + "s · seed " + p.seed + "\n\nStyle tags: " + (p.style_tags || []).join(", ") +
+      "\nInstruments: " + (p.instruments || []).join(", ") + "\nSections: " + lined +
+      "\n\n" + (q.ok ? "Queued as job " + q.job.id + " for the " + q.job.payload.provider + " backend."
+        : "I planned it but could not queue the job.") +
+      "\n\nLyric scaffold:\n" + p.lyrics_text;
+  },
+});
+</script>
+</body>
+</html>

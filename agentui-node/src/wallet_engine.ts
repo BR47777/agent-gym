@@ -152,6 +152,85 @@ export function verifySignedIdentityToken(token: string, opts: {
   return payload;
 }
 
+// --------------------------------------------------------------------------- //
+// Actor identity — any caller, human or agent (B-0.2)                         //
+// --------------------------------------------------------------------------- //
+/** Case-insensitive header lookup over any mapping (or `undefined`). */
+function headerValue(headers: any, name: string): string {
+  if (!headers || typeof headers !== "object") return "";
+  for (const key of [name, name.toLowerCase()]) {
+    const value = headers[key];
+    if (value !== undefined && value !== null) return String(value);
+  }
+  return "";
+}
+
+/** Interactive `body.actor` is a dev-only convenience, key-gated by env. */
+function bodyActorAllowed(): boolean {
+  return process.env.AGENT_GYM_ALLOW_BODY_ACTOR === "1";
+}
+
+/** Normalize to the canonical actor shape; a missing tenant is rejected. */
+function finalizeActor(actor: any): any {
+  const tenant = String((actor || {}).tenant || "").trim();
+  if (!tenant) throw new WalletError(400, "tenant is required");
+  const kind = (actor || {}).kind;
+  return {
+    actor_id: String((actor || {}).actor_id || "unknown"),
+    kind: kind === "agent" ? "agent" : "user",
+    tenant,
+    owner: (actor || {}).owner ?? null,
+    roles: ((actor || {}).roles || []).map((r: any) => String(r)),
+    scopes: ((actor || {}).scopes || []).map((s: any) => String(s)),
+  };
+}
+
+/**
+ * Resolve *any* caller to a tenant-scoped actor.
+ *
+ * Resolution order: signed `Authorization: Bearer` token -> `X-Bazai-Agent` +
+ * `X-Bazai-Tenant` headers -> dev-only `body.actor` (key-gated by
+ * `AGENT_GYM_ALLOW_BODY_ACTOR`). A missing tenant is rejected with
+ * `WalletError(400)`; an invalid token with `WalletError(401)`.
+ */
+export function resolveActor(headers?: any, body?: any, opts: { secret?: string } = {}): any {
+  const auth = headerValue(headers, "Authorization");
+  const [scheme, ...rest] = auth.split(" ");
+  const token = rest.join(" ").trim();
+  if (token && (scheme || "").toLowerCase() === "bearer") {
+    const payload = verifySignedIdentityToken(token, { secret: opts.secret });
+    if (!payload) throw new WalletError(401, "Invalid or expired identity token");
+    const claims = payload.claims || {};
+    const scope = payload.scope || claims.scope;
+    return finalizeActor({
+      actor_id: payload.sub || claims.actor_id,
+      kind: claims.kind || payload.kind,
+      tenant: claims.tenant || payload.tenant,
+      owner: claims.owner || payload.owner || payload.sub,
+      roles: payload.roles || claims.roles || [],
+      scopes: scope ? [scope] : claims.scopes || [],
+    });
+  }
+
+  const agent = headerValue(headers, "X-Bazai-Agent").trim();
+  if (agent) {
+    return finalizeActor({
+      actor_id: agent,
+      kind: "agent",
+      tenant: headerValue(headers, "X-Bazai-Tenant").trim() || null,
+      owner: headerValue(headers, "X-Bazai-Owner").trim() || null,
+      roles: [],
+      scopes: [],
+    });
+  }
+
+  if (body && typeof body === "object" && body.actor && typeof body.actor === "object" && bodyActorAllowed()) {
+    return finalizeActor({ ...body.actor });
+  }
+
+  throw new WalletError(400, "tenant is required");
+}
+
 /** Issue a signed identity token for a demo user. */
 export function login(username: string, password: string): any {
   const account = DEMO_USERS[username];

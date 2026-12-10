@@ -12,6 +12,9 @@ Two complete, interchangeable implementations ship in this repo:
 Both run the **same** nine brains, carry the **same** state, and expose the **same** web API.
 
 > Deep dives: **[ARCHITECTURE.md](ARCHITECTURE.md)** (control flow, state, API) ·
+> **[API.md](API.md)** (the full endpoint reference) ·
+> **[DEVELOPMENT.md](DEVELOPMENT.md)** (run, test, extend and update the app) ·
+> **[AGENT-PARADISE.md](AGENT-PARADISE.md)** (architecture + invariants) ·
 > **[SKILL.md](SKILL.md)** (the skill/capability inventory).
 
 ---
@@ -70,13 +73,22 @@ behaviour — is in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 ```
 Agent Gym/
 ├── README.md               ← you are here
+├── DEVELOPMENT.md          ← run/test both runtimes, GitHub update workflow, parity/MD5 rules
+├── API.md                  ← full endpoint reference (REST + MCP + discovery surfaces)
 ├── ARCHITECTURE.md         ← control flow, state, API, integrations
+├── AGENT-PARADISE.md       ← architecture, phases and invariants
 ├── SKILL.md                ← brain skills + integration skills
-├── .env.example            ← optional runtime config (PORT, AGENT_GYM_RUNS_FILE)
+├── BACKLOG.md              ← implementation-ready backlog
+├── .env.example            ← optional runtime config (PORT, HOST, AGENT_GYM_*_FILE)
 ├── .gitignore              ← ignores caches, node_modules, .env, runs.json
+├── .github/workflows/ci.yml ← CI: python (pytest) · node (typecheck + test) · web (A2UI build)
+├── dev.ps1                 ← launch both runtimes at once (titled windows) or run both suites (`-Test`)
+├── docker-compose.yml      ← containerised Python :8000 + Node :8787 with a shared data volume
 ├── tests/
 │   └── fixtures/           ← shared golden fixtures (Python ⇄ Node parity):
-│       golden.json         #     pipeline parity · a2ui_golden.json # A2UI parity
+│       golden.json · a2ui_golden.json · telemetry_golden.json
+│       voice_golden.json · music_golden.json · discovery_golden.json
+│       store_golden.json · tenant_golden.json
 ├── agentui/                ← Python implementation
 │   ├── agent_gym.py        #   nine brains + Google ADK agent tree
 │   ├── agent_telemetry.py  #   Bazai ⇄ CoreWeave Agent Lens + promotion gate
@@ -87,14 +99,22 @@ Agent Gym/
 │   ├── ocr_engine.py       #   PaddleOCR: scanned PDFs + images → text (service + local backends)
 │   ├── model_registry.py   #   Nebius Token Factory catalog: discover + classify + cache every model
 │   ├── vision_engine.py    #   Vision/VLM: Nebius VLM + Ultralytics VLM-2B → detections, analytics, exports
-│   ├── wallet_engine.py    #   BAZAI Trust Fabric: identity → intent → policy → risk → verification → ledger
+│   ├── wallet_engine.py    #   BAZAI Trust Fabric: identity → intent → policy → risk → verification → ledger + resolve_actor
+│   ├── store.py            #   tenant-scoped JSONL store (memory/agents/tasks/audit) with cross-tenant denial (B-0.1)
 │   ├── security_gateway.py #   MCP Security Gateway: prompt-injection / tool-poisoning detection + policy
 │   ├── decision_engine.py  #   Decision Desk: typed decisions (choice/predicate/score) + cost-aware model routing
-│   ├── app.py              #   FastAPI server (:8000) + SSE + access log + RAG/OCR + models + vision + wallet + security + decisions endpoints
+│   ├── telemetry_engine.py #   AI Systems Observability: four bounds + bottleneck classifier
+│   ├── voice_engine.py     #   Voice Intelligence: evaluation · benchmark · consent registry · capture · annotation
+│   ├── music_engine.py     #   Music Studio: deterministic song planner + generation queue + take evaluation (YuE wiring)
+│   ├── integrations.py     #   Integration registry loader (groups / providers / wired keys)
+│   ├── discovery.py        #   Renders the agent-friendly discovery surfaces from discovery.json
+│   ├── discovery.json      #   SINGLE SOURCE OF TRUTH for the discovery surfaces (mirrored byte-identical)
+│   ├── discovery/          #   Text templates (llms.txt · auth.md · robots.txt · security.txt)
+│   ├── app.py              #   FastAPI server (:8000) + SSE + access log + REST + POST /mcp + discovery surfaces
 │   ├── web/                #   React A2UI renderer (esbuild bundle → static/a2ui-surface.js)
-│   ├── tests/              #   pytest suites (parity, ADK pipeline, A2UI, RAG, OCR, model registry, vision, wallet, security, decisions)
+│   ├── tests/              #   pytest suites (parity, ADK pipeline, A2UI, RAG, OCR, models, vision, wallet, store, identity, tenant, security, decisions, telemetry, voice, music)
 │   ├── requirements.txt
-│   └── static/             #   landing.html (BAZAI PARADISE marketplace) · index.html (run console) · rag.html (Knowledge Hub) · vision.html (Vision & Language) · wallet.html (Wallet / Trust Fabric) · security.html (Security Gateway) · decisions.html (Decision Desk) · a2ui-surface.*
+│   └── static/             #   landing.html · index.html (console) · rag.html · vision.html · wallet.html · security.html · decisions.html · observability.html · voice.html · music.html · module-chat.js · a2ui-surface.*
 ├── agentui-node/           ← Node/TypeScript implementation
 │   ├── src/gym.ts          #   nine brains + pipeline
 │   ├── src/telemetry.ts    #   Bazai ⇄ CoreWeave Agent Lens + promotion gate
@@ -105,19 +125,32 @@ Agent Gym/
 │   ├── src/ocr_engine.ts   #   PaddleOCR engine (Node twin) — HTTP service backend (PaddleX serving)
 │   ├── src/model_registry.ts #  Nebius catalog (Node twin): discover + classify + cache
 │   ├── src/vision_engine.ts #   Vision/VLM engine (Node twin): Nebius VLM + Ultralytics VLM-2B
-│   ├── src/wallet_engine.ts #   BAZAI Trust Fabric engine (Node twin)
+│   ├── src/wallet_engine.ts #   BAZAI Trust Fabric engine (Node twin) + resolveActor
+│   ├── src/store.ts        #   tenant-scoped JSONL store (Node twin) — cross-tenant denial (B-0.1)
 │   ├── src/security_gateway.ts #  MCP Security Gateway engine (Node twin)
 │   ├── src/decision_engine.ts #   Decision Desk engine (Node twin)
-│   ├── src/server.ts       #   node:http server (:8787) + SSE + access log + RAG/OCR + models + vision + wallet + security + decisions endpoints
+│   ├── src/telemetry_engine.ts #  AI Systems Observability engine (Node twin)
+│   ├── src/voice_engine.ts #   Voice Intelligence engine (Node twin)
+│   ├── src/music_engine.ts #   Music Studio engine (Node twin)
+│   ├── src/integrations.ts #   Integration registry loader (Node twin)
+│   ├── src/discovery.ts    #   Discovery surface renderer (Node twin)
+│   ├── discovery.json      #   byte-identical copy of agentui/discovery.json
+│   ├── src/server.ts       #   node:http server (:8787) + SSE + access log + REST + POST /mcp + discovery surfaces
 │   ├── test/parity.test.ts #   node:test parity/gate suite (same golden fixtures)
 │   ├── test/rag.test.ts    #   node:test RAG-engine suite
 │   ├── test/ocr.test.ts    #   node:test PaddleOCR-engine suite
 │   ├── test/models.test.ts #   node:test model-registry suite
 │   ├── test/vision.test.ts #   node:test vision-engine suite
 │   ├── test/wallet.test.ts #   node:test wallet/trust-fabric suite
+│   ├── test/store.test.ts  #   node:test tenant-scoped store suite
+│   ├── test/identity.test.ts # node:test actor-identity suite
+│   ├── test/tenant.test.ts #   node:test tenant-isolation suite (invariant I2)
 │   ├── test/security.test.ts #  node:test security-gateway suite
 │   ├── test/decisions.test.ts # node:test decision-desk suite
-│   ├── static/             #   landing.html + index.html + rag.html + vision.html + wallet.html + security.html + decisions.html + bundled a2ui-surface.*
+│   ├── test/telemetry.test.ts # node:test observability suite
+│   ├── test/voice.test.ts  #   node:test voice-intelligence suite
+│   ├── test/music.test.ts  #   node:test music-studio suite
+│   ├── static/             #   byte-identical copy of agentui/static/
 │   ├── package.json
 │   └── tsconfig.json
 └── wallet-service/         ← vendored reference copy of the agentic-payment-trust repo (Trust Fabric)
@@ -181,8 +214,8 @@ provider (**OpenAI** or **Nebius Token Factory**) before handing
 `sessionStorage["bazai.decisions"]` and opens `GET /decisions`. The **run console** is `/console`; the
 Knowledge Hub is `/rag`; the Vision workspace is `/vision`. Every page — the console and each
 workspace — shares a header nav (Home · Console · Knowledge Hub · Vision · Wallet · Security ·
-Decisions) with the current page marked `aria-current="page"`. The landing page also supports **voice
-input** — a mic button streams your speech to AssemblyAI speech-to-text via `POST /api/stt/token` and
+Decisions · Observability · Voice · Music) with the current page marked `aria-current="page"`. The
+landing page also supports **voice input** — a mic button streams your speech to AssemblyAI speech-to-text via `POST /api/stt/token` and
 drops the transcript into the goal box. It is **not** in reload mode, so restart it after any code
 change.
 
@@ -275,10 +308,18 @@ Both apps expose the same surface:
 | `GET` | `/wallet` | **Wallet / Trust Fabric** — the agentic-payment workspace (login → checkout → approval → evidence ledger) |
 | `GET` | `/security` | **Security Gateway** — the MCP-defence workspace (scan text / inspect JSON / evaluate a tool payload) |
 | `GET` | `/decisions` | **Decision Desk** — the typed-decision workspace (choice/predicate/score + cost-aware routing + catalog) |
+| `GET` | `/observability` | **Observability** — the AI-systems workspace (four bounds + bottleneck classifier across every agent) |
+| `GET` | `/voice` | **Voice Intelligence** — the voice desk (evaluation → multilingual benchmark → consent registry → capture → annotation) |
+| `GET` | `/music` | **Music Studio** — the song workspace (plan → queue → evaluate; YuE backend wiring) |
 | `GET` | `/api/health` | Liveness probe: `status`, `service`, `runtime`, `version`, `uptime_s`, `runs`, `baseline_score` |
+| `GET` | `/api/actor` | Resolve the caller's **actor identity** (`{actor_id, kind, tenant, owner, roles, scopes}`) from a `Bearer` token, `X-Bazai-Agent` + `X-Bazai-Tenant` headers, or the dev-only `body.actor` |
 | `GET` | `/api/benchmark` | Goal, success criteria, sample data |
 | `GET` | `/api/runs` | Run history (newest first) + regression baseline + window/tolerance |
 | `GET` | `/api/leaderboard` | Per-model aggregation over the run history (runs, promote rate, avg/best score) |
+| `GET` | `/api/metrics` | Prometheus text exposition (`agentgym_up_seconds`, `agentgym_runs_total`, `agentgym_build_info{…}`, …) |
+| `GET` | `/api/integrations` | The integration registry (groups, providers, per-group counts, wired keys) |
+| `GET` | `/api/telemetry/meta` · `/api/telemetry/agents` · `/api/telemetry/bottlenecks` | The four bounds + classifier thresholds · per-agent telemetry with bound diagnosis · each agent's diagnosed bound + per-bound counts |
+| `POST` | `/api/telemetry/record` | Record one observation (explicit API for external agents/runtimes) |
 | `POST` | `/api/keys/check` | Live key validation |
 | `POST` | `/api/stt/token` | Mint a short-lived AssemblyAI streaming token for landing-page voice input |
 | `GET` | `/api/models/catalog` | Return the cached Nebius Token Factory catalog (every model classified by capability) |
@@ -304,6 +345,23 @@ Both apps expose the same surface:
 | `GET` | `/api/decisions/meta` | Describe the desk: decision types, choice routes, task→model map and the price table |
 | `POST` | `/api/decisions/evaluate` | Evaluate a typed decision (`choice`/`predicate`/`score`); local deterministically, or `live` to a `/decisions` endpoint |
 | `POST` | `/api/decisions/route` | Pick the cheapest allowed model for a task + prompt and return the candidate costs |
+| `GET` | `/api/voice/meta` | Describe the voice desk: languages, dimensions, consent scopes, annotation stages |
+| `POST` | `/api/voice/evaluate` · `/api/voice/benchmark` | Score a conversation across the voice dimensions · run the multilingual (Telugu/Hindi/Urdu/English) scoreboard |
+| `GET` | `/api/voice/consents` | The provenance registry — every consent record on file |
+| `POST` | `/api/voice/consent/grant` · `check` · `revoke` | Grant (hash-chained) · check every required scope is covered · revoke a consent |
+| `GET`/`POST` | `/api/voice/sessions` | List / open a two-channel capture session (gated on consent) |
+| `POST` | `/api/voice/sessions/{id}/utterances` · `/finalize` | Append a timed utterance · close a session and emit a conversation for evaluation |
+| `GET`/`POST` | `/api/voice/tasks` | List the annotation pipeline by stage · queue a task |
+| `POST` | `/api/voice/tasks/{id}/advance` | Advance an annotation task one stage |
+| `GET` | `/api/music/meta` | Describe the music desk: genres, languages, moods, dimensions, job stages, providers |
+| `POST` | `/api/music/plan` | Turn a text idea into a structured song plan (genre, key, tempo, structure, lyrics) + a backend payload |
+| `POST` | `/api/music/generate` | Plan and enqueue a generation job |
+| `GET` | `/api/music/jobs` · `POST /api/music/jobs/{id}/advance` | List the generation queue · advance a job one stage (optionally attaching an audio URL) |
+| `POST` | `/api/music/evaluate` | Score a rendered take across the five music dimensions |
+| `GET` | `/openapi.json` · `/llms.txt` · `/auth.md` · `/robots.txt` · `/api/discovery` | **Discovery surfaces** — OpenAPI 3.1 spec · LLM-oriented index · how agents authenticate · crawler policy · JSON index of every surface |
+| `GET` | `/.well-known/ai-catalog.json` · `/.well-known/agent-card.json` · `/.well-known/mcp.json` | **Find/Use me** — machine-readable catalog · A2A agent card · MCP server manifest |
+| `GET` | `/.well-known/oauth-authorization-server` · `/.well-known/oauth-protected-resource` · `/.well-known/security.txt` | **Trust me** — OAuth 2.0 AS metadata (RFC 8414) · protected-resource metadata (RFC 9728) · vulnerability reporting (RFC 9116) |
+| `POST` | `/mcp` | **MCP JSON-RPC endpoint** — `initialize`, `ping`, `tools/list`, `tools/call` (14 read-only tools) |
 | `POST` | `/api/run` | Run the pipeline, stream results as SSE |
 
 `/api/run` streams `data:` frames: `info`, `node`, `round`, `final`, `a2ui`, `evaluation`,
@@ -317,6 +375,17 @@ LLM-as-a-judge scores and the deterministic code evaluators, a promotion-gate pa
 generative-UI surface, a **model leaderboard**, and a **recent runs** table with a decision
 filter, JSON export, and a downloadable Markdown run report.
 See [ARCHITECTURE.md §7](ARCHITECTURE.md) for the full event schema.
+
+**Agent-friendly discovery.** Beyond REST, the service publishes a full agent-discovery stack from one
+source of truth (`agentui/discovery.json`, mirrored byte-identical to `agentui-node/discovery.json`):
+an **OpenAPI 3.1** spec (`/openapi.json`, 61 paths / 64 operations), an **A2A** agent card, an **MCP**
+server manifest plus a live **`POST /mcp`** JSON-RPC endpoint (`initialize` · `ping` · `tools/list` ·
+`tools/call`, 14 read-only tools that mirror the REST routes), OAuth 2.0 metadata (RFC 8414 / 9728),
+`/llms.txt`, `/auth.md`, `/robots.txt` and `/.well-known/security.txt`. Every surface is rendered at
+request time from `discovery.json`, so the two runtimes stay identical.
+
+The full endpoint reference — request/response bodies, schemas, auth model, the MCP message format and
+the SSE frame contract — is in **[API.md](API.md)**.
 
 ### Knowledge Hub (RAG Engine + Knowledge Base)
 
@@ -423,6 +492,59 @@ key is supplied. The same engine offers **cost-aware model routing** (`POST /api
 given a task + prompt it estimates input tokens, prices every allowed model and returns the cheapest
 candidate with the full cost table.
 
+### Observability (AI Systems Engineering)
+
+The **Observability** page (`GET /observability`, `static/observability.html`) is backed by the same
+engine in both runtimes (`agentui/telemetry_engine.py`, `agentui-node/src/telemetry_engine.ts`). It
+classifies each agent's bottleneck across swyx's **four bounds** — **Intelligence**, **Efficiency**,
+**Context**, **Throughput** — from recorded observations, and renders per-agent telemetry with its
+diagnosed bound plus per-bound counts (`GET /api/telemetry/agents` · `/api/telemetry/bottlenecks`).
+The same data is surfaced compactly in the run console. External agents/runtimes record observations
+with `POST /api/telemetry/record`.
+
+### Multi-tenant store & actor identity (B-0 foundations)
+
+Every feature shares one **tenant-scoped store** (`agentui/store.py`, `agentui-node/src/store.ts`) over
+the `memory | agents | tasks | audit` collections — JSONL records under `<root>/<tenant>.<collection>.jsonl`
+(override the root with `AGENT_GYM_STORE_ROOT`). Appends are atomic (`O_APPEND` + `fsync`), reads fold
+last-write-wins and skip tombstones, and the **tenant is applied to every read/write** so a feature can
+never forget it. A cross-tenant read returns *not found* with **no existence leak** and writes a
+`decision:"deny"` audit event (invariant **I2**).
+
+The caller's identity is resolved by `resolve_actor` (`wallet_engine.py` ⇄ `.ts`) in this order:
+`Authorization: Bearer <jwt>` → `X-Bazai-Agent` + `X-Bazai-Tenant` headers → the dev-only `body.actor`
+(key-gated by `AGENT_GYM_ALLOW_BODY_ACTOR=1`). The result is `{actor_id, kind, tenant, owner, roles,
+scopes}`; a missing tenant is a **400** and an invalid token a **401**. `GET /api/actor` returns the
+resolved actor for the current request. Both are covered by `store_golden.json` / `tenant_golden.json`
+and the `test_store` · `test_identity` · `test_tenant` suites (Python ⇄ Node).
+
+### Voice Intelligence
+
+The **Voice Intelligence** page (`GET /voice`, `static/voice.html`) is a speech workspace backed by
+the same engine in both runtimes (`agentui/voice_engine.py`, `agentui-node/src/voice_engine.ts`):
+- **Voice Agent Evaluation** — score a conversation across five dimensions and aggregate a
+  Hindi / Telugu / Urdu / English scoreboard (`POST /api/voice/evaluate` · `/api/voice/benchmark`).
+- **Consent & provenance registry** — hash-chained consent records with scopes, purposes and expiry;
+  capture is **gated on consent**, and `check` confirms every required scope is covered.
+- **Capture sessions & annotation** — two-channel sessions, timed utterances, finalize → conversation,
+  and an annotation pipeline (transcription → diarization → labels). State lives in `voice_store.json`
+  (override `AGENT_GYM_VOICE_FILE`).
+
+Guiding legal rule: *permission to record someone is not automatically permission to sell their voice
+or use it for voice cloning.*
+
+### Music Studio (YuE)
+
+The **Music Studio** page (`GET /music`, `static/music.html`) is a song-generation workspace backed by
+the same engine in both runtimes (`agentui/music_engine.py`, `agentui-node/src/music_engine.ts`). It
+plans a song deterministically (genre, key, tempo, structure, lyrics + a provider payload —
+`POST /api/music/plan`), queues generation jobs (`POST /api/music/generate`, `GET /api/music/jobs`,
+`POST /api/music/jobs/{id}/advance`) and evaluates a take across five music dimensions
+(`POST /api/music/evaluate`). The generation backend is wired for the open **YuE** music model
+(reference: [YuE](https://github.com/multimodal-art-projection/YuE) · [runpod-yue2](https://github.com/Kilo-Loco/runpod-yue2))
+with a local engine plus provider wiring. State lives in `music_store.json` (override
+`AGENT_GYM_MUSIC_FILE`).
+
 ---
 
 ## Tracing & evaluation
@@ -468,8 +590,12 @@ downloadable Markdown report. The gate fires on **every** run, whether or not a 
 
 Both servers load an optional `.env` from the project root (and their own directory) at startup —
 see [.env.example](.env.example). API keys are still **browser-supplied per request** and are never
-read from `.env`; the file only carries operational settings such as `PORT` and
-`AGENT_GYM_RUNS_FILE`. Each request is written to the console as a one-line access log
+read from `.env`; the file only carries operational settings such as `PORT`, `HOST`,
+`AGENT_GYM_RUNS_FILE`, `AGENT_GYM_MODELS_FILE`, `AGENT_GYM_VOICE_FILE` and `AGENT_GYM_MUSIC_FILE`.
+The cross-cutting foundations add `AGENT_GYM_STORE_ROOT` (the tenant-scoped JSONL store root, default
+`store`) and `AGENT_GYM_ALLOW_BODY_ACTOR` (set to `1` to accept a dev-only `body.actor` identity —
+off by default).
+Each request is written to the console as a one-line access log
 (`[agentui] GET /api/runs -> 200 (3 ms)`), and `GET /api/health` returns a small liveness payload
 (service, runtime, version, uptime, run count, baseline) usable as a readiness probe.
 
@@ -495,13 +621,16 @@ to trust the model.
 
 ## Tests
 
-Both runtimes are covered by a small suite that reads the **same** golden fixtures
-(`tests/fixtures/golden.json`) and asserts identical output — a parity guard so the Python and Node
-evaluators, governance signals, and promotion gate can't silently drift apart.
+Both runtimes are covered by a suite that reads the **same** golden fixtures under
+`tests/fixtures/` and asserts identical output — a parity guard so the Python and Node evaluators,
+engines, governance signals, promotion gate and discovery surfaces can't silently drift apart.
 
 ```powershell
-cd agentui        ; py -m pytest tests -q     # 136 tests
-cd agentui-node   ; pnpm test                 # 121 tests (node:test)
+cd agentui
+py -m pytest tests -q            # 267 tests (pytest)
+cd ..\agentui-node
+pnpm run typecheck               # tsc --noEmit
+pnpm test                        # 243 tests (node:test)
 ```
 
 Coverage: `code_evaluate` on clean/fabricated/partial states, `governance_signals` for promote,
@@ -519,8 +648,21 @@ tolerant Ultralytics parser, class/confidence analytics, and the YOLO/CSV/JSON e
 checkouts, approvals with separation of duties, the evidence ledger, and the audit export), the
 **security gateway** (clean text, instruction override, role reassignment / concealment, invisible
 smuggling, medium-only flagging, path-carrying JSON inspection, retrieved-passage quarantine, and the
-policy descriptor), and the **decision desk** (support-triage routing, choice/predicate/score
-evaluators, cost-aware model selection, input-token estimation, and the meta descriptor).
+policy descriptor), the **decision desk** (support-triage routing, choice/predicate/score
+evaluators, cost-aware model selection, input-token estimation, and the meta descriptor), the
+**observability engine** (four-bound bottleneck classification and thresholds), the **voice engine**
+(evaluation dimensions, the multilingual benchmark, hash-chained consent + scope checks, capture
+sessions and the annotation pipeline), the **music engine** (deterministic planning, provider
+payloads, the job queue and take evaluation), the **tenant-scoped store** (atomic concurrent append,
+last-write-wins fold, tombstones, golden cosine/query-vector, and cross-tenant denial), the **actor
+identity** resolver (token, agent headers, key-gated body actor, 400/401), **tenant isolation**
+(overlapping ids, no existence leak, `decision:"deny"` audit), and the **discovery stack**
+(byte-identical registry +
+text templates, every JSON/text surface against the golden document, the interface/route accounting,
+and the MCP JSON-RPC envelope).
+
+The two runtimes are kept in lock-step by the parity suites and the byte-identical-mirror rule — see
+[DEVELOPMENT.md](DEVELOPMENT.md#the-mirrored-runtime-rule).
 
 ---
 

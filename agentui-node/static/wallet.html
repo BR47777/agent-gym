@@ -128,6 +128,9 @@
     <a href="/wallet" aria-current="page">Wallet</a>
     <a href="/security">Security</a>
     <a href="/decisions">Decisions</a>
+    <a href="/observability">Observability</a>
+    <a href="/voice">Voice</a>
+    <a href="/music">Music</a>
   </span>
 </header>
 
@@ -208,6 +211,7 @@
   </div>
 </div>
 
+<script src="/static/module-chat.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const DEMO_USERS = [
@@ -463,6 +467,46 @@ $("auditCsv").onclick = () => exportAudit("csv");
 
 loadScenarios();
 loadMerchants();
+
+// ---- Module chat: a ChatGPT-style assistant over the payment trust fabric ----
+BazaiChat.mount({
+  module: "wallet",
+  title: "BAZAI Wallet",
+  subtitle: "intent → authorization → policy → risk → verification",
+  fab: "Ask the Wallet",
+  greet: "Describe a purchase in plain English and I'll compile the intent, run policy + risk + authorization + verification, and show the decision.",
+  needLabel: "To evaluate, I still need:",
+  prompts: ["Buy groceries for dinner under ₹4,000", "Pay a ₹25,000 contractor invoice"],
+  requirements: [],
+  send: async (text, api) => {
+    api.trace("Compiling intent and running the trust pipeline…");
+    const data = await api2("/api/wallet/evaluate", "POST", {
+      prompt: text, merchant: "FreshMart", cart_total: Number($("evalTotal").value || 3180),
+    });
+    const ok = data.status === "approved";
+    const reasons = (data.policy.reasons || []).join("; ") || "no policy violations";
+    return "### Decision\n**status:** " + data.status +
+      "\n**intent:** " + data.intent.category + " · max " + data.intent.max_amount + " " + data.intent.currency +
+      "\n**risk:** " + data.risk.level + " (" + data.risk.score + ")" +
+      "\n\n### Checks\n" +
+      "• policy " + (data.policy.allowed ? "✅" : "❌") + " — " + esc(reasons) +
+      "\n• authorization " + (data.authorization.granted ? "✅" : "❌") + " — " + esc(data.authorization.rationale) +
+      "\n• verification " + (data.verification.valid ? "✅" : "❌");
+  },
+});
+
+// Chat uses the same no-auth JSON helper as the rest of the page.
+async function api2(path, method, body) {
+  const res = await fetch(path, {
+    method: method || "GET",
+    headers: body !== undefined ? { "Content-Type": "application/json" } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let data; try { data = JSON.parse(text); } catch (e) { data = { detail: text }; }
+  if (!res.ok) throw new Error(data.detail || ("HTTP " + res.status));
+  return data;
+}
 </script>
 </body>
 </html>

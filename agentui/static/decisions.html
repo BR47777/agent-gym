@@ -109,6 +109,9 @@
     <a href="/wallet">Wallet</a>
     <a href="/security">Security</a>
     <a href="/decisions" aria-current="page">Decisions</a>
+    <a href="/observability">Observability</a>
+    <a href="/voice">Voice</a>
+    <a href="/music">Music</a>
   </span>
 </header>
 
@@ -179,6 +182,7 @@
   </div>
 </div>
 
+<script src="/static/module-chat.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -324,6 +328,49 @@ try {
 } catch (e) { /* the workspace still works without the hand-off */ }
 
 loadMeta();
+
+// ---- Module chat: a ChatGPT-style assistant over the decision desk ----
+BazaiChat.mount({
+  module: "decisions",
+  title: "Decision Desk",
+  subtitle: "choice · predicate · score",
+  fab: "Ask Decisions",
+  greet: "Ask a typed decision — I pick one of N options, answer yes/no with a probability, or score against a rubric.",
+  needLabel: "For live mode, I still need:",
+  prompts: ["Is this passage describing how to rotate a key?"],
+  requirements: [
+    { id: "dKey", label: "API key (live mode)", when: () => $("liveEnabled").checked },
+  ],
+  send: async (text, api) => {
+    const type = $("dType").value;
+    const raw = $("dOptions").value.trim();
+    let options;
+    if (type === "choice" && raw) {
+      try { options = JSON.parse(raw); }
+      catch (e) { return "The custom options must be a valid JSON array."; }
+    }
+    api.trace("Evaluating a " + type + " decision…");
+    const data = await post2("/api/decisions/evaluate", {
+      type, input: text, options, instructions: $("dInstructions").value,
+      live: $("liveEnabled").checked, api_key: $("dKey").value,
+      base_url: $("dBase").value, model: $("dModel").value,
+    });
+    if (!data.ok) return "Evaluation failed: " + (data.error || "unknown error");
+    const r = data.result || {};
+    if (r.type === "predicate") return "**Predicate:** " + pct(r.probability) + " · confidence " + pct(r.confidence);
+    if (r.type === "score") return "**Score:** " + Number(r.score).toFixed(3) + " · confidence " + pct(r.confidence);
+    const probs = Object.entries(r.probabilities || {}).map(([v, p]) => "• " + v + " — " + pct(p)).join("\n");
+    return "**Choice:** " + (r.label || r.value) + " · confidence " + pct(r.confidence) +
+      (r.ambiguous ? " · ⚠ ambiguous" : "") + (probs ? "\n\n" + probs : "");
+  },
+});
+
+async function post2(path, body) {
+  const res = await fetch(path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  return res.json();
+}
 </script>
 </body>
 </html>

@@ -25,6 +25,7 @@ import hashlib
 import hmac
 import io
 import json
+import os
 import re
 import time
 import uuid
@@ -152,6 +153,83 @@ def verify_signed_identity_token(token: str, *, secret: str | None = None,
     if not isinstance(payload.get("exp"), int) or payload["exp"] <= int(time.time()):
         return None
     return payload
+
+
+# --------------------------------------------------------------------------- #
+# Actor identity — any caller, human or agent (B-0.2)                          #
+# --------------------------------------------------------------------------- #
+def _header(headers, name: str) -> str:
+    """Case-insensitive header lookup over any mapping (or ``None``)."""
+    if headers is None or not hasattr(headers, "get"):
+        return ""
+    for key in (name, name.lower(), name.title()):
+        value = headers.get(key)
+        if value is not None:
+            return str(value)
+    return ""
+
+
+def _body_actor_allowed() -> bool:
+    """Interactive ``body.actor`` is a dev-only convenience, key-gated by env."""
+    return os.environ.get("AGENT_GYM_ALLOW_BODY_ACTOR") == "1"
+
+
+def _finalize_actor(actor: dict) -> dict:
+    """Normalize to the canonical actor shape; a missing tenant is rejected."""
+    tenant = str((actor or {}).get("tenant") or "").strip()
+    if not tenant:
+        raise WalletError(400, "tenant is required")
+    kind = (actor or {}).get("kind")
+    return {
+        "actor_id": str((actor or {}).get("actor_id") or "unknown"),
+        "kind": kind if kind in ("user", "agent") else "user",
+        "tenant": tenant,
+        "owner": (actor or {}).get("owner"),
+        "roles": [str(r) for r in ((actor or {}).get("roles") or [])],
+        "scopes": [str(s) for s in ((actor or {}).get("scopes") or [])],
+    }
+
+
+def resolve_actor(headers=None, body: dict | None = None, *, secret: str | None = None) -> dict:
+    """Resolve *any* caller to a tenant-scoped actor.
+
+    Resolution order: signed ``Authorization: Bearer`` token -> ``X-Bazai-Agent``
+    + ``X-Bazai-Tenant`` headers -> dev-only ``body.actor`` (key-gated by
+    ``AGENT_GYM_ALLOW_BODY_ACTOR``). A missing tenant is rejected with
+    ``WalletError(400)``; an invalid token with ``WalletError(401)``.
+    """
+    auth = _header(headers, "Authorization")
+    scheme, _, token = auth.partition(" ")
+    if token.strip() and scheme.lower() == "bearer":
+        payload = verify_signed_identity_token(token.strip(), secret=secret)
+        if payload is None:
+            raise WalletError(401, "Invalid or expired identity token")
+        claims = payload.get("claims") or {}
+        scope = payload.get("scope") or claims.get("scope")
+        return _finalize_actor({
+            "actor_id": payload.get("sub") or claims.get("actor_id"),
+            "kind": claims.get("kind") or payload.get("kind"),
+            "tenant": claims.get("tenant") or payload.get("tenant"),
+            "owner": claims.get("owner") or payload.get("owner") or payload.get("sub"),
+            "roles": payload.get("roles") or claims.get("roles") or [],
+            "scopes": [scope] if scope else (claims.get("scopes") or []),
+        })
+
+    agent = _header(headers, "X-Bazai-Agent").strip()
+    if agent:
+        return _finalize_actor({
+            "actor_id": agent,
+            "kind": "agent",
+            "tenant": _header(headers, "X-Bazai-Tenant").strip() or None,
+            "owner": _header(headers, "X-Bazai-Owner").strip() or None,
+            "roles": [],
+            "scopes": [],
+        })
+
+    if isinstance(body, dict) and isinstance(body.get("actor"), dict) and _body_actor_allowed():
+        return _finalize_actor(dict(body["actor"]))
+
+    raise WalletError(400, "tenant is required")
 
 
 def login(username: str, password: str) -> dict:

@@ -112,6 +112,9 @@
     <a href="/wallet">Wallet</a>
     <a href="/security">Security</a>
     <a href="/decisions">Decisions</a>
+    <a href="/observability">Observability</a>
+    <a href="/voice">Voice</a>
+    <a href="/music">Music</a>
   </span>
 </header>
 
@@ -223,6 +226,7 @@
   </div>
 </div>
 
+<script src="/static/module-chat.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let bundleId = null;
@@ -444,6 +448,42 @@ function renderQuality(rows) {
 
 refreshBundles();
 loadSearchModes();
+
+// ---- Module chat: a ChatGPT-style assistant grounded in the indexed docs ----
+BazaiChat.mount({
+  module: "rag",
+  title: "Knowledge Hub",
+  subtitle: "Grounded answers with citations",
+  fab: "Ask the Hub",
+  greet: "Ingest your documents on the left, then ask me anything — I answer from your own sources and cite them.",
+  needLabel: "To answer, I still need:",
+  prompts: ["Summarise the documents", "What are the key obligations?"],
+  requirements: [
+    { id: "nbKey", label: "Nebius API key" },
+    { id: "files", kind: "file", label: "Documents to ingest", when: () => !bundleId },
+  ],
+  send: async (text, api) => {
+    if (!bundleId) {
+      return "I don't have any indexed documents yet. Choose files in **1 · Provider & documents** and press " +
+        "**Ingest & index**, then ask me again.";
+    }
+    const res = await fetch("/api/rag/query", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        bundle_id: bundleId, ...provider(), question: text,
+        top_k: +$("topK").value, search_mode: $("searchMode").value, fusion: $("fusion").value,
+      }),
+    });
+    const data = await res.json();
+    if (!data.ok && data.status === "error") return "Query failed: " + (data.answer || data.error || "unknown error");
+    const srcs = (data.sources || []).slice(0, 3)
+      .map((m, i) => "• [S" + (i + 1) + "] " + m.source + " (score " + (Number(m.score) || 0).toFixed(3) + ")").join("\n");
+    return (data.answer || "(no answer)") +
+      "\n\n### Sources\n" + (srcs || "none") +
+      "\n\nAnswered from " + (data.retrieved ?? 0) + " source(s) · " + (data.search_mode || "hybrid") +
+      "/" + (data.fusion || "convex") + " · " + (data.model || "");
+  },
+});
 </script>
 </body>
 </html>

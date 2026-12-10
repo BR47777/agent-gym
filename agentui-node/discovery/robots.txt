@@ -1,0 +1,36 @@
+# BAZAI PARADISE - crawler policy
+# Agent-friendly by design: read the discovery surfaces, then call the API.
+
+User-agent: *
+Allow: /
+Disallow: /api/run
+Disallow: /api/rag/ingest
+Disallow: /api/models/refresh
+
+# AI / agent crawlers are explicitly welcome on the discovery surfaces.
+User-agent: GPTBot
+Allow: /
+User-agent: ChatGPT-User
+Allow: /
+User-agent: ClaudeBot
+Allow: /
+User-agent: Claude-Web
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+User-agent: Google-Extended
+Allow: /
+User-agent: Applebot-Extended
+Allow: /
+User-agent: Amazonbot
+Allow: /
+User-agent: Bytespider
+Allow: /
+
+# Structured discovery
+# AI catalog:   {{origin}}/.well-known/ai-catalog.json
+# Agent card:   {{origin}}/.well-known/agent-card.json
+# MCP manifest: {{origin}}/.well-known/mcp.json
+# llms.txt:     {{origin}}/llms.txt
+# OpenAPI:      {{origin}}/openapi.json
+Sitemap: {{origin}}/.well-known/ai-catalog.json

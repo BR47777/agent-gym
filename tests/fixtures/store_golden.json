@@ -1,0 +1,41 @@
+{
+  "collections": ["memory", "agents", "tasks", "audit"],
+  "default_root": "store",
+  "cosine": [
+    {"a": [1, 0, 0], "b": [1, 0, 0], "score": 1.0},
+    {"a": [1, 0, 0], "b": [0, 1, 0], "score": 0.0},
+    {"a": [1, 1, 0], "b": [1, 0, 0], "score": 0.7071067811865476},
+    {"a": [1, 0, 0], "b": [], "score": 0.0},
+    {"a": [0, 0, 0], "b": [1, 0, 0], "score": 0.0},
+    {"a": [1, 0], "b": [1, 0, 0], "score": 0.0}
+  ],
+  "fold": {
+    "ops": [
+      {"op": "append", "id": "a", "value": 1},
+      {"op": "append", "id": "b", "value": 1},
+      {"op": "append", "id": "a", "value": 2},
+      {"op": "tombstone", "id": "b"}
+    ],
+    "live": [{"id": "a", "value": 2}]
+  },
+  "query_vector": {
+    "collection": "memory",
+    "records": [
+      {"id": "v1", "vector": [1, 0, 0]},
+      {"id": "v2", "vector": [0, 1, 0]},
+      {"id": "v3", "vector": [0.6, 0.8, 0]}
+    ],
+    "query": [1, 0, 0],
+    "k": 2,
+    "expect": [
+      {"id": "v1", "score": 1.0},
+      {"id": "v3", "score": 0.6}
+    ]
+  },
+  "isolation": {
+    "tenant_a": "acme",
+    "tenant_b": "globex",
+    "shared_id": "m1",
+    "record": {"id": "m1", "text": "secret"}
+  }
+}

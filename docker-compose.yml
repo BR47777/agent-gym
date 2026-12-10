@@ -5,9 +5,13 @@
 # Python runtime: http://localhost:8000/   (landing page) -> /console
 # Node runtime:   http://localhost:8787/   (landing page) -> /console
 #
-# Keys are entered in the browser per run and are never stored in the image;
-# run history is persisted in a named volume so the regression baseline
-# survives container restarts.
+# Both images already declare a HEALTHCHECK against their own /api/health, so
+# `docker compose ps` shows container health without configuration here.
+#
+# Keys are entered in the browser per run and are never stored in the image.
+# Runtime state (run history, the cached model catalog, telemetry, and the
+# voice / music stores) is persisted in a named volume so it survives restarts.
+# Each runtime gets its own files so the two writers never contend on one file.
 services:
   agentui:
     build:
@@ -16,11 +20,15 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "8000"
-      AGENT_GYM_RUNS_FILE: /data/runs.json
+      AGENT_GYM_RUNS_FILE: /data/python-runs.json
+      AGENT_GYM_MODELS_FILE: /data/python-nebius_models.json
+      AGENT_GYM_TELEMETRY_FILE: /data/python-telemetry.json
+      AGENT_GYM_VOICE_FILE: /data/python-voice.json
+      AGENT_GYM_MUSIC_FILE: /data/python-music.json
     ports:
       - "8000:8000"
     volumes:
-      - agentgym-runs:/data
+      - agentgym-data:/data
     restart: unless-stopped
 
   agentui-node:
@@ -30,12 +38,16 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "8787"
-      AGENT_GYM_RUNS_FILE: /data/runs.json
+      AGENT_GYM_RUNS_FILE: /data/node-runs.json
+      AGENT_GYM_MODELS_FILE: /data/node-nebius_models.json
+      AGENT_GYM_TELEMETRY_FILE: /data/node-telemetry.json
+      AGENT_GYM_VOICE_FILE: /data/node-voice.json
+      AGENT_GYM_MUSIC_FILE: /data/node-music.json
     ports:
       - "8787:8787"
     volumes:
-      - agentgym-runs:/data
+      - agentgym-data:/data
     restart: unless-stopped
 
 volumes:
-  agentgym-runs:
+  agentgym-data:

@@ -17,6 +17,7 @@ from typing import Any
 REGISTRY_PATH = Path(__file__).resolve().parent / "integrations.json"
 
 _CACHE: dict[str, Any] | None = None
+_SUMMARY_CACHE: dict[str, Any] | None = None
 
 
 def load(path: Path | str = REGISTRY_PATH) -> dict:
@@ -94,12 +95,19 @@ def resolve(key: str) -> dict:
 
 
 def summary() -> dict:
-    """The registry as served by `GET /api/integrations`."""
-    provs = providers()
-    return {
-        "version": load().get("version", ""),
-        "groups": groups(),
-        "providers": provs,
-        "counts": {g["key"]: len(by_group().get(g["key"], [])) for g in groups()},
-        "wired": wired_keys(),
-    }
+    """The registry as served by `GET /api/integrations`.
+
+    Built once and cached: the registry is immutable at runtime, so rebuilding
+    this (and re-grouping every provider per group) on each request is waste.
+    """
+    global _SUMMARY_CACHE
+    if _SUMMARY_CACHE is None:
+        grouped = by_group()
+        _SUMMARY_CACHE = {
+            "version": load().get("version", ""),
+            "groups": groups(),
+            "providers": providers(),
+            "counts": {g["key"]: len(grouped.get(g["key"], [])) for g in groups()},
+            "wired": wired_keys(),
+        }
+    return _SUMMARY_CACHE

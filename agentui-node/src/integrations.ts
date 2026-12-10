@@ -45,6 +45,13 @@ export interface Registry {
 }
 
 let _cache: Registry | null = null;
+let _summaryCache: {
+  version: string;
+  groups: GroupSpec[];
+  providers: ProviderSpec[];
+  counts: Record<string, number>;
+  wired: string[];
+} | null = null;
 
 /** Load and cache the registry (groups + providers). */
 export function load(p: string = REGISTRY_PATH): Registry {
@@ -131,7 +138,11 @@ export function resolve(key: string): {
   };
 }
 
-/** The registry as served by `GET /api/integrations`. */
+/** The registry as served by `GET /api/integrations`.
+ *
+ * Built once and cached: the registry is immutable at runtime, so rebuilding
+ * it on each request is waste. Mirrors `agentui/integrations.py`.
+ */
 export function summary(): {
   version: string;
   groups: GroupSpec[];
@@ -139,14 +150,16 @@ export function summary(): {
   counts: Record<string, number>;
   wired: string[];
 } {
+  if (_summaryCache) return _summaryCache;
   const counts: Record<string, number> = {};
   const grouped = byGroup();
   for (const g of groups()) counts[g.key] = (grouped[g.key] ?? []).length;
-  return {
+  _summaryCache = {
     version: load().version ?? "",
     groups: groups(),
     providers: providers(),
     counts,
     wired: wiredKeys(),
   };
+  return _summaryCache;
 }

@@ -1,0 +1,23 @@
+{
+  "tenants": {
+    "acme": {
+      "memory": [
+        {"id": "m1", "text": "acme-secret"},
+        {"id": "acme-only", "text": "acme-extra"}
+      ],
+      "tasks": [
+        {"id": "t1", "status": "open"}
+      ]
+    },
+    "globex": {
+      "memory": [
+        {"id": "m1", "text": "globex-secret"}
+      ],
+      "tasks": [
+        {"id": "t1", "status": "done"}
+      ]
+    }
+  },
+  "overlap": {"collection": "memory", "id": "m1"},
+  "deny": {"decision": "deny", "reason": "tenant_isolation"}
+}

@@ -1,0 +1,35 @@
+# BAZAI PARADISE
+
+> An AI-agent marketplace and management console: a nine-brain agent pipeline plus RAG, OCR, vision, voice, music, payments, security and observability modules. Two interchangeable runtimes (Python/FastAPI and Node/node:http) expose the identical HTTP API.
+
+BAZAI PARADISE is an agent-friendly service: every surface below is machine-readable and
+reachable without an account. Start at the AI catalog, read `auth.md`, then call the API.
+
+## Docs
+
+- [OpenAPI 3.1]({{origin}}/openapi.json): every HTTP endpoint, grouped by module.
+- [Authentication]({{origin}}/auth.md): how agents authenticate and what is open without credentials.
+- [AI catalog]({{origin}}/.well-known/ai-catalog.json): machine-readable service catalog (capabilities, interfaces, contact).
+- [Agent card]({{origin}}/.well-known/agent-card.json): A2A capability descriptor with skills and transports.
+- [MCP manifest]({{origin}}/.well-known/mcp.json): Model Context Protocol server manifest and tool list.
+- [OAuth metadata]({{origin}}/.well-known/oauth-authorization-server): authorization-server metadata (CIMD supported).
+- [Human README]({{identity.repo}}): product overview, keys and architecture.
+
+## Key endpoints
+
+- [Run the agent pipeline]({{origin}}/api/run): `POST {goal, provider, api_key}` - streams the nine-brain trace as SSE.
+- [Knowledge Hub]({{origin}}/api/rag/query): `POST {query}` - grounded, cited answer over ingested documents.
+- [Decision Desk]({{origin}}/api/decisions/route): `POST {task, prompt}` - the cheapest allowed model, with the full cost table.
+- [Security Gateway]({{origin}}/api/security/scan): `POST {text}` - prompt-injection / tool-poisoning findings.
+- [Observability]({{origin}}/api/telemetry/bottlenecks): `GET` - each agent's diagnosed bound across the four bounds.
+- [Voice Intelligence]({{origin}}/api/voice/evaluate): `POST` - conversational-agent evaluation.
+- [Music Studio]({{origin}}/api/music/plan): `POST {prompt}` - a deterministic song plan.
+- [Wallet / Trust Fabric]({{origin}}/api/wallet/evaluate): `POST` - identity to policy to risk to verification.
+- [MCP endpoint]({{origin}}/mcp): `POST` - JSON-RPC MCP server exposing the read-only tools.
+
+## Optional
+
+- [Integrations]({{origin}}/api/integrations): every service the platform can talk to, grouped by capability.
+- [Model Hub]({{origin}}/api/models/catalog): the classified Nebius Token Factory catalog.
+- [Health]({{origin}}/api/health): liveness probe.
+- [Contact](mailto:{{identity.contact.email}})

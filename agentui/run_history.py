@@ -18,15 +18,33 @@ MAX_RUNS = 100
 REGRESSION_WINDOW = 10
 REGRESSION_TOLERANCE = 0.05
 
+# Read cache keyed by absolute path -> (mtime_ns, size, runs). The history is
+# read several times per dashboard poll (/api/runs, /api/health, /api/metrics,
+# /api/leaderboard); re-parsing the whole file each time is wasted work. The
+# cache is invalidated whenever the file's mtime/size changes, and explicitly
+# after a write, so an external edit or a `record_run` is always picked up.
+_LOAD_CACHE: Dict[str, tuple] = {}
+
 
 def load_runs(path: str = RUNS_FILE) -> List[Dict[str, Any]]:
     """Return the stored runs (oldest first); an empty list when absent/corrupt."""
+    key = os.path.abspath(path)
+    try:
+        st = os.stat(path)
+    except OSError:
+        _LOAD_CACHE.pop(key, None)
+        return []
+    cached = _LOAD_CACHE.get(key)
+    if cached is not None and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+        return list(cached[2])
     try:
         with open(path, "r", encoding="utf-8") as fh:
             data = json.load(fh)
     except (OSError, ValueError):
         return []
-    return data if isinstance(data, list) else []
+    runs = data if isinstance(data, list) else []
+    _LOAD_CACHE[key] = (st.st_mtime_ns, st.st_size, runs)
+    return list(runs)
 
 
 def record_run(record: Dict[str, Any], path: str = RUNS_FILE) -> Dict[str, Any]:
@@ -39,6 +57,7 @@ def record_run(record: Dict[str, Any], path: str = RUNS_FILE) -> Dict[str, Any]:
     try:
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(runs[-MAX_RUNS:], fh, ensure_ascii=False, indent=2)
+        _LOAD_CACHE.pop(os.path.abspath(path), None)
     except OSError:
         pass
     return record
