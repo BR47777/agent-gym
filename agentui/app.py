@@ -35,6 +35,7 @@ import ocr_engine  # noqa: E402
 import rag_engine  # noqa: E402
 import resource_governor  # noqa: E402
 import run_history  # noqa: E402
+import sandbox_engine  # noqa: E402
 import security_gateway  # noqa: E402
 import task_queue  # noqa: E402
 import telemetry_engine  # noqa: E402
@@ -206,6 +207,21 @@ class Keys(BaseModel):
     model: Optional[str] = "gpt-4o-mini"
     rounds: Optional[int] = 3
     goal: Optional[str] = ""
+
+
+class SandboxCredentials(BaseModel):
+    sandbox_api_key: str = ""
+    sandbox_project_id: str = ""
+
+
+class CodeGenerationRequest(SandboxCredentials):
+    provider: str = "openai"
+    openai_api_key: str = ""
+    nebius_api_key: str = ""
+    provider_api_key: str = ""
+    base_url: str = ""
+    model: str = ""
+    prompt: str = ""
 
 
 # Langfuse clients are cached per public key so repeated runs reuse one client
@@ -392,6 +408,12 @@ def index(request: Request):
 def console(request: Request):
     """The run console (the app itself) reached after a model is chosen."""
     return _serve_static("index.html", request, max_age=0)
+
+
+@app.get("/codegen")
+def codegen_workspace(request: Request):
+    """Sandbox Code Generation workspace."""
+    return _serve_static("codegen.html", request, max_age=0)
 
 
 @app.get("/rag")
@@ -947,6 +969,101 @@ def metrics():
 def integrations_catalog():
     """Return the integration registry: groups + providers + which are wired."""
     return integrations.summary()
+
+
+@app.get("/api/sandbox/capabilities")
+def sandbox_capabilities():
+    """Describe the enforced Nebius Sandbox execution envelope."""
+    return sandbox_engine.capabilities()
+
+
+@app.post("/api/sandbox/check")
+def check_sandbox(credentials: SandboxCredentials):
+    """Verify sandbox credentials by running a harmless disposable probe."""
+    try:
+        result = sandbox_engine.run_code(
+            credentials.sandbox_api_key,
+            credentials.sandbox_project_id,
+            "import platform\nprint(platform.python_version())",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except TimeoutError as exc:
+        raise HTTPException(status_code=504, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Sandbox validation failed: {exc}") from exc
+    if not result["ok"]:
+        raise HTTPException(status_code=502, detail="Sandbox probe did not complete successfully")
+    return {
+        "ok": True,
+        "python_version": result["stdout"].strip(),
+        "capabilities": sandbox_engine.capabilities(),
+    }
+
+
+@app.post("/api/codegen/run")
+def generate_and_run_code(request: CodeGenerationRequest):
+    """Generate Python with the selected model, then execute it only in Nebius Sandboxes."""
+    prompt = request.prompt.strip()
+    if not prompt or len(prompt) > 4000:
+        raise HTTPException(status_code=400, detail="Prompt must contain 1-4000 characters")
+    if not request.sandbox_api_key.strip() or not request.sandbox_project_id.strip():
+        raise HTTPException(status_code=400, detail="Nebius Sandbox API key and project ID are required")
+    try:
+        api_key, base_url, model = resolve_llm(
+            request.provider,
+            request.openai_api_key,
+            request.nebius_api_key,
+            request.base_url,
+            request.model,
+            request.provider_api_key,
+        )
+        if not api_key:
+            raise HTTPException(status_code=400, detail="An API key for the selected model provider is required")
+        response = OpenAI(api_key=api_key, base_url=base_url or None).chat.completions.create(
+            model=model,
+            temperature=0.1,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Write a single self-contained Python 3.12 script for the user's request. "
+                        "Return only executable Python source without Markdown fences. Use only the "
+                        "Python standard library; do not install packages or access the network. "
+                        "The script will run in an isolated, disposable sandbox without network access."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+        )
+        code = (response.choices[0].message.content or "").strip()
+        code = re.sub(r"^```(?:python)?\s*([\s\S]*?)\s*```$", r"\1", code, flags=re.IGNORECASE)
+        if not code:
+            raise RuntimeError("The model returned no Python source")
+        if len(code) > sandbox_engine.MAX_CODE_CHARS:
+            raise RuntimeError(f"Generated code exceeds {sandbox_engine.MAX_CODE_CHARS} characters")
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Code generation failed: {exc}") from exc
+
+    try:
+        execution = sandbox_engine.run_code(
+            request.sandbox_api_key,
+            request.sandbox_project_id,
+            code,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except TimeoutError as exc:
+        raise HTTPException(status_code=504, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"Sandbox execution failed: {exc}") from exc
+    return {
+        "code": code,
+        "execution": execution,
+        "capabilities": sandbox_engine.capabilities(),
+    }
 
 
 @app.post("/api/keys/check")

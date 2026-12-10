@@ -28,6 +28,11 @@ import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import { LangfuseSpanProcessor } from "@langfuse/otel";
 import { LangfuseClient } from "@langfuse/client";
 import { startActiveObservation, propagateAttributes } from "@langfuse/tracing";
+import {
+  capabilities as sandboxCapabilities,
+  MAX_CODE_CHARS,
+  runCode as runSandboxCode,
+} from "./sandbox_engine.js";
 
 import {
   BENCHMARK,
@@ -1311,6 +1316,10 @@ const server = http.createServer(async (req, res) => {
     serveStatic(req, res, "index.html", 0);
     return;
   }
+  if (req.method === "GET" && p === "/codegen") {
+    serveStatic(req, res, "codegen.html", 0);
+    return;
+  }
   if (req.method === "GET" && p === "/favicon.ico") {
     serveStatic(req, res, "favicon.svg", 3600);
     return;
@@ -1443,6 +1452,89 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "POST" && p === "/api/keys/check") {
     sendJson(res, await checkKeys(await readBody(req)));
+    return;
+  }
+  if (req.method === "GET" && p === "/api/sandbox/capabilities") {
+    sendJson(res, sandboxCapabilities());
+    return;
+  }
+  if (req.method === "POST" && p === "/api/sandbox/check") {
+    const body = await readBody(req);
+    try {
+      const result = await runSandboxCode(
+        String(body.sandbox_api_key || ""),
+        String(body.sandbox_project_id || ""),
+        "import platform\nprint(platform.python_version())",
+      );
+      if (!result.ok) {
+        sendJson(res, { detail: "Sandbox probe did not complete successfully" }, 502);
+        return;
+      }
+      sendJson(res, {
+        ok: true,
+        python_version: String(result.stdout).trim(),
+        capabilities: sandboxCapabilities(),
+      });
+    } catch (e) {
+      const message = errText(e);
+      sendJson(res, { detail: message }, message.includes("required") || message.includes("characters") ? 400 : 502);
+    }
+    return;
+  }
+  if (req.method === "POST" && p === "/api/codegen/run") {
+    const body = await readBody(req);
+    const prompt = String(body.prompt || "").trim();
+    const sandboxKey = String(body.sandbox_api_key || "").trim();
+    const sandboxProject = String(body.sandbox_project_id || "").trim();
+    if (!prompt || prompt.length > 4000) {
+      sendJson(res, { detail: "Prompt must contain 1-4000 characters" }, 400);
+      return;
+    }
+    if (!sandboxKey || !sandboxProject) {
+      sendJson(res, { detail: "Nebius Sandbox API key and project ID are required" }, 400);
+      return;
+    }
+    const provider = String(body.provider || "openai");
+    const llm = resolveLlm(
+      provider,
+      String(body.openai_api_key || ""),
+      String(body.nebius_api_key || ""),
+      String(body.base_url || ""),
+      String(body.model || ""),
+      String(body.provider_api_key || ""),
+    );
+    if (!llm.key) {
+      sendJson(res, { detail: "An API key for the selected model provider is required" }, 400);
+      return;
+    }
+    try {
+      const response = await llmClient(llm.key, llm.baseUrl).chat.completions.create({
+        model: llm.model,
+        temperature: 0.1,
+        messages: [
+          {
+            role: "system",
+            content:
+              "Write a single self-contained Python 3.12 script for the user's request. " +
+              "Return only executable Python source without Markdown fences. Use only the " +
+              "Python standard library; do not install packages or access the network. " +
+              "The script will run in an isolated, disposable sandbox without network access.",
+          },
+          { role: "user", content: prompt },
+        ],
+      });
+      let code = (response.choices[0]?.message?.content || "").trim();
+      code = code.replace(/^```(?:python)?\s*([\s\S]*?)\s*```$/i, "$1");
+      if (!code) throw new Error("The model returned no Python source");
+      if (code.length > MAX_CODE_CHARS) throw new Error(`Generated code exceeds ${MAX_CODE_CHARS} characters`);
+      const execution = await runSandboxCode(sandboxKey, sandboxProject, code);
+      sendJson(res, { code, execution, capabilities: sandboxCapabilities() });
+    } catch (e) {
+      const message = errText(e);
+      const status = message.includes("required") || message.includes("characters") ? 400
+        : message.includes("still running") ? 504 : 502;
+      sendJson(res, { detail: message }, status);
+    }
     return;
   }
   if (req.method === "POST" && p === "/api/run") {

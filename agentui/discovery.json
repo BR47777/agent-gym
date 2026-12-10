@@ -4,7 +4,7 @@
   "identity": {
     "name": "BAZAI PARADISE",
     "alt_name": "Bazai Agent Gym",
-    "description": "An AI-agent marketplace and management console: a nine-brain agent pipeline plus RAG, OCR, vision, voice, music, payments, security and observability modules - exposed identically by a Python and a Node runtime.",
+    "description": "An AI-agent marketplace and management console: a nine-brain agent pipeline plus RAG, OCR, vision, voice, music, sandboxed code generation, payments, security and observability modules - exposed identically by a Python and a Node runtime.",
     "publisher": "Bazai",
     "license": "Apache-2.0",
     "repo": "https://github.com/BR47777/agent-gym",
@@ -17,6 +17,7 @@
   "links": {
     "homepage": "/",
     "console": "/console",
+    "codegen": "/codegen",
     "docs": "/llms.txt",
     "openapi": "/openapi.json",
     "auth": "/auth.md",
@@ -54,6 +55,14 @@
       "endpoint": "/api/run",
       "tags": ["agent", "pipeline", "sse"],
       "examples": ["Identify the most important data-quality risk in this order dataset."]
+    },
+    {
+      "id": "sandbox-codegen",
+      "label": "Sandbox Code Generation",
+      "summary": "Generate Python with an LLM and execute it only in a disposable Nebius Token Factory Sandbox with guest networking disabled.",
+      "endpoint": "/api/codegen/run",
+      "tags": ["code-generation", "sandbox", "isolated-execution"],
+      "examples": ["Generate a Python script that calculates the median of a list and prints the result."]
     },
     {
       "id": "knowledge",
@@ -147,6 +156,7 @@
   "tags": [
     { "name": "meta", "description": "Health, benchmark, run history, metrics, integrations and discovery." },
     { "name": "agent-gym", "description": "Run the nine-brain agent pipeline." },
+    { "name": "sandbox", "description": "Generate and run Python code in an isolated Nebius Token Factory Sandbox." },
     { "name": "observability", "description": "AI systems observability across the four bounds." },
     { "name": "rag", "description": "Knowledge Hub: ingest, retrieve, answer and export." },
     { "name": "models", "description": "Model Hub: the classified provider catalog." },
@@ -183,6 +193,21 @@
         "base_url": { "type": "string" },
         "model": { "type": "string" },
         "max_rounds": { "type": "integer" }
+      }
+    },
+    "CodeGenerationRequest": {
+      "type": "object",
+      "required": ["prompt", "sandbox_api_key", "sandbox_project_id"],
+      "properties": {
+        "prompt": { "type": "string", "maxLength": 4000 },
+        "provider": { "type": "string" },
+        "openai_api_key": { "type": "string" },
+        "nebius_api_key": { "type": "string" },
+        "provider_api_key": { "type": "string" },
+        "base_url": { "type": "string" },
+        "model": { "type": "string" },
+        "sandbox_api_key": { "type": "string" },
+        "sandbox_project_id": { "type": "string" }
       }
     },
     "TelemetryObservation": {
@@ -301,6 +326,9 @@
     { "method": "GET", "path": "/api/integrations", "tag": "meta", "operationId": "listIntegrations", "summary": "The integration registry (groups, providers, counts, wired keys)." },
     { "method": "GET", "path": "/api/discovery", "tag": "meta", "operationId": "getDiscovery", "summary": "This service's machine-readable discovery descriptor." },
     { "method": "POST", "path": "/api/keys/check", "tag": "meta", "operationId": "checkKeys", "summary": "Validate supplied integration keys live.", "requestBody": "Keys" },
+    { "method": "GET", "path": "/api/sandbox/capabilities", "tag": "sandbox", "operationId": "getSandboxCapabilities", "summary": "Describe the enforced Nebius Sandbox code-execution limits." },
+    { "method": "POST", "path": "/api/sandbox/check", "tag": "sandbox", "operationId": "checkSandbox", "summary": "Verify credentials and Python image using a disposable offline sandbox probe." },
+    { "method": "POST", "path": "/api/codegen/run", "tag": "sandbox", "operationId": "generateAndRunCode", "summary": "Generate Python and execute it in a disposable offline Nebius Sandbox.", "requestBody": "CodeGenerationRequest" },
     { "method": "POST", "path": "/api/run", "tag": "agent-gym", "operationId": "runPipeline", "summary": "Run the nine-brain pipeline; stream the trace as SSE.", "requestBody": "RunRequest" },
     { "method": "GET", "path": "/api/telemetry/meta", "tag": "observability", "operationId": "getTelemetryMeta", "summary": "Describe the four bounds and the classifier thresholds." },
     { "method": "GET", "path": "/api/telemetry/agents", "tag": "observability", "operationId": "listTelemetryAgents", "summary": "Per-agent telemetry with its bound diagnosis." },
