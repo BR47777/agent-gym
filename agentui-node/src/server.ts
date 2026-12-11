@@ -328,9 +328,9 @@ function readBody(req: http.IncomingMessage): Promise<any> {
   });
 }
 
-function sendJson(res: http.ServerResponse, obj: any, status = 200): void {
+function sendJson(res: http.ServerResponse, obj: any, status = 200, headers: http.OutgoingHttpHeaders = {}): void {
   const body = JSON.stringify(obj);
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", ...headers });
   res.end(body);
 }
 
@@ -1326,6 +1326,12 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "GET" && p.startsWith("/static/")) {
     serveStatic(req, res, p.slice("/static/".length), 3600);
+    return;
+  }
+  if (req.method === "GET" && p === "/.well-known/poppy.json") {
+    const template = JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", "poppy.json"), "utf-8"));
+    template.organization.domain = url.hostname;
+    sendJson(res, template, 200, { "Cache-Control": "public, max-age=300" });
     return;
   }
   // --- Agent-friendly discovery surfaces (see discovery.json) ----------------

@@ -1,0 +1,37 @@
+app = "agent-gym"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  HOST = "0.0.0.0"
+  PORT = "8080"
+  AGENT_GYM_RUNS_FILE = "/data/runs.json"
+  AGENT_GYM_MODELS_FILE = "/data/nebius_models.json"
+  AGENT_GYM_TELEMETRY_FILE = "/data/telemetry.json"
+  AGENT_GYM_VOICE_FILE = "/data/voice.json"
+  AGENT_GYM_MUSIC_FILE = "/data/music.json"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "2m"
+    interval = "30s"
+    method = "GET"
+    path = "/api/health"
+    timeout = "5s"
+
+[mounts]
+  source = "agent_gym_data"
+  destination = "/data"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "2gb"

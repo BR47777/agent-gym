@@ -1,0 +1,11 @@
+.git
+.vercel
+.env
+.env.*
+agentui-node/
+wallet-service/
+**/node_modules/
+**/__pycache__/
+**/.pytest_cache/
+**/*.py[cod]
+**/runs.json

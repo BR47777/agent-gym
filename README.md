@@ -771,3 +771,19 @@ server starts the OTel span processor lazily on the first run and can only be in
 process, so restart it to change keys.
 
 **Python changes don't take effect** — Uvicorn is not in reload mode; restart `py app.py`.
+
+# Deploying on Fly.io
+
+The repository root includes a Fly.io Docker build for the Python FastAPI
+runtime in `agentui/`. From the repository root, create its persistent data
+volume once and deploy:
+
+```sh
+fly volumes create agent_gym_data --region iad --size 1 --app agent-gym
+fly deploy --app agent-gym
+```
+
+The app listens on port `8080`; Fly checks `/api/health`. Run history, model
+catalog, telemetry, voice, and music state are written under `/data` on the
+volume. Fly volumes are billed separately from compute and are not replicated.
+The machine is configured to stop while idle and start on demand.

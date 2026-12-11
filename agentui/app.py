@@ -2060,6 +2060,16 @@ def _discovery_document(path: str, request: Request) -> Response:
     return Response(content=body, media_type=media_type, headers=headers)
 
 
+@app.get("/.well-known/poppy.json")
+def well_known_poppy(request: Request):
+    """Publish Poppy 1.0 web discovery for the host serving this document."""
+    template = (Path(__file__).resolve().parent / "poppy.json").read_text(encoding="utf-8")
+    domain = request.url.hostname or ""
+    body = template.replace("{{domain}}", domain).encode("utf-8")
+    return Response(content=body, media_type="application/json; charset=utf-8",
+                    headers={"Cache-Control": "public, max-age=300"})
+
+
 @app.get("/.well-known/ai-catalog.json")
 def well_known_ai_catalog(request: Request):
     """Find me: the machine-readable catalog of everything this service offers."""
